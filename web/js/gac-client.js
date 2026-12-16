@@ -22,6 +22,9 @@ export const DEFAULT_GAC_CONFIG = {
   vin: 'LGWEE4A50R0088168',
   selectedModelId: 'AION_V_602',
   selectedColorCode: 'VOLCANO_ORANGE',
+  accountId: '',
+  countryCode: '66',
+  gacAuthenticated: false,
   accessToken: '',
   refreshToken: '',
   deviceId: 'aion-v-aibox-launcher-01',
@@ -202,19 +205,143 @@ export class GacCloudClient {
     return { ...DEFAULT_GAC_CONFIG };
   }
 
+  isAuthenticated() {
+    if (this.config.mode === 'gac_direct' && Boolean(this.config.accessToken)) return true;
+    if (this.config.mode === 'proxy_bridge' && Boolean(this.config.gacAuthenticated || this.config.accessToken)) return true;
+    return Boolean(this.config.gacAuthenticated && this.config.mode !== 'demo');
+  }
+
   saveConfig(newConfig) {
-    this.config = {
+    const merged = {
       ...this.config,
       ...newConfig,
       endpoints: { ...this.config.endpoints, ...(newConfig.endpoints || {}) },
       fieldMap: { ...this.config.fieldMap, ...(newConfig.fieldMap || {}) },
     };
+    merged.gacAuthenticated = Boolean(
+      (merged.mode === 'gac_direct' && merged.accessToken) ||
+      (merged.mode === 'proxy_bridge' && (merged.accessToken || newConfig.gacAuthenticated))
+    );
+    this.config = merged;
     this.profileSyncedFromApi = false;
     this.applyLocalModelAndColor(this.config.selectedModelId, this.config.selectedColorCode);
     this.state.spec.vin = this.config.vin || this.state.spec.vin;
     localStorage.setItem('aion_v_gac_config', JSON.stringify(this.config));
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('aion-gac-auth-changed'));
+    }
     this.restartPolling();
     this.notify();
+  }
+
+  async loginWithAccount({ countryCode, account, password, loginEndpoint, useLocalProxy } = {}) {
+    const cleanAccount = String(account || '').trim();
+    const cleanPass = String(password || '');
+    const cleanCode = String(countryCode || '66').replace(/^\+/, '').trim() || '66';
+    const ep = String(loginEndpoint || (this.config.endpoints && this.config.endpoints.login) || '/app/api/v1/auth/login').trim();
+
+    if (!cleanAccount || !cleanPass) {
+      return { ok: false, status: 0, error: 'กรุณากรอกเบอร์มือถือ/อีเมล และรหัสผ่านบัญชี AION ให้ครบถ้วน' };
+    }
+
+    this.config.countryCode = cleanCode;
+    this.config.accountId = cleanAccount;
+    if (useLocalProxy !== undefined) {
+      this.config.useLocalProxy = Boolean(useLocalProxy);
+    }
+    this.config.endpoints.login = ep;
+
+    try {
+      const url = this.buildUrl(ep);
+      const payload = {
+        account: cleanAccount,
+        username: cleanAccount,
+        mobile: cleanAccount,
+        email: cleanAccount,
+        countryCode: cleanCode,
+        areaCode: cleanCode,
+        password: cleanPass,
+        appPackage: this.config.appPackage || 'com.aionauto.www',
+        region: this.config.region || 'TH',
+        deviceId: this.config.deviceId,
+      };
+      const res = await this.gacFetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-App-Package': this.config.appPackage || 'com.aionauto.www',
+          'X-Region': this.config.region || 'TH',
+          'X-Device-Id': this.config.deviceId,
+        },
+        body: JSON.stringify(payload),
+      });
+
+      let json = null;
+      try {
+        json = await res.json();
+      } catch (_) {
+        json = null;
+      }
+
+      if (!res.ok || !json) {
+        const apiMsg = json
+          ? findFirstValue(json, ['message', 'msg', 'error', 'data.message'])
+          : '';
+        return {
+          ok: false,
+          status: res.status || 0,
+          error:
+            apiMsg ||
+            'เซิร์ฟเวอร์ GAC ต้องยืนยัน OTP/Captcha บนแอปมือถือ หรือ Endpoint เปลี่ยนไป กรุณาล็อกอินผ่านแอป AION แล้ววาง Access Token ด้านล่าง',
+        };
+      }
+
+      const extractedToken = findFirstValue(json, [
+        'data.accessToken',
+        'data.token',
+        'data.authToken',
+        'accessToken',
+        'token',
+        'data.jwt',
+      ]);
+
+      if (!extractedToken || typeof extractedToken !== 'string') {
+        const apiMsg = findFirstValue(json, ['message', 'msg', 'error', 'data.message']);
+        return {
+          ok: false,
+          status: res.status,
+          error:
+            apiMsg ||
+            'เซิร์ฟเวอร์ GAC ต้องยืนยัน OTP/Captcha บนแอปมือถือ กรุณาล็อกอินผ่านแอป AION แล้ววาง Access Token ด้านล่าง',
+        };
+      }
+
+      this.saveConfig({
+        mode: 'gac_direct',
+        countryCode: cleanCode,
+        accountId: cleanAccount,
+        accessToken: extractedToken,
+        gacAuthenticated: true,
+      });
+
+      await this.fetchVehicleProfileFromGac();
+      await this.fetchVehicleStatus();
+      return {
+        ok: true,
+        token: extractedToken,
+        vin: this.state.spec.vin,
+      };
+    } catch (err) {
+      return {
+        ok: false,
+        status: 0,
+        error:
+          'เชื่อมต่อหน้า Auth ของ GAC Cloud ไม่สำเร็จ (' +
+          (err && err.message ? err.message : 'Network error') +
+          ') — หากระบบ GAC ใช้ OTP/Captcha ให้กดเปิดแอป AION หรือวาง Access Token ด้านล่างแทนครับ',
+      };
+    }
   }
 
   /**

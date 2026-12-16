@@ -366,15 +366,15 @@ button, input, select {
 .perm-steps-sidebar {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .perm-step-item {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 8px 10px;
-  border-radius: 14px;
+  gap: 9px;
+  padding: 6px 10px;
+  border-radius: 13px;
   background: var(--md-surface);
   border: 1px solid var(--md-outline-variant);
   text-align: left;
@@ -393,13 +393,13 @@ button, input, select {
 }
 
 .perm-step-num {
-  width: 28px;
-  height: 28px;
+  width: 25px;
+  height: 25px;
   border-radius: 50%;
   display: grid;
   place-items: center;
   font-family: var(--font-num);
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 700;
   background: var(--md-surface-high);
   color: var(--md-on-surface-variant);
@@ -2296,11 +2296,62 @@ button, input, select {
   margin-top: 4px;
 }
 
-/* Settings Form */
+/* Settings Form & GAC Direct Login Card */
 .settings-body {
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+.gac-login-card {
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 18px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+[data-theme="light"] .gac-login-card {
+  background: var(--md-surface-low);
+}
+
+.gac-login-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gac-login-head strong {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--md-on-surface);
+}
+
+.gac-login-head span {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--md-on-surface-variant);
+}
+
+.gac-login-grid {
+  display: grid;
+  grid-template-columns: 128px 1fr 1fr;
+  gap: 10px;
+}
+
+.gac-login-actions {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.gac-login-ep-group {
+  flex: 1 1 220px;
 }
 
 .form-row-2col {

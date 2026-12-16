@@ -73,7 +73,7 @@
 
         <button id="btn-permissions-menu" class="perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
           <span class="perm-shield-icon">🛡️</span>
-          <span id="perm-pill-text">สิทธิ์ AI Box 0/6</span>
+          <span id="perm-pill-text">สิทธิ์ AI Box 0/7</span>
         </button>
       </div>
 
@@ -616,12 +616,53 @@
         <div class="modal-header">
           <div>
             <h2>เชื่อมต่อข้อมูลรถ GAC AION Cloud (`com.aionauto.www`)</h2>
-            <p class="modal-sub">ตั้งค่า Token และ VIN ของรถ AION V เพื่อดึงข้อมูลแบตเตอรี่ ลมยาง และสั่งล็อก/แอร์จากคลาวด์โดยตรง</p>
+            <p class="modal-sub">ล็อกอินบัญชี AION หรือใส่ Token &amp; VIN ของรถ AION V เพื่อดึงข้อมูลแบตเตอรี่ ลมยาง และสั่งล็อก/แอร์จากคลาวด์โดยตรง</p>
           </div>
-          <button id="btn-close-settings" class="close-modal-btn">✕ ปิด</button>
+          <div class="perm-header-right">
+            <button id="btn-back-to-wi" type="button" class="secondary-action-btn hidden">← กลับหน้าคู่มือ Step WI</button>
+            <button id="btn-close-settings" class="close-modal-btn">✕ ปิด</button>
+          </div>
         </div>
 
         <div class="settings-body">
+          <div class="gac-login-card">
+            <div class="gac-login-head">
+              <div>
+                <strong>🔑 ล็อกอินบัญชี GAC AION Thailand / Overseas (แนะนำ)</strong>
+                <span>กรอกเบอร์มือถือ/อีเมล และรหัสผ่านแอป AION เพื่อดึง Token และซิงค์ข้อมูลรถอัตโนมัติ</span>
+              </div>
+              <button id="btn-open-official-aion-app" type="button" class="mini-ghost-btn">📱 เปิดแอป AION บนกล่อง</button>
+            </div>
+            <div class="gac-login-grid">
+              <div class="form-group">
+                <label for="cfg-country">รหัสประเทศ</label>
+                <select id="cfg-country">
+                  <option value="66">+66 (ไทย)</option>
+                  <option value="65">+65 (SG)</option>
+                  <option value="60">+60 (MY)</option>
+                  <option value="62">+62 (ID)</option>
+                  <option value="86">+86 (CN)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="cfg-login-account">เบอร์มือถือ / อีเมลบัญชี AION</label>
+                <input id="cfg-login-account" type="text" placeholder="เช่น 0812345678 หรือ user@email.com" />
+              </div>
+              <div class="form-group">
+                <label for="cfg-login-password">รหัสผ่านแอป AION</label>
+                <input id="cfg-login-password" type="password" placeholder="รหัสผ่านบัญชี GAC AION..." />
+              </div>
+            </div>
+            <div class="gac-login-actions">
+              <div class="form-group gac-login-ep-group">
+                <label for="cfg-login-ep">Auth Login Endpoint</label>
+                <input id="cfg-login-ep" type="text" placeholder="/app/api/v1/auth/login" />
+              </div>
+              <button id="btn-gac-direct-login" type="button" class="primary-action-btn">🔑 ล็อกอินเข้าบัญชี GAC</button>
+              <button id="btn-gac-demo-login" type="button" class="secondary-action-btn" title="จำลองล็อกอินสำเร็จเพื่อทดสอบการซิงค์รถและผ่านขั้นตอน WI-07">🧪 ทดสอบล็อกอินจำลอง</button>
+            </div>
+            <div id="cfg-login-result" class="cfg-test-result hidden"></div>
+          </div>
           <div class="form-row-2col">
             <div class="form-group">
               <label for="cfg-mode">โหมดการเชื่อมต่อข้อมูลรถ</label>
@@ -726,24 +767,24 @@
       <div class="modal-window perm-wizard-window">
         <div class="modal-header">
           <div>
-            <div class="wizard-eyebrow">ANDROID AI BOX STEP WI • 6 ขั้นตอน</div>
-            <h2>คู่มือ Step WI ตั้งค่าสิทธิ์บนกล่อง AI Box ก่อนใช้งาน</h2>
-            <p class="modal-sub">อ่านคำแนะนำ Step WI ของแต่ละขั้นก่อนกดเปิดหน้าตั้งค่าระบบ เพื่อช่วยให้ระบบพาไปยังหน้าขอสิทธิ์ได้ตรงจุดและไม่ค้าง</p>
+            <div class="wizard-eyebrow">ANDROID AI BOX STEP WI • 7 ขั้นตอน</div>
+            <h2>คู่มือ Step WI ตั้งค่าสิทธิ์บนกล่อง AI Box &amp; ล็อกอิน GAC</h2>
+            <p class="modal-sub">อ่านคำแนะนำ Step WI ของแต่ละขั้นก่อนกดเปิดหน้าตั้งค่าระบบหรือหน้าล็อกอินบัญชี GAC เพื่อช่วยให้เริ่มต้นใช้งานได้ครบสมบูรณ์</p>
           </div>
           <div class="perm-header-right">
-            <div class="perm-progress-chip" id="perm-wizard-counter">อนุญาตแล้ว 0 / 6</div>
+            <div class="perm-progress-chip" id="perm-wizard-counter">อนุญาตแล้ว 0 / 7</div>
             <button id="btn-close-perms" class="icon-close-btn perm-close-btn" title="ปิดหน้าต่างตั้งค่าสิทธิ์">✕</button>
           </div>
         </div>
 
         <div class="perm-wizard-grid">
-          <!-- Left: 6-Step Ordered WI Checklist -->
+          <!-- Left: 7-Step Ordered WI Checklist -->
           <div id="perm-steps-sidebar" class="perm-steps-sidebar"></div>
 
           <!-- Right: Active Step WI Detail Card -->
           <div class="perm-detail-card">
             <div class="perm-detail-top">
-              <div class="perm-step-tag" id="perm-detail-stepnum">STEP WI-01 • ขั้นตอนที่ 1 จาก 6</div>
+              <div class="perm-step-tag" id="perm-detail-stepnum">STEP WI-01 • ขั้นตอนที่ 1 จาก 7</div>
               <span id="perm-detail-status-badge" class="perm-state-badge waiting">รออนุญาตสิทธิ์</span>
             </div>
 
@@ -801,7 +842,7 @@
             <span id="perm-env-note" class="perm-env-note">โหมดพรีวิวบนคอม: กดปุ่มเพื่อจำลองการอนุญาตทีละขั้นตอนเหมือนบนกล่องจริง</span>
           </div>
           <div class="perm-footer-right">
-            <button id="btn-grant-all-perms" class="secondary-action-btn">⚡ จำลองอนุญาตครบ 6 ขั้นตอน</button>
+            <button id="btn-grant-all-perms" class="secondary-action-btn">⚡ จำลองอนุญาตครบ 7 ขั้นตอน</button>
             <button id="btn-finish-perms" class="secondary-action-btn">ข้ามไปหน้าใช้งานก่อน</button>
           </div>
         </div>

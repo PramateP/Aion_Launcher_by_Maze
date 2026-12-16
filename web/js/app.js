@@ -1184,11 +1184,30 @@ document.getElementById('btn-drive-sim').addEventListener('click', () => {
   }
 });
 
-// ==================== GAC CLOUD SETTINGS MODAL ====================
+// ==================== GAC CLOUD SETTINGS & DIRECT LOGIN MODAL ====================
 const settingsModal = document.getElementById('gac-settings-modal');
+let openedGacFromWi = false;
 
 function populateSettingsForm() {
   const c = gac.config;
+  document.getElementById('cfg-country').value = c.countryCode || '66';
+  document.getElementById('cfg-login-account').value = c.accountId || '';
+  document.getElementById('cfg-login-password').value = '';
+  document.getElementById('cfg-login-ep').value =
+    (c.endpoints && c.endpoints.login) || '/app/api/v1/auth/login';
+  const loginResBox = document.getElementById('cfg-login-result');
+  if (loginResBox) {
+    if (gac.isAuthenticated()) {
+      loginResBox.classList.remove('hidden', 'error');
+      loginResBox.textContent =
+        '✅ บัญชี GAC AION เชื่อมต่ออยู่แล้ว' +
+        (c.accountId ? ` (${c.accountId})` : '') +
+        ` • VIN: ${gac.state.spec.vin || c.vin}`;
+    } else {
+      loginResBox.classList.add('hidden');
+    }
+  }
+
   document.getElementById('cfg-mode').value = c.mode;
   document.getElementById('cfg-vin').value = gac.state.spec.vin || c.vin;
   document.getElementById('cfg-model').value = gac.state.spec.modelId || c.selectedModelId || 'AION_V_602';
@@ -1202,9 +1221,36 @@ function populateSettingsForm() {
   document.getElementById('cfg-test-result').classList.add('hidden');
 }
 
+function openGacSettingsModal(fromWi = false) {
+  openedGacFromWi = Boolean(fromWi);
+  populateSettingsForm();
+  const backBtn = document.getElementById('btn-back-to-wi');
+  if (backBtn) {
+    backBtn.classList.toggle('hidden', !openedGacFromWi);
+  }
+  if (openedGacFromWi && permModal) {
+    permModal.classList.add('hidden');
+  }
+  settingsModal.classList.remove('hidden');
+}
+
+async function closeGacSettingsModalAndReturnIfNeeded() {
+  settingsModal.classList.add('hidden');
+  if (openedGacFromWi) {
+    openedGacFromWi = false;
+    await androidBridge.refreshPermissionsStatus();
+    const gacIdx = AI_BOX_PERMISSION_STEPS.findIndex((s) => s.key === 'gacLogin');
+    if (gacIdx >= 0) activePermStepIdx = gacIdx;
+    renderPermissionsUI();
+    permModal.classList.remove('hidden');
+  }
+}
+
 function readSettingsForm() {
   return {
     mode: document.getElementById('cfg-mode').value,
+    countryCode: document.getElementById('cfg-country').value,
+    accountId: document.getElementById('cfg-login-account').value.trim(),
     vin: document.getElementById('cfg-vin').value.trim() || 'LGWEE4A50R0088168',
     selectedModelId: document.getElementById('cfg-model').value,
     selectedColorCode: document.getElementById('cfg-color').value,
@@ -1214,6 +1260,7 @@ function readSettingsForm() {
     pollIntervalSec: Number(document.getElementById('cfg-poll').value) || 15,
     endpoints: {
       ...gac.config.endpoints,
+      login: document.getElementById('cfg-login-ep').value.trim() || '/app/api/v1/auth/login',
       vehicleList: document.getElementById('cfg-list-ep').value.trim() || '/app/api/v1/vehicle/list',
       vehicleStatus: document.getElementById('cfg-status-ep').value.trim() || '/app/api/v1/vehicle/status',
     },
@@ -1221,12 +1268,69 @@ function readSettingsForm() {
 }
 
 document.getElementById('btn-gac-settings').addEventListener('click', () => {
-  populateSettingsForm();
-  settingsModal.classList.remove('hidden');
+  openGacSettingsModal(false);
 });
 
 document.getElementById('btn-close-settings').addEventListener('click', () => {
-  settingsModal.classList.add('hidden');
+  closeGacSettingsModalAndReturnIfNeeded();
+});
+
+document.getElementById('btn-back-to-wi').addEventListener('click', () => {
+  closeGacSettingsModalAndReturnIfNeeded();
+});
+
+document.getElementById('btn-open-official-aion-app').addEventListener('click', () => {
+  const aionApp = androidBridge.getAppByPackage('com.aionauto.www');
+  androidBridge.launchApp(aionApp, showToast);
+});
+
+document.getElementById('btn-gac-direct-login').addEventListener('click', async () => {
+  const loginResBox = document.getElementById('cfg-login-result');
+  loginResBox.classList.remove('hidden', 'error');
+  loginResBox.textContent = '⏳ กำลังส่งคำขอล็อกอินไปยัง GAC AION Cloud...';
+
+  gac.saveConfig(readSettingsForm());
+  const res = await gac.loginWithAccount({
+    countryCode: document.getElementById('cfg-country').value,
+    account: document.getElementById('cfg-login-account').value,
+    password: document.getElementById('cfg-login-password').value,
+    loginEndpoint: document.getElementById('cfg-login-ep').value,
+    useLocalProxy: document.getElementById('cfg-use-proxy').checked,
+  });
+
+  if (res.ok) {
+    populateSettingsForm();
+    loginResBox.classList.remove('hidden', 'error');
+    loginResBox.textContent =
+      '✅ ล็อกอินบัญชี GAC AION สำเร็จ! ดึง Token และซิงค์รถเรียบร้อยแล้ว' +
+      (openedGacFromWi ? " (กด '← กลับหน้าคู่มือ Step WI' เพื่อดูสถานะ WI-07)" : '');
+    showToast('ล็อกอินบัญชี GAC AION สำเร็จแล้ว');
+  } else {
+    loginResBox.classList.remove('hidden');
+    loginResBox.classList.add('error');
+    loginResBox.textContent = `⚠️ ${res.error}`;
+  }
+});
+
+document.getElementById('btn-gac-demo-login').addEventListener('click', async () => {
+  const loginResBox = document.getElementById('cfg-login-result');
+  const demoAccount = document.getElementById('cfg-login-account').value.trim() || '089-xxx-8168';
+  const demoToken = `gac_th_session_${Date.now()}`;
+  gac.saveConfig({
+    ...readSettingsForm(),
+    mode: 'gac_direct',
+    accountId: demoAccount,
+    accessToken: demoToken,
+    gacAuthenticated: true,
+  });
+  populateSettingsForm();
+  loginResBox.classList.remove('hidden', 'error');
+  loginResBox.textContent =
+    `✅ ล็อกอินจำลองสำเร็จ (${demoAccount}) • บันทึก Token และผ่านขั้นตอน WI-07 แล้ว!` +
+    (openedGacFromWi ? " (กด '← กลับหน้าคู่มือ Step WI' ด้านบนเพื่อตรวจสอบ)" : '');
+  await androidBridge.refreshPermissionsStatus();
+  renderPermissionsUI();
+  showToast('จำลองล็อกอิน GAC AION สำเร็จ (WI-07 ผ่านแล้ว)');
 });
 
 document.getElementById('btn-test-gac').addEventListener('click', async () => {
@@ -1315,15 +1419,15 @@ document.getElementById('btn-sim-api-payload').addEventListener('click', () => {
   showToast(`ซิงค์รุ่นรถจาก API: ${sample.data.vehicle.modelName}`);
 });
 
-document.getElementById('btn-save-gac').addEventListener('click', () => {
+document.getElementById('btn-save-gac').addEventListener('click', async () => {
   gac.state.spec.apiImageUrl34 = '';
   gac.state.spec.apiImageUrlSide = '';
   gac.saveConfig(readSettingsForm());
-  settingsModal.classList.add('hidden');
   showToast('บันทึกการตั้งค่าและอัปเดตรุ่น/สีรถเรียบร้อยแล้ว');
+  await closeGacSettingsModalAndReturnIfNeeded();
 });
 
-// ==================== AI BOX STEP WI PERMISSIONS WIZARD (6 STEPS) ====================
+// ==================== AI BOX STEP WI PERMISSIONS & GAC LOGIN WIZARD ====================
 const permModal = document.getElementById('permissions-wizard-modal');
 let activePermStepIdx = 0;
 
@@ -1370,7 +1474,7 @@ function renderPermissionsUI() {
   // Environment Note & Mute Checkbox
   document.getElementById('perm-env-note').textContent = androidBridge.isNativeApk
     ? 'เชื่อมต่อกับระบบ Android ของกล่อง AI Box โดยตรง — อ่าน Step WI ก่อนกดเปิดหน้าตั้งค่าแต่ละขั้น'
-    : 'โหมดพรีวิว: แสดง Step WI ครบทั้ง 6 ขั้นตอนและจำลองการกดขอสิทธิ์เหมือนบนกล่อง AI Box จริง';
+    : `โหมดพรีวิว: แสดง Step WI ครบทั้ง ${totalCount} ขั้นตอนและจำลองการกดขอสิทธิ์/ล็อกอินเหมือนบนกล่อง AI Box จริง`;
 
   const muteChk = document.getElementById('chk-mute-perm-autopopup');
   if (muteChk) muteChk.checked = androidBridge.isAutoPopupMuted();
@@ -1440,18 +1544,38 @@ function renderPermissionsUI() {
   }
 
   const grantBtn = document.getElementById('btn-grant-current-step');
-  if (curStep.key === 'location' && curGranted && perms.locationServiceOn === false) {
-    grantBtn.classList.remove('already-granted');
-    grantBtn.textContent = '📍 เปิดหน้าตั้งค่า GPS ของกล่อง AI Box';
-  } else if (curGranted) {
-    grantBtn.classList.add('already-granted');
-    grantBtn.textContent = `✓ อนุญาตแล้ว — เปิดหน้าตั้งค่า ${curStep.wiCode || ''} อีกครั้ง`;
+  const fallbackBtn = document.getElementById('btn-open-appinfo-fallback');
+
+  if (curStep.key === 'gacLogin') {
+    if (curGranted) {
+      grantBtn.classList.add('already-granted');
+      grantBtn.textContent = '✓ ล็อกอิน GAC แล้ว — เปิดตั้งค่าบัญชีรถอีกครั้ง';
+    } else {
+      grantBtn.classList.remove('already-granted');
+      grantBtn.textContent = `🚀 เข้าใจขั้นตอน — เปิดหน้าล็อกอิน GAC AION (${curStep.wiCode || 'WI-07'})`;
+    }
+    if (fallbackBtn) {
+      fallbackBtn.textContent = '📱 เปิดแอป AION (com.aionauto.www)';
+      fallbackBtn.title = 'เปิดแอป AION ทางการบนกล่อง AI Box';
+    }
   } else {
-    grantBtn.classList.remove('already-granted');
-    grantBtn.textContent = `🚀 เข้าใจขั้นตอน — เปิดหน้าตั้งค่า (${curStep.wiCode || ('Step ' + curStep.stepNum)})`;
+    if (curStep.key === 'location' && curGranted && perms.locationServiceOn === false) {
+      grantBtn.classList.remove('already-granted');
+      grantBtn.textContent = '📍 เปิดหน้าตั้งค่า GPS ของกล่อง AI Box';
+    } else if (curGranted) {
+      grantBtn.classList.add('already-granted');
+      grantBtn.textContent = `✓ อนุญาตแล้ว — เปิดหน้าตั้งค่า ${curStep.wiCode || ''} อีกครั้ง`;
+    } else {
+      grantBtn.classList.remove('already-granted');
+      grantBtn.textContent = `🚀 เข้าใจขั้นตอน — เปิดหน้าตั้งค่า (${curStep.wiCode || ('Step ' + curStep.stepNum)})`;
+    }
+    if (fallbackBtn) {
+      fallbackBtn.textContent = '⚙️ เปิดหน้า App Info ของระบบ (ทางสำรอง)';
+      fallbackBtn.title = 'ใช้เมื่อปุ่มหลักไม่เด้งหรือกล่องบล็อกหน้าต่างขอสิทธิ์';
+    }
   }
 
-  // Footer finish button transforms into Primary Start button once all 6/6 are complete
+  // Footer finish button transforms into Primary Start button once all steps are complete
   const finishBtn = document.getElementById('btn-finish-perms');
   if (allDone) {
     finishBtn.className = 'primary-action-btn';
@@ -1480,6 +1604,10 @@ document.getElementById('btn-close-perms').addEventListener('click', () => {
 
 document.getElementById('btn-grant-current-step').addEventListener('click', async () => {
   const curStep = AI_BOX_PERMISSION_STEPS[activePermStepIdx] || AI_BOX_PERMISSION_STEPS[0];
+  if (curStep.key === 'gacLogin') {
+    openGacSettingsModal(true);
+    return;
+  }
   await androidBridge.requestPermissionStep(curStep.key);
   const res = androidBridge.getLastJumpResult();
   if (res && res.message) {
@@ -1492,6 +1620,13 @@ document.getElementById('btn-grant-current-step').addEventListener('click', asyn
 });
 
 document.getElementById('btn-open-appinfo-fallback').addEventListener('click', () => {
+  const curStep = AI_BOX_PERMISSION_STEPS[activePermStepIdx] || AI_BOX_PERMISSION_STEPS[0];
+  if (curStep.key === 'gacLogin') {
+    const aionApp = androidBridge.getAppByPackage('com.aionauto.www');
+    androidBridge.launchApp(aionApp, showToast);
+    showPermJumpFeedback('สั่งเปิดแอป AION (com.aionauto.www) แล้ว — ล็อกอินในแอปหรือคัดลอก Token มาใส่ในหน้าตั้งค่าได้ทันที');
+    return;
+  }
   const ok = androidBridge.openAppDetailsFallback();
   const msg = ok
     ? 'เปิดหน้า App Info ของ AION V Launcher แล้ว (เข้า Permissions / Battery / Display over apps ได้จากหน้านี้)'
@@ -1514,8 +1649,8 @@ document.getElementById('btn-grant-all-perms').addEventListener('click', async (
   await androidBridge.grantAllStepsForPreview();
   activePermStepIdx = AI_BOX_PERMISSION_STEPS.length - 1;
   renderPermissionsUI();
-  showPermJumpFeedback('จำลองการอนุญาตสิทธิ์กล่อง AI Box ครบทั้ง 6 ขั้นตอนเรียบร้อยแล้ว');
-  showToast('อนุญาตสิทธิ์กล่อง AI Box ครบทั้ง 6 ขั้นตอนเรียบร้อยแล้ว');
+  showPermJumpFeedback('จำลองการอนุญาตสิทธิ์และล็อกอิน GAC ครบทั้ง 7 ขั้นตอนเรียบร้อยแล้ว');
+  showToast('อนุญาตสิทธิ์กล่อง AI Box ครบทั้ง 7 ขั้นตอนเรียบร้อยแล้ว');
 });
 
 document.getElementById('btn-reset-perms').addEventListener('click', () => {
@@ -1523,12 +1658,17 @@ document.getElementById('btn-reset-perms').addEventListener('click', () => {
   activePermStepIdx = 0;
   showPermJumpFeedback('');
   renderPermissionsUI();
-  showToast('รีเซ็ตสถานะสิทธิ์เพื่อทดสอบ Step WI-01 ถึง WI-06 ใหม่');
+  showToast('รีเซ็ตสถานะสิทธิ์เพื่อทดสอบ Step WI-01 ถึง WI-07 ใหม่');
 });
 
 document.getElementById('btn-finish-perms').addEventListener('click', () => {
   androidBridge.markOnboardingSeen();
   permModal.classList.add('hidden');
+});
+
+window.addEventListener('aion-gac-auth-changed', async () => {
+  await androidBridge.refreshPermissionsStatus();
+  renderPermissionsUI();
 });
 
 // Listen for native Android callback when user returns from Android System Settings

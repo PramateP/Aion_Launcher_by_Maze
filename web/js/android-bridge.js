@@ -314,7 +314,27 @@ export const AI_BOX_PERMISSION_STEPS = [
       'กดปุ่ม "เข้าใจขั้นตอน — เปิดหน้าตั้งค่าสิทธิ์นี้" เพื่อเข้าสู่หน้า Settings > Accessibility',
       'เลื่อนหาหมวด Downloaded services / Installed services แล้วแตะ "AION V Split-Screen Helper"',
       'เปิดสวิตช์ "Use AION V Split-Screen Helper" เป็น ON และกด "Allow" เพื่อยืนยัน',
-      'กดย้อนกลับเพื่อดูสถานะ ครบทั้ง 6 ขั้นตอนพร้อมใช้งานเต็มรูปแบบ',
+      'กดย้อนกลับเพื่อดูสถานะ แล้วไป Step WI-07 เพื่อเชื่อมต่อบัญชีรถ GAC AION',
+    ],
+  },
+  {
+    key: 'gacLogin',
+    stepNum: 7,
+    wiCode: 'WI-07',
+    icon: '🚗',
+    title: 'ล็อกอินเชื่อมต่อบัญชีรถ GAC AION Cloud',
+    shortLabel: 'ล็อกอินบัญชี GAC AION',
+    androidPerm: 'GAC AION CLOUD AUTH (com.aionauto.www)',
+    targetScreen: 'หน้าล็อกอินบัญชี GAC AION Cloud & ผูกเลขตัวถัง VIN',
+    whyNeeded:
+      'ใช้ซิงค์ข้อมูลรถ AION V ของคุณแบบเรียลไทม์ ทั้งแบตเตอรี่ (SoC), ระยะทางวิ่ง, ลมยาง TPMS 4 ล้อ, รุ่นและสีรถจริง รวมถึงสั่งล็อกรถและเปิดแอร์จากหน้าจอ',
+    howToGrant:
+      'ล็อกอินด้วยเบอร์มือถือ/อีเมลบัญชี AION หรือนำ Access Token + VIN จากแอป AION มาบันทึกในหน้าตั้งค่า GAC Cloud',
+    wiSteps: [
+      'กดปุ่ม "เข้าใจขั้นตอน — เปิดหน้าล็อกอิน GAC AION (WI-07)" เพื่อเปิดหน้าต่างล็อกอินและผูกข้อมูลรถ',
+      'ทางเลือกที่ 1 (ล็อกอินบัญชีตรง): กรอกรหัสประเทศ (+66) เบอร์โทร/อีเมล และรหัสผ่านแอป AION แล้วกด "🔑 ล็อกอินเข้าบัญชี GAC"',
+      'ทางเลือกที่ 2 (ผ่านแอป AION / Token): กดปุ่มเปิดแอป AION หรือคัดลอก Access Token + เลขตัวถัง VIN 17 หลักมาวาง แล้วกด "⚡ ทดสอบยิง API ตอนนี้"',
+      'กด "💾 บันทึกและเชื่อมต่อรถ" (และกดปุ่มกลับสู่คู่มือ WI) เพื่อเปลี่ยนสถานะ WI-07 เป็นสีเขียวครบทั้ง 7 ขั้นตอน',
     ],
   },
 ];
@@ -324,9 +344,23 @@ export class AndroidBoxBridge {
     this.isNativeApk = typeof window !== 'undefined' && Boolean(window.AionAndroid);
     this.isAndroidBrowser = /Android/i.test(navigator.userAgent || '');
     this.installedApps = [...PRESET_CAR_APPS];
+    this.previewGacSimulated = false;
     this.permissionsState = this.loadSavedWebPermissions();
     this.lastActivePresetId = null;
     this.lastJumpResult = null;
+  }
+
+  checkGacLoginStored() {
+    try {
+      const raw = localStorage.getItem('aion_v_gac_config');
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.mode === 'gac_direct' && Boolean(parsed.accessToken)) return true;
+        if (parsed && parsed.mode === 'proxy_bridge' && Boolean(parsed.gacAuthenticated || parsed.accessToken)) return true;
+        if (parsed && Boolean(parsed.gacAuthenticated) && parsed.mode !== 'demo') return true;
+      }
+    } catch (_) {}
+    return Boolean(this.previewGacSimulated);
   }
 
   notifyWebReady() {
@@ -381,6 +415,7 @@ export class AndroidBoxBridge {
       notifications: false,
       defaultHome: false,
       splitHelper: false,
+      gacLogin: false,
     };
     try {
       const raw = localStorage.getItem('aion_v_aibox_permissions');
@@ -426,6 +461,7 @@ export class AndroidBoxBridge {
           notifications: Boolean(parsed.notifications),
           defaultHome: Boolean(parsed.defaultHome),
           splitHelper: Boolean(parsed.splitHelper),
+          gacLogin: this.checkGacLoginStored(),
         };
         return this.permissionsState;
       } catch (e) {
@@ -444,6 +480,7 @@ export class AndroidBoxBridge {
       this.permissionsState.notifications = true;
     }
 
+    this.permissionsState.gacLogin = this.checkGacLoginStored() || Boolean(this.permissionsState.gacLogin);
     this.saveWebPermissions();
     return this.permissionsState;
   }
@@ -520,6 +557,9 @@ export class AndroidBoxBridge {
       } catch (_) {
         this.permissionsState.notifications = true;
       }
+    } else if (stepKey === 'gacLogin') {
+      this.previewGacSimulated = true;
+      this.permissionsState.gacLogin = true;
     } else {
       // Android-specific system permissions (overlay, battery, defaultHome, splitHelper) simulated in Desktop preview
       this.permissionsState[stepKey] = true;
@@ -539,10 +579,14 @@ export class AndroidBoxBridge {
     for (const step of AI_BOX_PERMISSION_STEPS) {
       await this.requestPermissionStep(step.key);
     }
+    this.previewGacSimulated = true;
+    this.permissionsState.gacLogin = true;
+    this.saveWebPermissions();
     return this.permissionsState;
   }
 
   resetWebPermissions() {
+    this.previewGacSimulated = false;
     this.permissionsState = {
       location: false,
       locationServiceOn: true,
@@ -551,6 +595,7 @@ export class AndroidBoxBridge {
       notifications: false,
       defaultHome: false,
       splitHelper: false,
+      gacLogin: false,
     };
     this.lastJumpResult = null;
     localStorage.removeItem('aion_v_perm_onboarded');
