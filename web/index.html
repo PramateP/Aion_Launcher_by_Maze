@@ -1,0 +1,1007 @@
+<!DOCTYPE html>
+<html lang="th" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" id="meta-theme-color" content="#0F1417" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>AION V Cockpit Launcher — Material Design 3</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'" />
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@500;600;700&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" /></noscript>
+  <script>
+    (function () {
+      try {
+        var t = 'dark';
+        if (window.AionAndroid && typeof window.AionAndroid.getThemeMode === 'function') {
+          var nt = window.AionAndroid.getThemeMode();
+          if (nt === 'light' || nt === 'dark') t = nt;
+        } else if (typeof localStorage !== 'undefined') {
+          t = localStorage.getItem('aion_v_theme_mode') === 'light' ? 'light' : 'dark';
+        }
+        document.documentElement.setAttribute('data-theme', t);
+        var mc = document.getElementById('meta-theme-color');
+        if (mc) mc.setAttribute('content', t === 'light' ? '#F5FAFC' : '#0F1417');
+      } catch (_) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="css/cockpit.css" />
+  <script>
+    (function () {
+      window.__AION_BOOT_ERRORS__ = [];
+      function recordErr(label, detail) {
+        try {
+          window.__AION_BOOT_ERRORS__.push(label + ': ' + detail);
+          if (window.AionAndroid && typeof window.AionAndroid.notifyWebReady === 'function') {
+            window.AionAndroid.notifyWebReady();
+          }
+        } catch (_) {}
+      }
+      window.addEventListener('error', function (ev) {
+        recordErr('JS Error', (ev && ev.message) ? ev.message : String(ev));
+      });
+      window.addEventListener('unhandledrejection', function (ev) {
+        var r = ev && ev.reason;
+        recordErr('Promise Rejection', (r && r.message) ? r.message : String(r));
+      });
+    })();
+  </script>
+</head>
+<body>
+  <div id="cockpit-app" class="cockpit-shell rhd-layout">
+    <!-- ==================== TOP HUD STATUS BAR ==================== -->
+    <header class="hud-topbar">
+      <div class="topbar-left">
+        <button id="btn-gac-settings" class="gac-status-pill" title="ตั้งค่าการเชื่อมต่อบัญชี GAC AION">
+          <span id="gac-dot" class="status-dot online"></span>
+          <span class="brand-tag">GAC AION</span>
+          <span id="gac-mode-label" class="sync-label">เชื่อมข้อมูลจำลอง (Demo)</span>
+          <span class="pill-divider">|</span>
+          <span id="vehicle-plate" class="plate-label">AION V 602</span>
+        </button>
+
+        <button id="btn-sync-now" class="icon-pill-btn" title="ซิงค์สถานะรถกับ GAC Cloud ทันที">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 0 0-15.3-6.4L3 8M3 3v5h5M3 12a9 9 0 0 0 15.3 6.4L21 16M21 21v-5h-5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span id="last-sync-text">ซิงค์ล่าสุด เมื่อสักครู่</span>
+        </button>
+
+        <button id="btn-permissions-menu" class="perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
+          <span class="perm-shield-icon">🛡️</span>
+          <span id="perm-pill-text">สิทธิ์ AI Box 0/6</span>
+        </button>
+      </div>
+
+      <div class="topbar-center">
+        <div class="gear-strip" id="gear-strip" title="แตะเพื่อสลับเกียร์จำลอง">
+          <span class="gear-item active" data-gear="P">P</span>
+          <span class="gear-item" data-gear="R">R</span>
+          <span class="gear-item" data-gear="N">N</span>
+          <span class="gear-item" data-gear="D">D</span>
+        </div>
+        <div class="hud-mini-stat">
+          <span class="stat-caption">เลขไมล์สะสม</span>
+          <strong id="hud-odometer">4,286 km</strong>
+        </div>
+        <div class="hud-mini-stat">
+          <span class="stat-caption">อุณหภูมิห้องโดยสาร</span>
+          <strong id="hud-cabin-temp">24.5°C</strong>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btn-network-menu" class="net-hud-pill online" title="สถานะเครือข่าย &amp; สลับ Wi-Fi / Cellular">
+          <span id="net-hud-dot" class="net-hud-dot"></span>
+          <span id="net-hud-icon" class="net-hud-icon"></span>
+          <div class="net-hud-meta">
+            <strong id="net-hud-type">Online</strong>
+            <span id="net-hud-name">กำลังตรวจสอบ...</span>
+          </div>
+          <div id="net-signal-bars" class="signal-bars" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+        </button>
+
+        <div id="weather-pill" class="weather-widget" title="แตะเพื่ออัปเดตสภาพอากาศจากพิกัด GPS">
+          <span id="weather-icon" class="weather-emoji">⛅</span>
+          <div class="weather-meta">
+            <strong id="weather-temp">32°C</strong>
+            <span id="weather-city">กรุงเทพฯ</span>
+          </div>
+        </div>
+
+        <div class="clock-widget">
+          <div id="hud-time" class="clock-time">19:35</div>
+          <div id="hud-date" class="clock-date">อา. 13 ธ.ค.</div>
+        </div>
+
+        <button id="btn-theme-toggle" class="theme-toggle-btn" title="สลับโหมดสี สว่าง (Light) / มืด (Dark)">
+          <span id="theme-icon-wrap" class="theme-icon-wrap" aria-hidden="true"></span>
+          <span id="theme-toggle-label" class="theme-toggle-label">โหมดมืด</span>
+        </button>
+
+        <button id="btn-layout-flip" class="icon-circle-btn" title="สลับฝั่งคนขับ (พวงมาลัยขวา RHD / ซ้าย LHD)">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M4.5 15.5l6-2.5M19.5 15.5l-6-2.5"/>
+          </svg>
+        </button>
+
+        <button id="btn-fullscreen" class="icon-circle-btn" title="เต็มหน้าจอ 14.6 นิ้ว">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== MAIN 3-ZONE COCKPIT ==================== -->
+    <main class="cockpit-grid">
+      <!-- ZONE 1: APP LAUNCHER, SPLIT-SCREEN & MEDIA WIDGET -->
+      <section class="panel-card apps-media-zone">
+        <!-- Media Player Card -->
+        <div class="media-card">
+          <div class="media-header">
+            <div class="media-artwork" id="media-artwork">
+              <div class="eq-bars" id="eq-bars">
+                <span></span><span></span><span></span><span></span>
+              </div>
+            </div>
+            <div class="media-info">
+              <div class="media-source-row">
+                <span id="media-source-badge" class="source-badge">SPOTIFY • AI BOX</span>
+                <button id="btn-cycle-source" class="mini-ghost-btn">สลับแหล่งเสียง</button>
+              </div>
+              <h3 id="media-title" class="media-title">Midnight City Cruise</h3>
+              <p id="media-artist" class="media-artist">Synthwave EV Drive • ADiGO Spatial Audio</p>
+            </div>
+          </div>
+
+          <div class="media-progress-wrap">
+            <span id="media-cur-time">01:42</span>
+            <div class="media-progress-bar">
+              <div id="media-progress-fill" class="media-progress-fill" style="width: 46%"></div>
+            </div>
+            <span id="media-dur-time">03:48</span>
+          </div>
+
+          <div class="media-controls-row">
+            <button id="btn-media-prev" class="media-btn" aria-label="เพลงก่อนหน้า">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+            </button>
+            <button id="btn-media-play" class="media-btn play-primary" aria-label="เล่นหรือหยุดชั่วคราว">
+              <svg id="icon-play-svg" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </button>
+            <button id="btn-media-next" class="media-btn" aria-label="เพลงถัดไป">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+            </button>
+            <div class="volume-box">
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>
+              </svg>
+              <input id="media-volume" type="range" min="0" max="100" value="72" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Split-Screen Quick Presets -->
+        <div class="split-presets-block">
+          <div class="section-head">
+            <span class="section-title">แบ่ง 2 หน้าจอ (Split)</span>
+            <div class="split-head-actions">
+              <button id="btn-quick-swap-split" class="split-quick-swap-btn" title="สลับฝั่งซ้าย-ขวาของคู่แอปล่าสุดและเปิดอัปเดตทันที">⇄ สลับฝั่ง</button>
+              <button id="btn-manage-splits" class="split-manage-btn" title="เพิ่ม / แก้ไข / ลบ / ตั้งสัดส่วนคู่แอป">⚙️ จัดการ</button>
+            </div>
+          </div>
+          <div id="split-combos-list" class="split-combos-grid"></div>
+        </div>
+
+        <!-- Pinned Apps Launcher Grid -->
+        <div class="pinned-apps-block">
+          <div class="section-head">
+            <span class="section-title">แอปด่วนสำหรับ AION V</span>
+            <button id="btn-open-drawer" class="drawer-trigger-btn">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+                <circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/>
+                <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+                <circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>
+              </svg>
+              แอปทั้งหมด
+            </button>
+          </div>
+          <div id="pinned-apps-grid" class="apps-grid"></div>
+        </div>
+      </section>
+
+      <!-- ZONE 2: CENTER AION V DIGITAL TWIN, BATTERY & QUICK CONTROLS -->
+      <section class="panel-card vehicle-center-zone">
+        <!-- View Switcher & Vehicle Title -->
+        <div class="vehicle-stage-header">
+          <div class="title-with-logo">
+            <div id="model-eyebrow" class="model-eyebrow">MAGAZINE BATTERY 2.0 • 75.3 kWh • MAX DC 180 kW</div>
+            <div class="model-title-row">
+              <img id="official-model-logo" src="assets/vehicles/aion-v-logo-white.png" alt="AION V" class="official-model-logo" />
+              <h1 id="car-model-title" class="car-model-title">AION V 602 Luxury</h1>
+              <span id="visual-source-chip" class="visual-source-chip">Official GAC • สีส้ม Volcano Orange</span>
+            </div>
+          </div>
+
+          <div class="stage-tabs" role="tablist">
+            <button class="stage-tab active" data-view="showroom" id="tab-showroom">มุมมองรถจริง</button>
+            <button class="stage-tab" data-view="chassis" id="tab-chassis">โครงสร้าง & ลมยาง TPMS</button>
+          </div>
+        </div>
+
+        <!-- Interactive Car Stage -->
+        <div class="vehicle-stage-viewport">
+          <!-- VIEW A: Official GAC Vehicle Render View -->
+          <div id="view-showroom" class="car-view active">
+            <div class="hero-car-frame">
+              <div class="showroom-pedestal-ring"></div>
+              <img id="hero-car-img" src="assets/vehicles/aion-v-orange-34.png" alt="Official GAC AION V" class="hero-car-img cutout-car" />
+              <div id="charging-floor-glow" class="charging-floor-glow hidden"></div>
+              <div id="hazard-glow-overlay" class="hazard-glow-overlay hidden"></div>
+
+              <!-- Floating Status Callouts over Vehicle View -->
+              <button class="floating-badge pos-top-left" id="badge-lock-status">
+                <span class="badge-dot locked" id="badge-lock-dot"></span>
+                <span id="badge-lock-text">ประตูล็อกทั้งหมด</span>
+              </button>
+
+              <button class="floating-badge pos-top-right" id="badge-ac-status">
+                <span class="badge-icon">❄️</span>
+                <span id="badge-ac-text">แอร์เปิด 23.0°C</span>
+              </button>
+
+              <button class="floating-badge pos-bottom-left" id="badge-chargeport-status">
+                <span class="badge-icon">⚡</span>
+                <span id="badge-charge-text">พอร์ตชาร์จปิด</span>
+              </button>
+
+              <!-- Center-Bottom Angle & Official Color Switcher -->
+              <div class="car-visual-toolbar">
+                <div class="angle-toggle-group">
+                  <button id="btn-angle-34" class="angle-btn active" title="มุมเฉียงหน้า 3/4">3/4</button>
+                  <button id="btn-angle-side" class="angle-btn" title="มุมด้านข้างตัวรถ">ด้านข้าง</button>
+                </div>
+                <div id="color-swatches-bar" class="color-swatches-bar" title="สีตัวถังตามข้อมูลรถ / แตะเพื่อเปลี่ยนสี"></div>
+              </div>
+
+              <button class="floating-badge pos-bottom-right" id="badge-trunk-status">
+                <span class="badge-icon">🚙</span>
+                <span id="badge-trunk-text">ฝาท้ายปิดสนิท</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- VIEW B: Top-Down Interactive SVG Chassis, Doors & 4-Wheel TPMS -->
+          <div id="view-chassis" class="car-view">
+            <div class="chassis-tpms-layout">
+              <!-- Front Left & Rear Left Tire Cards -->
+              <div class="tpms-side-col left">
+                <div class="tpms-card" id="tpms-card-fl">
+                  <div class="tpms-pos">ล้อหน้าซ้าย (FL)</div>
+                  <div class="tpms-val-row">
+                    <strong id="tpms-fl-val">36.2</strong>
+                    <span class="tpms-unit">PSI</span>
+                  </div>
+                  <div class="tpms-temp-row">อุณหภูมิยาง <span id="tpms-fl-temp">33°C</span></div>
+                </div>
+
+                <div class="tpms-card" id="tpms-card-rl">
+                  <div class="tpms-pos">ล้อหลังซ้าย (RL)</div>
+                  <div class="tpms-val-row">
+                    <strong id="tpms-rl-val">36.5</strong>
+                    <span class="tpms-unit">PSI</span>
+                  </div>
+                  <div class="tpms-temp-row">อุณหภูมิยาง <span id="tpms-rl-temp">32°C</span></div>
+                </div>
+              </div>
+
+              <!-- Interactive Top-Down AION V SVG -->
+              <div class="svg-car-wrap" title="แตะที่ประตู ฝาท้าย หรือพอร์ตชาร์จเพื่อทดสอบสถานะ">
+                <svg id="aion-topdown-svg" viewBox="0 0 240 440" class="topdown-svg">
+                  <defs>
+                    <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" style="stop-color:var(--svg-body-top)"/>
+                      <stop offset="50%" style="stop-color:var(--svg-body-mid)"/>
+                      <stop offset="100%" style="stop-color:var(--svg-body-bot)"/>
+                    </linearGradient>
+                    <linearGradient id="glassGrad" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" style="stop-color:var(--svg-glass-1)"/>
+                      <stop offset="100%" style="stop-color:var(--svg-glass-2)"/>
+                    </linearGradient>
+                  </defs>
+
+                  <!-- Headlight Beams -->
+                  <polygon id="svg-beam-l" points="48,38 22,2 82,2 76,38" style="fill:var(--svg-beam)" />
+                  <polygon id="svg-beam-r" points="164,38 158,2 218,2 192,38" style="fill:var(--svg-beam)" />
+
+                  <!-- Four Wheels -->
+                  <rect id="svg-wheel-fl" x="24" y="88" width="18" height="58" rx="6" style="fill:var(--svg-wheel-fill);stroke:var(--md-primary)" stroke-width="2"/>
+                  <rect id="svg-wheel-fr" x="198" y="88" width="18" height="58" rx="6" style="fill:var(--svg-wheel-fill);stroke:var(--md-primary)" stroke-width="2"/>
+                  <rect id="svg-wheel-rl" x="24" y="294" width="18" height="58" rx="6" style="fill:var(--svg-wheel-fill);stroke:var(--md-primary)" stroke-width="2"/>
+                  <rect id="svg-wheel-rr" x="198" y="294" width="18" height="58" rx="6" style="fill:var(--svg-wheel-fill);stroke:var(--md-primary)" stroke-width="2"/>
+
+                  <!-- Main SUV Body Silhouette -->
+                  <path d="M56 36 C86 24, 154 24, 184 36 C200 44, 204 72, 204 115 L204 345 C204 388, 194 408, 174 414 C144 422, 96 422, 66 414 C46 408, 36 388, 36 345 L36 115 C36 72, 40 44, 56 36 Z"
+                        fill="url(#bodyGrad)" style="stroke:var(--md-outline-variant)" stroke-width="2.5"/>
+
+                  <!-- AION V Signature "Cyber Claw" Dual-Vertical-Bar LED Headlights -->
+                  <rect x="46" y="42" width="24" height="14" rx="4" style="fill:var(--svg-glass-1);stroke:var(--md-primary)" stroke-width="1.8"/>
+                  <line x1="53" y1="44" x2="53" y2="54" style="stroke:var(--md-primary)" stroke-width="2.8" stroke-linecap="round"/>
+                  <line x1="62" y1="44" x2="62" y2="54" style="stroke:var(--md-primary)" stroke-width="2.8" stroke-linecap="round"/>
+
+                  <rect x="170" y="42" width="24" height="14" rx="4" style="fill:var(--svg-glass-1);stroke:var(--md-primary)" stroke-width="1.8"/>
+                  <line x1="178" y1="44" x2="178" y2="54" style="stroke:var(--md-primary)" stroke-width="2.8" stroke-linecap="round"/>
+                  <line x1="187" y1="44" x2="187" y2="54" style="stroke:var(--md-primary)" stroke-width="2.8" stroke-linecap="round"/>
+
+                  <!-- Panoramic Glass Roof & Silver Roof Rails -->
+                  <line x1="54" y1="158" x2="54" y2="336" style="stroke:var(--md-outline)" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="186" y1="158" x2="186" y2="336" style="stroke:var(--md-outline)" stroke-width="2.5" stroke-linecap="round"/>
+                  <path d="M58 112 C86 98, 154 98, 182 112 L174 162 L66 162 Z" fill="url(#glassGrad)" style="stroke:var(--md-outline-variant)" stroke-width="1.5"/>
+                  <rect x="64" y="168" width="112" height="145" rx="12" style="fill:var(--svg-glass-1);stroke:var(--md-outline-variant)" stroke-width="1.5"/>
+                  <path d="M66 320 L174 320 L180 364 C150 374, 90 374, 60 364 Z" fill="url(#glassGrad)" style="stroke:var(--md-outline-variant)" stroke-width="1.5"/>
+
+                  <!-- Magazine Battery Pack Graphic inside chassis -->
+                  <rect x="76" y="182" width="88" height="118" rx="8" style="fill:var(--md-success-container);stroke:var(--md-success)" stroke-opacity="0.55" stroke-dasharray="4 3"/>
+                  <text id="svg-bat-kwh-text" x="120" y="245" text-anchor="middle" style="fill:var(--md-on-success-container)" font-size="11" font-family="Chakra Petch" font-weight="700">75.3 kWh</text>
+
+                  <!-- Interactive Clickable Door Indicators -->
+                  <g id="svg-door-fl" class="svg-hitbox" data-door="fl">
+                    <path d="M36 142 L46 142 L46 232 L36 232 Z" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
+                  </g>
+                  <g id="svg-door-fr" class="svg-hitbox" data-door="fr">
+                    <path d="M194 142 L204 142 L204 232 L194 232 Z" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
+                  </g>
+                  <g id="svg-door-rl" class="svg-hitbox" data-door="rl">
+                    <path d="M36 238 L46 238 L46 318 L36 318 Z" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
+                  </g>
+                  <g id="svg-door-rr" class="svg-hitbox" data-door="rr">
+                    <path d="M194 238 L204 238 L204 318 L194 318 Z" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
+                  </g>
+
+                  <!-- Front Right Fender Charge Port (Aion V Charge Port Location) -->
+                  <g id="svg-charge-port" class="svg-hitbox">
+                    <circle cx="203" cy="116" r="7" fill="#0F172A" style="stroke:var(--md-success)" stroke-width="2.2"/>
+                  </g>
+
+                  <!-- Rear Tailgate / Trunk Indicator -->
+                  <g id="svg-trunk" class="svg-hitbox">
+                    <rect x="74" y="396" width="92" height="16" rx="6" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
+                  </g>
+
+                  <!-- Rear LED Taillights -->
+                  <path id="svg-tail-l" d="M46 398 L72 406" style="stroke:var(--md-error)" stroke-width="3.5" stroke-linecap="round"/>
+                  <path id="svg-tail-r" d="M194 398 L168 406" style="stroke:var(--md-error)" stroke-width="3.5" stroke-linecap="round"/>
+                </svg>
+                <button id="btn-tpms-unit" class="tpms-unit-toggle">หน่วยวัด: PSI (แตะเพื่อเปลี่ยน)</button>
+              </div>
+
+              <!-- Front Right & Rear Right Tire Cards -->
+              <div class="tpms-side-col right">
+                <div class="tpms-card" id="tpms-card-fr">
+                  <div class="tpms-pos">ล้อหน้าขวา (FR)</div>
+                  <div class="tpms-val-row">
+                    <strong id="tpms-fr-val">36.0</strong>
+                    <span class="tpms-unit">PSI</span>
+                  </div>
+                  <div class="tpms-temp-row">อุณหภูมิยาง <span id="tpms-fr-temp">33°C</span></div>
+                </div>
+
+                <div class="tpms-card" id="tpms-card-rr">
+                  <div class="tpms-pos">ล้อหลังขวา (RR)</div>
+                  <div class="tpms-val-row">
+                    <strong id="tpms-rr-val">35.8</strong>
+                    <span class="tpms-unit">PSI</span>
+                  </div>
+                  <div class="tpms-temp-row">อุณหภูมิยาง <span id="tpms-rr-temp">32°C</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Magazine Battery & Range Card -->
+        <div class="battery-telemetry-bar">
+          <div class="bat-main-numbers">
+            <div class="soc-block">
+              <span class="bat-label">แบตเตอรี่คงเหลือ (SoC)</span>
+              <div class="soc-big-row">
+                <strong id="bat-soc-val" class="soc-number">82</strong>
+                <span class="soc-pct">%</span>
+                <span id="charging-pill" class="charging-pill hidden">⚡ กำลังชาร์จ DC 68.5 kW • อีก 18 นาทีเต็ม</span>
+              </div>
+            </div>
+
+            <div class="range-block">
+              <span class="bat-label">ระยะทางวิ่งได้ (NEDC / จริง)</span>
+              <div class="range-big-row">
+                <strong id="bat-range-val" class="range-number">494</strong>
+                <span class="range-unit">km</span>
+                <span id="bat-wltp-val" class="wltp-sub">(~426 km WLTP)</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="bat-bar-track">
+            <div id="bat-bar-fill" class="bat-bar-fill" style="width: 82%"></div>
+          </div>
+
+          <div class="bat-sub-metrics">
+            <span>อุณหภูมิแบต: <strong id="bat-temp-val">31.2°C</strong></span>
+            <span>แรงดันไฟ HV: <strong id="bat-volt-val">396.4 V</strong></span>
+            <span>สุขภาพแบต (SoH): <strong>99.4%</strong></span>
+          </div>
+        </div>
+
+        <!-- Direct Vehicle Remote Command Bar -->
+        <div class="vehicle-controls-dock">
+          <button id="ctrl-lock" class="veh-ctrl-btn active">
+            <span class="ctrl-icon">🔒</span>
+            <span class="ctrl-label" id="ctrl-lock-label">ล็อกรถแล้ว</span>
+          </button>
+
+          <button id="ctrl-trunk" class="veh-ctrl-btn">
+            <span class="ctrl-icon">🚙</span>
+            <span class="ctrl-label" id="ctrl-trunk-label">เปิดฝาท้าย</span>
+          </button>
+
+          <button id="ctrl-charge" class="veh-ctrl-btn">
+            <span class="ctrl-icon">⚡</span>
+            <span class="ctrl-label" id="ctrl-charge-label">ทดสอบชาร์จ</span>
+          </button>
+
+          <div class="ac-stepper-pill" id="ctrl-ac-box">
+            <button id="btn-ac-down" class="ac-step-btn" aria-label="ลดอุณหภูมิแอร์">−</button>
+            <button id="ctrl-ac-toggle" class="ac-center-btn active">
+              <span class="ac-caption">แอร์ A/C</span>
+              <strong id="ctrl-ac-temp">23.0°C</strong>
+            </button>
+            <button id="btn-ac-up" class="ac-step-btn" aria-label="เพิ่มอุณหภูมิแอร์">+</button>
+          </div>
+
+          <button id="ctrl-windows" class="veh-ctrl-btn">
+            <span class="ctrl-icon">🪟</span>
+            <span class="ctrl-label" id="ctrl-win-label">ระบายอากาศ</span>
+          </button>
+
+          <button id="ctrl-hazard" class="veh-ctrl-btn">
+            <span class="ctrl-icon">🚨</span>
+            <span class="ctrl-label">ไฟฉุกเฉิน</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ZONE 3: DRIVER HUD — GPS SPEEDOMETER, COMPASS & MINI TPMS -->
+      <section class="panel-card driver-hud-zone">
+        <div class="speedo-header">
+          <div>
+            <span class="section-title">มาตรวัดความเร็ว GPS</span>
+            <div id="gps-status-sub" class="gps-sub">พร้อมรับสัญญาณ GPS จาก AI Box</div>
+          </div>
+          <button id="btn-drive-sim" class="sim-drive-btn">▶ ทดสอบขับ</button>
+        </div>
+
+        <!-- Circular Cyber Speedometer Gauge -->
+        <div class="speedo-gauge-wrap">
+          <svg viewBox="0 0 240 240" class="speedo-svg">
+            <defs>
+              <linearGradient id="speedGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" style="stop-color:var(--md-primary)"/>
+                <stop offset="65%" style="stop-color:var(--md-tertiary)"/>
+                <stop offset="100%" style="stop-color:var(--md-success)"/>
+              </linearGradient>
+            </defs>
+            <!-- Background Arc (240 deg sweep) -->
+            <circle cx="120" cy="120" r="96" fill="none" style="stroke:var(--md-track)" stroke-width="14"
+                    stroke-dasharray="402 603" stroke-dashoffset="0" stroke-linecap="round"
+                    transform="rotate(150 120 120)"/>
+            <!-- Dynamic Speed Arc -->
+            <circle id="speedo-arc" cx="120" cy="120" r="96" fill="none" stroke="url(#speedGrad)" stroke-width="14"
+                    stroke-dasharray="0 603" stroke-dashoffset="0" stroke-linecap="round"
+                    transform="rotate(150 120 120)"/>
+          </svg>
+
+          <div class="speedo-center-readout">
+            <div id="compass-badge" class="compass-pill">🧭 N 0°</div>
+            <div id="speed-value" class="speed-digits">0</div>
+            <div class="speed-unit">KM/H</div>
+            <div class="power-output-pill">
+              กำลังไฟ <strong id="power-kw-val">0.0</strong> kW
+            </div>
+          </div>
+        </div>
+
+        <!-- Trip Stats -->
+        <div class="trip-stats-grid">
+          <div class="trip-stat-box">
+            <span class="trip-label">ระยะทางทริปนี้</span>
+            <strong id="trip-dist-val">18.4 km</strong>
+          </div>
+          <div class="trip-stat-box">
+            <span class="trip-label">ความเร็วสูงสุด</span>
+            <strong id="trip-max-speed">0 km/h</strong>
+          </div>
+          <div class="trip-stat-box">
+            <span class="trip-label">อัตราสิ้นเปลือง</span>
+            <strong id="trip-eff-val">14.2 kWh/100</strong>
+          </div>
+        </div>
+
+        <!-- Always-On 4-Wheel Mini TPMS Glance Card -->
+        <div class="mini-tpms-glance" id="mini-tpms-glance" title="แตะเพื่อเปิดหน้าโครงสร้าง & ลมยาง TPMS แบบละเอียด">
+          <div class="section-head">
+            <span class="section-title">ลมยาง TPMS ทั้ง 4 ล้อ</span>
+            <span id="mini-tpms-unit-badge" class="tpms-ok-badge">ปกติ • PSI</span>
+          </div>
+          <div class="mini-tpms-grid">
+            <div class="mini-tire-pill">
+              <span class="t-pos">FL หน้าซ้าย</span>
+              <strong id="mini-fl">36.2</strong>
+            </div>
+            <div class="mini-tire-pill">
+              <span class="t-pos">FR หน้าขวา</span>
+              <strong id="mini-fr">36.0</strong>
+            </div>
+            <div class="mini-tire-pill">
+              <span class="t-pos">RL หลังซ้าย</span>
+              <strong id="mini-rl">36.5</strong>
+            </div>
+            <div class="mini-tire-pill">
+              <span class="t-pos">RR หลังขวา</span>
+              <strong id="mini-rr">35.8</strong>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== ALL APPS DRAWER MODAL ==================== -->
+    <div id="app-drawer-modal" class="modal-backdrop hidden">
+      <div class="modal-window drawer-window">
+        <div class="modal-header">
+          <div>
+            <h2>แอปทั้งหมดบน Android AI Box</h2>
+            <p class="modal-sub">แตะเพื่อเปิดแอป หรือกดค้าง/ปุ่มแบ่งจอเพื่อเปิดคู่กับแผนที่</p>
+          </div>
+          <button id="btn-close-drawer" class="close-modal-btn">✕ ปิด</button>
+        </div>
+        <div id="all-apps-grid" class="all-apps-grid"></div>
+      </div>
+    </div>
+
+    <!-- ==================== SPLIT-SCREEN INTERACTIVE PREVIEW OVERLAY ==================== -->
+    <div id="split-preview-modal" class="modal-backdrop hidden">
+      <div class="modal-window split-preview-window">
+        <div class="modal-header">
+          <div>
+            <h2 id="split-modal-title">โหมดแบ่งหน้าจอ 2 แอป (AI Box Multi-Window)</h2>
+            <p class="modal-sub">ส่งค่าสัดส่วนหน้าจอผ่าน <code>ActivityOptions.setLaunchBounds</code> (หากกล่องล็อก 50/50 จะเปิดตามปกติ) • ลากเส้นแบ่งกลางจอเพื่อปรับขนาดอิสระ</p>
+          </div>
+          <div class="preview-header-btns">
+            <button id="btn-preview-swap" class="secondary-action-btn preview-swap-btn" title="สลับฝั่งซ้าย ↔ ขวา และอัปเดตหน้าต่างทันที">⇄ สลับซ้าย-ขวา</button>
+            <button id="btn-close-split" class="close-modal-btn">✕ กลับหน้าโฮม AION V</button>
+          </div>
+        </div>
+        <div id="split-sim-panes" class="split-sim-panes">
+          <div class="split-pane left-pane">
+            <div class="pane-head-row">
+              <div class="pane-badge" id="split-left-title">Google Maps</div>
+              <span class="pane-meta-pill" id="split-left-meta">60%</span>
+            </div>
+            <div class="pane-mock-app" id="split-left-body"></div>
+          </div>
+          <div id="split-divider-handle" class="split-divider-handle" title="ลากซ้าย-ขวาเพื่อปรับสัดส่วนหน้าจออิสระ (25%–75%)">
+            <span>⋮</span>
+          </div>
+          <div class="split-pane right-pane">
+            <div class="pane-head-row">
+              <div class="pane-badge" id="split-right-title">Spotify</div>
+              <span class="pane-meta-pill" id="split-right-meta">30% • ฝั่งคนขับ</span>
+            </div>
+            <div class="pane-mock-app" id="split-right-body"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== GAC CLOUD API CONNECTION SETTINGS MODAL ==================== -->
+    <div id="gac-settings-modal" class="modal-backdrop hidden">
+      <div class="modal-window settings-window">
+        <div class="modal-header">
+          <div>
+            <h2>เชื่อมต่อข้อมูลรถ GAC AION Cloud (`com.aionauto.www`)</h2>
+            <p class="modal-sub">ตั้งค่า Token และ VIN ของรถ AION V เพื่อดึงข้อมูลแบตเตอรี่ ลมยาง และสั่งล็อก/แอร์จากคลาวด์โดยตรง</p>
+          </div>
+          <button id="btn-close-settings" class="close-modal-btn">✕ ปิด</button>
+        </div>
+
+        <div class="settings-body">
+          <div class="form-row-2col">
+            <div class="form-group">
+              <label for="cfg-mode">โหมดการเชื่อมต่อข้อมูลรถ</label>
+              <select id="cfg-mode">
+                <option value="demo">โหมดจำลองเสมือนจริง (Demo / ทดสอบระบบครบทุกฟีเจอร์)</option>
+                <option value="gac_direct">เชื่อมต่อ GAC AION Cloud API โดยตรง (ใช้ Access Token)</option>
+                <option value="proxy_bridge">เชื่อมต่อผ่าน Local Proxy / Home Assistant Webhook</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="cfg-vin">หมายเลขตัวถังรถยนต์ (VIN 17 หลัก)</label>
+              <input id="cfg-vin" type="text" placeholder="เช่น LGWEE4A50R0088168" />
+            </div>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="form-group">
+              <label for="cfg-model">รุ่นรถยนต์ (อัปเดตอัตโนมัติเมื่อซิงค์ GAC API หรือเลือกเอง)</label>
+              <select id="cfg-model">
+                <option value="AION_V_602">GAC AION V 602 Luxury (75.3 kWh • 602 km)</option>
+                <option value="AION_V_500">GAC AION V 500 Premium (64.5 kWh • 500 km)</option>
+                <option value="AION_Y_PLUS">GAC AION Y Plus 490 Premium (63.2 kWh)</option>
+                <option value="AION_UT">GAC AION UT Hatchback (60.0 kWh)</option>
+                <option value="HYPTEC_HT">GAC HYPTEC HT 620 Luxury (83.3 kWh)</option>
+              </select>
+            </div>
+
+            <div class="form-group">
+              <label for="cfg-color">สีตัวถัง (ซิงค์ตาม colorCode ใน API หรือเลือกเอง)</label>
+              <select id="cfg-color">
+                <option value="VOLCANO_ORANGE">สีส้ม Volcano Orange</option>
+                <option value="ICELAND_GREY">สีเทาอมฟ้า Iceland Grey</option>
+                <option value="SAHARA_SAND">สีน้ำตาลทราย Sahara Sand</option>
+                <option value="AURORA_SILVER">สีเงิน Aurora Silver</option>
+                <option value="ALPINE_WHITE">สีขาว Alpine White</option>
+                <option value="ONYX_BLACK">สีดำ Onyx Black</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="form-group">
+              <label for="cfg-baseurl">GAC Overseas / Thailand API Base URL</label>
+              <input id="cfg-baseurl" type="text" placeholder="https://api-overseas.aionauto.com" />
+            </div>
+
+            <div class="form-group">
+              <label for="cfg-list-ep">Vehicle Profile & Image Endpoint (`/vehicle/list`)</label>
+              <input id="cfg-list-ep" type="text" placeholder="/app/api/v1/vehicle/list" />
+            </div>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="form-group">
+              <label for="cfg-status-ep">Vehicle Telemetry Endpoint (`/vehicle/status`)</label>
+              <input id="cfg-status-ep" type="text" placeholder="/app/api/v1/vehicle/status" />
+            </div>
+
+            <div class="form-group">
+              <label for="cfg-token">Access Token / Bearer Token (`com.aionauto.www`)</label>
+              <input id="cfg-token" type="password" placeholder="วาง Bearer Token ที่ดึงจาก Reqable / HTTP Toolkit..." />
+            </div>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="form-group checkbox-group">
+              <label class="checkbox-label">
+                <input id="cfg-use-proxy" type="checkbox" />
+                <span>ส่งผ่าน Local CORS Proxy (`http://localhost:8787/proxy`) กรณีทดสอบบนเบราว์เซอร์ PC</span>
+              </label>
+            </div>
+
+            <div class="form-group">
+              <label for="cfg-poll">ความถี่ในการอัปเดตสถานะรถ (วินาที)</label>
+              <input id="cfg-poll" type="number" min="5" max="300" value="15" />
+            </div>
+          </div>
+
+          <div class="guide-callout">
+            <strong>วิธีเชื่อมกับรถ AION V ของคุณเองแบบปลอดภัย:</strong>
+            <ol>
+              <li>เปิดแอป <strong>Reqable</strong> หรือ <strong>HTTP Toolkit</strong> บนมือถือที่ล็อกอินแอป <strong>AION</strong> (<code>com.aionauto.www</code>)</li>
+              <li>รีเฟรชหน้าสถานะรถ 1 ครั้ง แล้วคัดลอกค่า <code>Base URL</code>, <code>Authorization / token</code> และ <code>VIN</code> มาวางในหน้านี้</li>
+              <li>เมื่อรันเป็น APK บน Android AI Box ตัวแอปจะยิง HTTPS ตรงหาเซิร์ฟเวอร์ GAC โดยไม่ติด CORS!</li>
+            </ol>
+          </div>
+
+          <div id="cfg-test-result" class="cfg-test-result hidden"></div>
+        </div>
+
+        <div class="modal-footer">
+          <button id="btn-sim-api-payload" class="secondary-action-btn" title="ทดสอบส่ง JSON จำลองจาก GAC API เพื่อดูการเปลี่ยนรุ่นและรูปรถอัตโนมัติ">🧪 ทดสอบรับค่ารุ่นรถจาก API</button>
+          <button id="btn-test-gac" class="secondary-action-btn">⚡ ทดสอบยิง API ตอนนี้</button>
+          <button id="btn-save-gac" class="primary-action-btn">💾 บันทึกและเชื่อมต่อรถ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== AI BOX STEP WI PERMISSION ONBOARDING WIZARD ==================== -->
+    <div id="permissions-wizard-modal" class="modal-backdrop hidden">
+      <div class="modal-window perm-wizard-window">
+        <div class="modal-header">
+          <div>
+            <div class="wizard-eyebrow">ANDROID AI BOX STEP WI • 6 ขั้นตอน</div>
+            <h2>คู่มือ Step WI ตั้งค่าสิทธิ์บนกล่อง AI Box ก่อนใช้งาน</h2>
+            <p class="modal-sub">อ่านคำแนะนำ Step WI ของแต่ละขั้นก่อนกดเปิดหน้าตั้งค่าระบบ เพื่อช่วยให้ระบบพาไปยังหน้าขอสิทธิ์ได้ตรงจุดและไม่ค้าง</p>
+          </div>
+          <div class="perm-header-right">
+            <div class="perm-progress-chip" id="perm-wizard-counter">อนุญาตแล้ว 0 / 6</div>
+            <button id="btn-close-perms" class="icon-close-btn perm-close-btn" title="ปิดหน้าต่างตั้งค่าสิทธิ์">✕</button>
+          </div>
+        </div>
+
+        <div class="perm-wizard-grid">
+          <!-- Left: 6-Step Ordered WI Checklist -->
+          <div id="perm-steps-sidebar" class="perm-steps-sidebar"></div>
+
+          <!-- Right: Active Step WI Detail Card -->
+          <div class="perm-detail-card">
+            <div class="perm-detail-top">
+              <div class="perm-step-tag" id="perm-detail-stepnum">STEP WI-01 • ขั้นตอนที่ 1 จาก 6</div>
+              <span id="perm-detail-status-badge" class="perm-state-badge waiting">รออนุญาตสิทธิ์</span>
+            </div>
+
+            <div class="perm-hero-row">
+              <div id="perm-detail-icon" class="perm-big-icon">📍</div>
+              <div>
+                <h3 id="perm-detail-title" class="perm-detail-title">สิทธิ์ตำแหน่งพิกัด GPS ความแม่นยำสูง</h3>
+                <code id="perm-detail-code" class="perm-code-chip">ACCESS_FINE_LOCATION</code>
+              </div>
+            </div>
+
+            <div class="perm-target-pill">
+              <span class="perm-target-label">หน้าปลายทางระบบที่จะเปิด:</span>
+              <strong id="perm-detail-target">-</strong>
+            </div>
+
+            <div class="perm-explain-box">
+              <strong>ทำไมกล่อง AI Box ต้องใช้สิทธิ์นี้?</strong>
+              <p id="perm-detail-why"></p>
+            </div>
+
+            <div class="perm-wi-sheet">
+              <div class="perm-wi-header">
+                <strong>📋 Step WI — สิ่งที่ต้องทำก่อนและระหว่างอยู่ในหน้าตั้งค่า</strong>
+                <span class="perm-wi-summary" id="perm-detail-howto"></span>
+              </div>
+              <ol id="perm-wi-steps-list" class="perm-wi-list"></ol>
+            </div>
+
+            <div id="perm-jump-feedback" class="perm-jump-feedback hidden"></div>
+
+            <div class="perm-step-actions">
+              <button id="btn-grant-current-step" class="primary-action-btn perm-grant-btn">
+                🚀 เข้าใจขั้นตอน — เปิดหน้าตั้งค่าสิทธิ์นี้
+              </button>
+              <div class="perm-secondary-actions">
+                <button id="btn-open-appinfo-fallback" class="secondary-action-btn perm-fallback-btn" title="ใช้เมื่อปุ่มหลักไม่เด้งหรือกล่องบล็อกหน้าต่างขอสิทธิ์">
+                  ⚙️ เปิดหน้า App Info ของระบบ (ทางสำรอง)
+                </button>
+                <button id="btn-next-wi-step" class="secondary-action-btn perm-next-btn">
+                  ถัดไป (Step ถัดไป) →
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer perm-wizard-footer">
+          <div class="perm-footer-left">
+            <button id="btn-reset-perms" class="mini-ghost-btn" title="ล้างสถานะสิทธิ์เพื่อทดสอบขั้นตอนใหม่">รีเซ็ตขั้นตอน</button>
+            <label class="perm-mute-toggle">
+              <input type="checkbox" id="chk-mute-perm-autopopup" />
+              <span>ไม่ต้องเปิดหน้านี้ซ้ำอัตโนมัติเมื่อเปิดแอป</span>
+            </label>
+            <span id="perm-env-note" class="perm-env-note">โหมดพรีวิวบนคอม: กดปุ่มเพื่อจำลองการอนุญาตทีละขั้นตอนเหมือนบนกล่องจริง</span>
+          </div>
+          <div class="perm-footer-right">
+            <button id="btn-grant-all-perms" class="secondary-action-btn">⚡ จำลองอนุญาตครบ 6 ขั้นตอน</button>
+            <button id="btn-finish-perms" class="secondary-action-btn">ข้ามไปหน้าใช้งานก่อน</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== NETWORK STATUS & CONNECTION SWITCHER MODAL ==================== -->
+    <div id="network-switcher-modal" class="modal-backdrop hidden">
+      <div class="modal-window net-modal-window">
+        <div class="modal-header">
+          <div>
+            <div class="wizard-eyebrow">AI BOX CONNECTIVITY • WI-FI &amp; 4G/5G SWITCHER</div>
+            <h2>สถานะเครือข่าย &amp; สลับการเชื่อมต่อ</h2>
+            <p class="modal-sub">ตรวจสอบสัญญาณอินเทอร์เน็ตของกล่อง AI Box และสลับเส้นทางรับ-ส่งข้อมูลระหว่าง Wi-Fi กับซิมมือถือ (4G/5G)</p>
+          </div>
+          <div class="net-header-actions">
+            <span id="net-modal-badge" class="net-modal-badge online">เชื่อมต่ออินเทอร์เน็ตแล้ว</span>
+            <button id="btn-close-network" class="close-modal-btn">✕ ปิด</button>
+          </div>
+        </div>
+
+        <div class="net-stats-grid">
+          <div class="net-stat-card">
+            <span class="net-stat-label">ชนิดการเชื่อมต่อ</span>
+            <strong id="net-stat-type">—</strong>
+          </div>
+          <div class="net-stat-card">
+            <span class="net-stat-label">ชื่อเครือข่าย (SSID / ซิม)</span>
+            <strong id="net-stat-name">—</strong>
+          </div>
+          <div class="net-stat-card">
+            <span class="net-stat-label">ความแรงสัญญาณ / ความเร็ว</span>
+            <strong id="net-stat-signal">—</strong>
+          </div>
+          <div class="net-stat-card">
+            <span class="net-stat-label">เส้นทางข้อมูล Launcher</span>
+            <strong id="net-stat-route">—</strong>
+          </div>
+        </div>
+
+        <div id="net-switch-feedback" class="net-feedback-banner hidden">
+          <span id="net-feedback-icon" class="net-feedback-icon">⏳</span>
+          <span id="net-feedback-text">กำลังสลับเครือข่าย...</span>
+        </div>
+
+        <div>
+          <div class="section-head">
+            <span class="section-title">เลือกโหมดการเชื่อมต่อของ AION V Launcher</span>
+            <span class="section-hint">Auto / Wi-Fi / Cellular</span>
+          </div>
+          <div class="net-mode-grid">
+            <button id="btn-net-mode-auto" class="net-mode-card active" data-net-mode="auto">
+              <div class="net-mode-head">
+                <span class="net-mode-emoji">🔄</span>
+                <span class="net-mode-tag">แนะนำ</span>
+              </div>
+              <strong>อัตโนมัติ (System Default)</strong>
+              <p>ใช้เครือข่ายหลักตามระบบ Android ของกล่อง AI Box โดยอัตโนมัติ</p>
+            </button>
+
+            <button id="btn-net-mode-wifi" class="net-mode-card" data-net-mode="wifi">
+              <div class="net-mode-head">
+                <span class="net-mode-emoji">📶</span>
+                <span class="net-mode-tag" id="net-wifi-avail-tag">Wi-Fi</span>
+              </div>
+              <strong>Wi-Fi / Hotspot</strong>
+              <p>บังคับรับ-ส่งข้อมูลผ่าน Wi-Fi (เปิดหน้าตั้งค่าระบบให้อัตโนมัติหาก Wi-Fi ปิดอยู่)</p>
+            </button>
+
+            <button id="btn-net-mode-cellular" class="net-mode-card" data-net-mode="cellular">
+              <div class="net-mode-head">
+                <span class="net-mode-emoji">📡</span>
+                <span class="net-mode-tag" id="net-cell-avail-tag">4G / 5G</span>
+              </div>
+              <strong>Cellular 4G / 5G</strong>
+              <p>บังคับใช้เน็ตจากซิมในกล่อง AI Box (แม้ต่อ Wi-Fi กล้องติดรถที่ไม่มีเน็ต)</p>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <div class="section-head">
+            <span class="section-title">ตั้งค่าเครือข่ายของระบบ Android (System Settings)</span>
+            <span class="section-hint">สำหรับเปลี่ยน SSID หรือเปิด-ปิด Mobile Data</span>
+          </div>
+          <div class="net-settings-row">
+            <button id="btn-open-wifi-settings" class="net-settings-btn">📶 ตั้งค่า Wi-Fi ระบบ</button>
+            <button id="btn-open-mobile-settings" class="net-settings-btn">📱 ตั้งค่าซิม / Mobile Data</button>
+            <button id="btn-open-internet-panel" class="net-settings-btn">🌐 แผงอินเทอร์เน็ตด่วน</button>
+            <button id="btn-refresh-network" class="net-settings-btn refresh">🔄 รีเฟรชสถานะ</button>
+          </div>
+        </div>
+
+        <div id="net-env-note" class="net-env-note">
+          Android 10+ ไม่อนุญาตให้แอปเปิด-ปิดสวิตช์ Wi-Fi หรือ Mobile Data ของทั้งเครื่องโดยตรง แอปจะสลับเส้นทางข้อมูลเฉพาะของ Launcher และเปิดหน้าตั้งค่าระบบให้เมื่อจำเป็น
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== CUSTOM SPLIT-SCREEN PRESETS MANAGER MODAL ==================== -->
+    <div id="split-editor-modal" class="modal-backdrop hidden">
+      <div class="modal-window split-editor-window">
+        <div class="modal-header">
+          <div>
+            <div class="wizard-eyebrow">CUSTOM MULTI-WINDOW PRESETS • 14.6&quot; WIDESCREEN</div>
+            <h2>จัดการคู่แอปแบ่ง 2 หน้าจอ (Split-Screen Presets)</h2>
+            <p class="modal-sub">เลือกจับคู่ 2 แอปจากกล่อง AI Box ตั้งสัดส่วนจอ และจัดลำดับปุ่มลัดไว้บนหน้าแรกของ AION V Launcher</p>
+          </div>
+          <button id="btn-close-split-editor" class="close-modal-btn">✕ ปิด</button>
+        </div>
+
+        <div class="split-editor-grid">
+          <!-- Left: Saved Presets List -->
+          <div class="saved-presets-panel">
+            <div class="section-head">
+              <span class="section-title" id="saved-presets-count">รายการบนหน้าแรก (3)</span>
+              <div class="preset-panel-actions">
+                <button id="btn-new-preset" class="drawer-trigger-btn">+ เพิ่มคู่แอปใหม่</button>
+                <button id="btn-reset-presets" class="mini-ghost-btn" title="คืนค่า Preset เริ่มต้น">↺ ค่าเริ่มต้น</button>
+              </div>
+            </div>
+            <div id="saved-presets-list" class="saved-presets-list"></div>
+          </div>
+
+          <!-- Right: Create / Edit Form -->
+          <div class="preset-form-panel">
+            <div class="preset-form-top">
+              <h3 id="preset-form-heading">สร้างคู่แอป Split-Screen ใหม่</h3>
+              <span id="preset-layout-mode-chip" class="visual-source-chip">โหมดพวงมาลัยขวา (RHD)</span>
+            </div>
+
+            <div class="form-group">
+              <label for="preset-input-label">ชื่อปุ่ม Preset บนหน้าแรก</label>
+              <input id="preset-input-label" type="text" maxlength="28" placeholder="เช่น ขับทางไกล, รอชาร์จ DC, นำทาง + เพลง" />
+            </div>
+
+            <div class="dual-app-picker-row">
+              <div class="app-picker-card">
+                <span id="picker-left-caption" class="picker-caption">จอฝั่งซ้าย • ฝั่งผู้โดยสาร (RHD)</span>
+                <div id="picker-left-preview" class="picker-preview-box"></div>
+                <select id="preset-select-left"></select>
+              </div>
+
+              <button id="btn-swap-lr" class="swap-lr-btn" title="สลับแอปซ้าย ↔ ขวา">⇄<br/><span>สลับ</span></button>
+
+              <div class="app-picker-card">
+                <span id="picker-right-caption" class="picker-caption">จอฝั่งขวา • ใกล้มือคนขับ (RHD)</span>
+                <div id="picker-right-preview" class="picker-preview-box"></div>
+                <select id="preset-select-right"></select>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <div class="ratio-label-row">
+                <label for="preset-ratio-slider">สัดส่วนหน้าจอ 14.6 นิ้ว (เลือกปุ่มลัดหรือเลื่อนปรับอิสระ 25%–75%)</label>
+                <strong id="preset-ratio-readout" class="ratio-readout-badge">50 / 50</strong>
+              </div>
+              <div class="ratio-pill-group five-cols">
+                <button type="button" class="ratio-btn" data-left-pct="30">30 / 70</button>
+                <button type="button" class="ratio-btn" data-left-pct="40">40 / 60</button>
+                <button type="button" class="ratio-btn active" data-left-pct="50">50 / 50</button>
+                <button type="button" class="ratio-btn" data-left-pct="60">60 / 40</button>
+                <button type="button" class="ratio-btn" data-left-pct="70">70 / 30</button>
+              </div>
+              <div class="ratio-slider-wrap">
+                <input id="preset-ratio-slider" type="range" min="25" max="75" step="1" value="50" />
+                <div class="ratio-visual-bar">
+                  <div id="ratio-bar-left" class="ratio-seg left" style="width: 50%">ซ้าย 50%</div>
+                  <div id="ratio-bar-right" class="ratio-seg right" style="width: 50%">ขวา 50%</div>
+                </div>
+              </div>
+              <span class="ratio-firmware-hint">หมายเหตุ: ส่งค่าสัดส่วนผ่าน Android Launch Bounds (หากเฟิร์มแวร์กล่องล็อกไว้ที่ 50/50 ระบบจะเปิดคู่แอปที่ 50/50 ตามปกติ)</span>
+            </div>
+
+            <label class="checkbox-label split-adapt-check">
+              <input id="preset-adapt-handdrive" type="checkbox" />
+              <span>สลับฝั่งซ้าย-ขวาอัตโนมัติเมื่อเปลี่ยนโหมดพวงมาลัย (RHD / LHD)</span>
+            </label>
+
+            <div id="split-helper-row" class="split-helper-row">
+              <div class="split-helper-text">
+                <strong id="split-helper-title">ตัวช่วยแบ่งหน้าจออัตโนมัติ (AI Box Multi-Window)</strong>
+                <span id="split-helper-desc">ตรวจสอบสถานะระบบ...</span>
+              </div>
+              <button id="btn-open-a11y-settings" class="mini-ghost-btn">ตั้งค่า Accessibility</button>
+            </div>
+
+            <div class="modal-footer split-form-footer">
+              <button id="btn-test-preset" type="button" class="secondary-action-btn">▶ ทดสอบเปิดคู่นี้</button>
+              <button id="btn-save-preset" type="button" class="primary-action-btn">💾 บันทึกไว้บนหน้าแรก</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="cockpit-toast" class="cockpit-toast hidden"></div>
+  </div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

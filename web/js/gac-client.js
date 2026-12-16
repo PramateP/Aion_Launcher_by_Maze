@@ -1,0 +1,715 @@
+/**
+ * GAC AION Cloud API Bridge & Telemetry Engine
+ * Designed for AION Thailand / SEA App (com.aionauto.www)
+ * Automatically resolves vehicle model, exterior color, and official car image from GAC API!
+ */
+
+import {
+  AION_V_COLORS,
+  GAC_THAILAND_MODELS,
+  matchGacModelFromApi,
+  matchGacColorFromApi,
+  resolveVehicleVisual,
+} from './vehicle-catalog.js';
+
+export const DEFAULT_GAC_CONFIG = {
+  mode: 'demo', // 'demo' | 'gac_direct' | 'proxy_bridge'
+  region: 'TH',
+  appPackage: 'com.aionauto.www',
+  baseUrl: 'https://api-overseas.aionauto.com',
+  proxyUrl: 'http://localhost:8787/proxy',
+  useLocalProxy: false,
+  vin: 'LGWEE4A50R0088168',
+  selectedModelId: 'AION_V_602',
+  selectedColorCode: 'VOLCANO_ORANGE',
+  accessToken: '',
+  refreshToken: '',
+  deviceId: 'aion-v-aibox-launcher-01',
+  pollIntervalSec: 15,
+  endpoints: {
+    login: '/app/api/v1/auth/login',
+    vehicleList: '/app/api/v1/vehicle/list',
+    vehicleStatus: '/app/api/v1/vehicle/status',
+    remoteControl: '/app/api/v1/vehicle/control',
+  },
+  // Flexible JSONPath-style field mapper covering GAC TSP vehicle identity, images & telemetry
+  fieldMap: {
+    // Vehicle Identity & Image fields returned by GAC API (/vehicle/list or /vehicle/status)
+    modelCode: 'data.vehicle.modelCode',
+    modelName: 'data.vehicle.modelName',
+    seriesName: 'data.vehicle.seriesName',
+    colorCode: 'data.vehicle.colorCode',
+    colorName: 'data.vehicle.colorName',
+    vehicleImg34: 'data.vehicle.vehicleImg',
+    vehicleImgAlt: 'data.vehicle.modelImgUrl',
+    vehicleImgSide: 'data.vehicle.sideImgUrl',
+    // Telemetry fields
+    soc: 'data.battery.soc',
+    rangeKm: 'data.battery.remainRange',
+    isCharging: 'data.battery.chargingStatus',
+    chargePowerKw: 'data.battery.chargePower',
+    chargeRemainMin: 'data.battery.remainChargeTime',
+    batteryTempC: 'data.battery.temperature',
+    voltageV: 'data.battery.voltage',
+    odometerKm: 'data.vehicle.odometer',
+    isLocked: 'data.doors.centralLock',
+    trunkOpen: 'data.doors.trunk',
+    chargePortOpen: 'data.doors.chargePort',
+    doorFL: 'data.doors.frontLeft',
+    doorFR: 'data.doors.frontRight',
+    doorRL: 'data.doors.rearLeft',
+    doorRR: 'data.doors.rearRight',
+    windowsOpen: 'data.windows.isOpen',
+    acOn: 'data.hvac.power',
+    acTempC: 'data.hvac.targetTemp',
+    cabinTempC: 'data.hvac.interiorTemp',
+    fridgeOn: 'data.fridge.power',
+    fridgeTempC: 'data.fridge.temp',
+    tireFL_Psi: 'data.tpms.flPressure',
+    tireFR_Psi: 'data.tpms.frPressure',
+    tireRL_Psi: 'data.tpms.rlPressure',
+    tireRR_Psi: 'data.tpms.rrPressure',
+    tireFL_Temp: 'data.tpms.flTemp',
+    tireFR_Temp: 'data.tpms.frTemp',
+    tireRL_Temp: 'data.tpms.rlTemp',
+    tireRR_Temp: 'data.tpms.rrTemp',
+  },
+};
+
+function getByPath(obj, path, fallback = undefined) {
+  if (!obj || !path) return fallback;
+  const parts = path.split('.');
+  let cur = obj;
+  for (const p of parts) {
+    if (cur && Object.prototype.hasOwnProperty.call(cur, p)) {
+      cur = cur[p];
+    } else {
+      return fallback;
+    }
+  }
+  return (cur !== undefined && cur !== null) ? cur : fallback;
+}
+
+/**
+ * Searches multiple common GAC TSP JSON keys on a vehicle object so even if the endpoint
+ * nests under `data.list[0]`, `data.vehicleInfo`, or root `data`, we automatically find it!
+ */
+function findFirstValue(obj, candidatePaths = []) {
+  for (const p of candidatePaths) {
+    const val = getByPath(obj, p, undefined);
+    if (val !== undefined && val !== null && val !== '') {
+      return val;
+    }
+  }
+  return undefined;
+}
+
+export class GacCloudClient {
+  constructor() {
+    this.config = this.loadConfig();
+    this.listeners = new Set();
+    this.profileSyncedFromApi = false;
+    this.connectionStatus = {
+      connected: true,
+      mode: this.config.mode,
+      lastSync: new Date(),
+      latencyMs: 38,
+      error: null,
+    };
+
+    const initialModel =
+      GAC_THAILAND_MODELS[this.config.selectedModelId] || GAC_THAILAND_MODELS.AION_V_602;
+    const initialColor =
+      this.config.selectedColorCode || initialModel.defaultColor || 'VOLCANO_ORANGE';
+
+    this.state = {
+      spec: {
+        modelId: initialModel.id,
+        modelName: initialModel.displayName,
+        tagline: initialModel.tagline,
+        vin: this.config.vin || 'LGWEE4A50R0088168',
+        batteryCapacityKwh: initialModel.batteryCapacityKwh,
+        maxRangeNEDC: initialModel.maxRangeNEDC,
+        maxRangeWLTP: initialModel.maxRangeWLTP,
+        colorCode: initialColor,
+        colorName: (AION_V_COLORS[initialColor] && AION_V_COLORS[initialColor].nameTh) ? AION_V_COLORS[initialColor].nameTh : initialColor,
+        apiImageUrl34: '',
+        apiImageUrlSide: '',
+        cameraAngle: '34', // '34' (3/4 front-left) | 'side' (side profile)
+        detectedFromApi: false,
+      },
+      soc: 82,
+      rangeKm: Math.round(0.82 * initialModel.maxRangeNEDC),
+      rangeWltpKm: Math.round(0.82 * initialModel.maxRangeWLTP),
+      soh: 99.4,
+      isCharging: false,
+      chargePowerKw: 0,
+      chargeRemainMin: 0,
+      batteryTempC: 31.2,
+      hvVoltage: 396.4,
+      powerKw: 0,
+      gear: 'P',
+      odometerKm: 4286,
+      isLocked: true,
+      doors: {
+        fl: false,
+        fr: false,
+        rl: false,
+        rr: false,
+        trunk: false,
+        hood: false,
+        chargePort: false,
+      },
+      windowsOpen: false,
+      hazardOn: false,
+      hvac: {
+        acOn: true,
+        targetTempC: 23.0,
+        cabinTempC: 24.5,
+      },
+      fridge: {
+        on: true,
+        mode: 'COOL', // 'FREEZE' (-15°C) | 'COOL' (4°C) | 'WARM' (45°C)
+        tempC: 4.0,
+      },
+      tpmsUnit: 'PSI',
+      tpms: {
+        fl: { psi: 36.2, tempC: 33 },
+        fr: { psi: 36.0, tempC: 33 },
+        rl: { psi: 36.5, tempC: 32 },
+        rr: { psi: 35.8, tempC: 32 },
+      },
+    };
+
+    this.pollTimer = null;
+  }
+
+  loadConfig() {
+    try {
+      const saved = localStorage.getItem('aion_v_gac_config');
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        return {
+          ...DEFAULT_GAC_CONFIG,
+          ...parsed,
+          endpoints: { ...DEFAULT_GAC_CONFIG.endpoints, ...(parsed.endpoints || {}) },
+          fieldMap: { ...DEFAULT_GAC_CONFIG.fieldMap, ...(parsed.fieldMap || {}) },
+        };
+      }
+    } catch (e) {
+      console.warn('Failed to load GAC config:', e);
+    }
+    return { ...DEFAULT_GAC_CONFIG };
+  }
+
+  saveConfig(newConfig) {
+    this.config = {
+      ...this.config,
+      ...newConfig,
+      endpoints: { ...this.config.endpoints, ...(newConfig.endpoints || {}) },
+      fieldMap: { ...this.config.fieldMap, ...(newConfig.fieldMap || {}) },
+    };
+    this.profileSyncedFromApi = false;
+    this.applyLocalModelAndColor(this.config.selectedModelId, this.config.selectedColorCode);
+    this.state.spec.vin = this.config.vin || this.state.spec.vin;
+    localStorage.setItem('aion_v_gac_config', JSON.stringify(this.config));
+    this.restartPolling();
+    this.notify();
+  }
+
+  /**
+   * Updates model spec & exterior color (either manually in Demo/Settings or automatically from GAC API)
+   */
+  applyLocalModelAndColor(modelId, colorCode, fromApi = false) {
+    const model = GAC_THAILAND_MODELS[modelId] || GAC_THAILAND_MODELS.AION_V_602;
+    const validColor =
+      colorCode && AION_V_COLORS[colorCode] ? colorCode : model.defaultColor || 'VOLCANO_ORANGE';
+
+    this.state.spec.modelId = model.id;
+    this.state.spec.modelName = model.displayName;
+    this.state.spec.tagline = model.tagline;
+    this.state.spec.batteryCapacityKwh = model.batteryCapacityKwh;
+    this.state.spec.maxRangeNEDC = model.maxRangeNEDC;
+    this.state.spec.maxRangeWLTP = model.maxRangeWLTP;
+    this.state.spec.colorCode = validColor;
+    this.state.spec.colorName = (AION_V_COLORS[validColor] && AION_V_COLORS[validColor].nameTh) ? AION_V_COLORS[validColor].nameTh : validColor;
+    this.state.spec.detectedFromApi = fromApi;
+
+    if (!fromApi) {
+      this.config.selectedModelId = model.id;
+      this.config.selectedColorCode = validColor;
+      this.state.rangeKm = Math.round((this.state.soc / 100) * model.maxRangeNEDC);
+      this.state.rangeWltpKm = Math.round((this.state.soc / 100) * model.maxRangeWLTP);
+      localStorage.setItem('aion_v_gac_config', JSON.stringify(this.config));
+    }
+  }
+
+  setCameraAngle(angle) {
+    this.state.spec.cameraAngle = angle === 'side' ? 'side' : '34';
+    this.notify();
+  }
+
+  getResolvedVisual() {
+    return resolveVehicleVisual({
+      modelId: this.state.spec.modelId,
+      colorCode: this.state.spec.colorCode,
+      cameraAngle: this.state.spec.cameraAngle,
+      apiImageUrl34: this.state.spec.apiImageUrl34,
+      apiImageUrlSide: this.state.spec.apiImageUrlSide,
+    });
+  }
+
+  subscribe(cb) {
+    this.listeners.add(cb);
+    cb(this.state, this.connectionStatus);
+    return () => this.listeners.delete(cb);
+  }
+
+  notify() {
+    for (const cb of this.listeners) {
+      cb(this.state, this.connectionStatus);
+    }
+  }
+
+  startPolling() {
+    this.stopPolling();
+    this.fetchVehicleStatus();
+    const ms = Math.max(5, Number(this.config.pollIntervalSec) || 15) * 1000;
+    this.pollTimer = setInterval(() => this.fetchVehicleStatus(), ms);
+  }
+
+  stopPolling() {
+    if (this.pollTimer) {
+      clearInterval(this.pollTimer);
+      this.pollTimer = null;
+    }
+  }
+
+  restartPolling() {
+    this.startPolling();
+  }
+
+  buildUrl(endpointPath) {
+    const targetUrl = `${this.config.baseUrl.replace(/\/$/, '')}${endpointPath}`;
+    if (typeof window !== 'undefined' && window.AionAndroid && typeof window.AionAndroid.httpRequest === 'function') {
+      return targetUrl;
+    }
+    if (this.config.useLocalProxy && this.config.proxyUrl) {
+      return `${this.config.proxyUrl}?url=${encodeURIComponent(targetUrl)}`;
+    }
+    return targetUrl;
+  }
+
+  async gacFetch(url, options = {}) {
+    if (typeof window !== 'undefined' && window.AionAndroid && typeof window.AionAndroid.httpRequest === 'function') {
+      const raw = window.AionAndroid.httpRequest(
+        url,
+        options.method || 'GET',
+        JSON.stringify(options.headers || {}),
+        options.body || ''
+      );
+      const parsed = JSON.parse(raw);
+      if (parsed.error && parsed.status === 0) {
+        throw new Error(parsed.error);
+      }
+      return {
+        ok: Boolean(parsed.ok),
+        status: parsed.status,
+        statusText: parsed.statusText || '',
+        json: async () => JSON.parse(parsed.body),
+      };
+    }
+    return fetch(url, options);
+  }
+
+  buildHeaders() {
+    return {
+      'Content-Type': 'application/json',
+      'Accept': 'application/json',
+      'Authorization': this.config.accessToken ? `Bearer ${this.config.accessToken}` : '',
+      'token': this.config.accessToken || '',
+      'X-App-Package': this.config.appPackage || 'com.aionauto.www',
+      'X-Region': this.config.region || 'TH',
+      'X-Device-Id': this.config.deviceId,
+      'X-VIN': this.config.vin,
+    };
+  }
+
+  /**
+   * Fetches bound vehicle profile (/app/api/v1/vehicle/list) from GAC Cloud
+   * to discover VIN, exact model trim (AION V 602 / 500 / Y Plus / Hyptec HT), exterior color, and GAC CDN car image URL!
+   */
+  async fetchVehicleProfileFromGac() {
+    if (this.config.mode === 'demo' || !this.config.endpoints.vehicleList) return;
+    try {
+      const res = await this.gacFetch(this.buildUrl(this.config.endpoints.vehicleList), {
+        method: 'GET',
+        headers: this.buildHeaders(),
+      });
+      if (!res.ok) return;
+      const json = await res.json();
+      this.extractVehicleIdentityFromApi(json);
+      this.profileSyncedFromApi = true;
+    } catch (_) {
+      // Non-fatal: vehicle/status response can also carry vehicle metadata
+    }
+  }
+
+  /**
+   * Auto-detects vehicle model, color, VIN, and official car render URLs from GAC API JSON
+   * Works whether the payload comes from `/vehicle/list` (array of vehicles) or `/vehicle/status`!
+   */
+  extractVehicleIdentityFromApi(json) {
+    if (!json || typeof json !== 'object') return;
+    const fm = this.config.fieldMap;
+
+    // If `/vehicle/list` returned a list of bound vehicles, pick matching VIN or first bound car
+    let vehicleNode = json;
+    const listCandidates =
+      getByPath(json, 'data.list') ||
+      getByPath(json, 'data.vehicles') ||
+      (Array.isArray(json.data) ? json.data : null);
+
+    if (Array.isArray(listCandidates) && listCandidates.length > 0) {
+      const matchedByVin = listCandidates.find(
+        (v) => v && v.vin && String(v.vin).toUpperCase() === String(this.config.vin).toUpperCase()
+      );
+      vehicleNode = { data: { vehicle: matchedByVin || listCandidates[0] }, ...(matchedByVin || listCandidates[0]) };
+    }
+
+    // 1. Auto-populate VIN if API returned it
+    const apiVin = findFirstValue(vehicleNode, ['vin', 'data.vehicle.vin', 'data.vin']);
+    if (apiVin && typeof apiVin === 'string' && apiVin.length >= 10) {
+      this.state.spec.vin = apiVin;
+    }
+
+    // 2. Extract direct official car image URLs from GAC TSP response
+    const img34 = findFirstValue(vehicleNode, [
+      fm.vehicleImg34,
+      fm.vehicleImgAlt,
+      'vehicleImg',
+      'carImg',
+      'modelImgUrl',
+      'carImageUrl',
+      'picUrl',
+      'exteriorImgUrl',
+      'data.vehicleImg',
+      'data.carImg',
+      'data.modelImgUrl',
+      'data.vehicle.carImg',
+      'data.vehicle.picUrl',
+    ]);
+    if (typeof img34 === 'string' && /^https?:\/\//i.test(img34)) {
+      this.state.spec.apiImageUrl34 = img34;
+    }
+
+    const imgSide = findFirstValue(vehicleNode, [
+      fm.vehicleImgSide,
+      'sideImgUrl',
+      'profileImgUrl',
+      'data.sideImgUrl',
+      'data.vehicle.sideImgUrl',
+    ]);
+    if (typeof imgSide === 'string' && /^https?:\/\//i.test(imgSide)) {
+      this.state.spec.apiImageUrlSide = imgSide;
+    }
+
+    // 3. Extract model / series name & match to Official GAC Thailand spec
+    const rawModel = findFirstValue(vehicleNode, [
+      fm.modelName,
+      fm.seriesName,
+      fm.modelCode,
+      'modelName',
+      'seriesName',
+      'vehicleModelName',
+      'modelCode',
+      'seriesCode',
+      'vehicleType',
+      'data.modelName',
+      'data.seriesName',
+      'data.vehicle.vehicleModelName',
+    ]);
+
+    const rawColor = findFirstValue(vehicleNode, [
+      fm.colorName,
+      fm.colorCode,
+      'colorName',
+      'exteriorColor',
+      'bodyColor',
+      'colorCode',
+      'data.colorName',
+      'data.vehicle.exteriorColor',
+    ]);
+
+    const matchedModel = matchGacModelFromApi(rawModel, this.state.rangeKm);
+    const matchedColor = matchGacColorFromApi(rawColor);
+
+    if (matchedModel || matchedColor) {
+      this.applyLocalModelAndColor(
+        matchedModel ? matchedModel.id : this.state.spec.modelId,
+        matchedColor || this.state.spec.colorCode,
+        true
+      );
+      // Preserve exact trim string from GAC API if provided (e.g. "AION V 602 Luxury")
+      if (typeof rawModel === 'string' && rawModel.trim().length > 2) {
+        this.state.spec.modelName = rawModel.trim();
+      }
+    }
+  }
+
+  async fetchVehicleStatus() {
+    const start = performance.now();
+
+    if (this.config.mode === 'demo') {
+      if (this.state.isCharging && this.state.soc < 100) {
+        this.state.chargePowerKw = 68.4 + Number((Math.random() * 1.8 - 0.9).toFixed(1));
+        this.state.soc = Math.min(100, Number((this.state.soc + 0.1).toFixed(1)));
+        this.state.rangeKm = Math.round((this.state.soc / 100) * this.state.spec.maxRangeNEDC);
+        this.state.rangeWltpKm = Math.round((this.state.soc / 100) * this.state.spec.maxRangeWLTP);
+        const remainKwh = ((100 - this.state.soc) / 100) * this.state.spec.batteryCapacityKwh;
+        this.state.chargeRemainMin = Math.max(1, Math.round((remainKwh / this.state.chargePowerKw) * 60));
+      } else if (!this.state.isCharging) {
+        this.state.chargePowerKw = 0;
+        this.state.chargeRemainMin = 0;
+      }
+
+      if (this.state.hvac.acOn) {
+        const diff = this.state.hvac.targetTempC - this.state.hvac.cabinTempC;
+        if (Math.abs(diff) > 0.2) {
+          this.state.hvac.cabinTempC = Number((this.state.hvac.cabinTempC + Math.sign(diff) * 0.2).toFixed(1));
+        }
+      }
+
+      this.connectionStatus = {
+        connected: true,
+        mode: 'demo',
+        lastSync: new Date(),
+        latencyMs: Math.round(28 + Math.random() * 20),
+        error: null,
+      };
+      this.notify();
+      return { ok: true, source: 'demo', state: this.state };
+    }
+
+    if (!this.config.accessToken && this.config.mode === 'gac_direct') {
+      this.connectionStatus = {
+        connected: false,
+        mode: this.config.mode,
+        lastSync: new Date(),
+        latencyMs: 0,
+        error: 'กรุณาใส่ Access Token จากแอป AION (com.aionauto.www) หรือสลับเป็นโหมด Demo',
+      };
+      this.notify();
+      return { ok: false, error: this.connectionStatus.error };
+    }
+
+    try {
+      // First sync vehicle profile (/vehicle/list) once per session to fetch modelCode, colorCode, and vehicleImg URL
+      if (!this.profileSyncedFromApi) {
+        await this.fetchVehicleProfileFromGac();
+      }
+
+      const url = `${this.buildUrl(this.config.endpoints.vehicleStatus)}${
+        this.config.endpoints.vehicleStatus.includes('?') ? '&' : '?'
+      }vin=${encodeURIComponent(this.config.vin)}`;
+
+      const res = await this.gacFetch(url, {
+        method: 'GET',
+        headers: this.buildHeaders(),
+      });
+
+      const latencyMs = Math.round(performance.now() - start);
+      if (!res.ok) {
+        throw new Error(`HTTP ${res.status} (${res.statusText})`);
+      }
+
+      const json = await res.json();
+      this.extractVehicleIdentityFromApi(json);
+      this.applyRemotePayload(json);
+
+      this.connectionStatus = {
+        connected: true,
+        mode: this.config.mode,
+        lastSync: new Date(),
+        latencyMs,
+        error: null,
+        lastRawSample: json,
+      };
+      this.notify();
+      return { ok: true, source: this.config.mode, raw: json };
+    } catch (err) {
+      this.connectionStatus = {
+        connected: false,
+        mode: this.config.mode,
+        lastSync: new Date(),
+        latencyMs: Math.round(performance.now() - start),
+        error: `เชื่อมต่อ GAC Cloud ไม่สำเร็จ: ${err.message}`,
+      };
+      this.notify();
+      return { ok: false, error: err.message };
+    }
+  }
+
+  applyRemotePayload(json) {
+    const fm = this.config.fieldMap;
+    const soc = Number(getByPath(json, fm.soc, this.state.soc));
+    this.state.soc = Number.isFinite(soc) ? soc : this.state.soc;
+
+    const rangeKm = Number(
+      getByPath(json, fm.rangeKm, Math.round((this.state.soc / 100) * this.state.spec.maxRangeNEDC))
+    );
+    this.state.rangeKm = Number.isFinite(rangeKm) ? rangeKm : this.state.rangeKm;
+    this.state.rangeWltpKm = Math.round(
+      this.state.rangeKm * (this.state.spec.maxRangeWLTP / this.state.spec.maxRangeNEDC)
+    );
+
+    const chargingRaw = getByPath(json, fm.isCharging, this.state.isCharging);
+    this.state.isCharging = chargingRaw === true || chargingRaw === 1 || chargingRaw === 'CHARGING';
+
+    this.state.chargePowerKw = Number(getByPath(json, fm.chargePowerKw, this.state.chargePowerKw)) || 0;
+    this.state.chargeRemainMin = Number(getByPath(json, fm.chargeRemainMin, this.state.chargeRemainMin)) || 0;
+    this.state.batteryTempC = Number(getByPath(json, fm.batteryTempC, this.state.batteryTempC)) || 31;
+    this.state.hvVoltage = Number(getByPath(json, fm.voltageV, this.state.hvVoltage)) || 396;
+    this.state.odometerKm = Number(getByPath(json, fm.odometerKm, this.state.odometerKm)) || this.state.odometerKm;
+
+    const locked = getByPath(json, fm.isLocked, undefined);
+    if (locked !== undefined) this.state.isLocked = Boolean(locked === true || locked === 1 || locked === 'LOCKED');
+
+    const doorKeys = [
+      ['fl', fm.doorFL],
+      ['fr', fm.doorFR],
+      ['rl', fm.doorRL],
+      ['rr', fm.doorRR],
+      ['trunk', fm.trunkOpen],
+      ['chargePort', fm.chargePortOpen],
+    ];
+    for (const [key, path] of doorKeys) {
+      const val = getByPath(json, path, undefined);
+      if (val !== undefined) this.state.doors[key] = Boolean(val === true || val === 1 || val === 'OPEN');
+    }
+
+    const win = getByPath(json, fm.windowsOpen, undefined);
+    if (win !== undefined) this.state.windowsOpen = Boolean(win);
+
+    const acOn = getByPath(json, fm.acOn, undefined);
+    if (acOn !== undefined) this.state.hvac.acOn = Boolean(acOn);
+    const acTemp = Number(getByPath(json, fm.acTempC, NaN));
+    if (Number.isFinite(acTemp)) this.state.hvac.targetTempC = acTemp;
+    const cabinTemp = Number(getByPath(json, fm.cabinTempC, NaN));
+    if (Number.isFinite(cabinTemp)) this.state.hvac.cabinTempC = cabinTemp;
+
+    const tires = [
+      ['fl', fm.tireFL_Psi, fm.tireFL_Temp],
+      ['fr', fm.tireFR_Psi, fm.tireFR_Temp],
+      ['rl', fm.tireRL_Psi, fm.tireRL_Temp],
+      ['rr', fm.tireRR_Psi, fm.tireRR_Temp],
+    ];
+    for (const [tKey, pPath, tempPath] of tires) {
+      let pVal = Number(getByPath(json, pPath, NaN));
+      if (Number.isFinite(pVal)) {
+        if (pVal > 100) pVal = Number((pVal * 0.145038).toFixed(1));
+        else if (pVal < 10) pVal = Number((pVal * 14.5038).toFixed(1));
+        this.state.tpms[tKey].psi = pVal;
+      }
+      const tVal = Number(getByPath(json, tempPath, NaN));
+      if (Number.isFinite(tVal)) {
+        this.state.tpms[tKey].tempC = tVal;
+      }
+    }
+  }
+
+  async sendCommand(command, params = {}) {
+    this.applyOptimisticCommand(command, params);
+    this.notify();
+
+    if (this.config.mode === 'demo') {
+      return { ok: true, simulated: true, command };
+    }
+
+    try {
+      const url = this.buildUrl(this.config.endpoints.remoteControl);
+      const res = await this.gacFetch(url, {
+        method: 'POST',
+        headers: this.buildHeaders(),
+        body: JSON.stringify({
+          vin: this.config.vin,
+          command,
+          params,
+          timestamp: Date.now(),
+        }),
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      return { ok: true, data };
+    } catch (err) {
+      return { ok: false, error: err.message };
+    }
+  }
+
+  applyOptimisticCommand(command, params) {
+    switch (command) {
+      case 'TOGGLE_LOCK':
+        this.state.isLocked = !this.state.isLocked;
+        if (this.state.isLocked) {
+          this.state.doors.fl = false;
+          this.state.doors.fr = false;
+          this.state.doors.rl = false;
+          this.state.doors.rr = false;
+        }
+        break;
+      case 'TOGGLE_TRUNK':
+        this.state.doors.trunk = !this.state.doors.trunk;
+        break;
+      case 'TOGGLE_CHARGE_PORT':
+        this.state.doors.chargePort = !this.state.doors.chargePort;
+        if (!this.state.doors.chargePort) this.state.isCharging = false;
+        break;
+      case 'TOGGLE_CHARGING_SIM':
+        this.state.isCharging = !this.state.isCharging;
+        if (this.state.isCharging) {
+          this.state.doors.chargePort = true;
+          this.state.chargePowerKw = 68.5;
+          const remainKwh = ((100 - this.state.soc) / 100) * this.state.spec.batteryCapacityKwh;
+          this.state.chargeRemainMin = Math.max(1, Math.round((remainKwh / 68.5) * 60));
+        } else {
+          this.state.chargePowerKw = 0;
+          this.state.chargeRemainMin = 0;
+        }
+        break;
+      case 'TOGGLE_DOOR':
+        if (params.door && Object.prototype.hasOwnProperty.call(this.state.doors, params.door)) {
+          this.state.doors[params.door] = !this.state.doors[params.door];
+          if (this.state.doors[params.door]) this.state.isLocked = false;
+        }
+        break;
+      case 'TOGGLE_WINDOWS':
+        this.state.windowsOpen = !this.state.windowsOpen;
+        break;
+      case 'TOGGLE_AC':
+        this.state.hvac.acOn = !this.state.hvac.acOn;
+        break;
+      case 'SET_AC_TEMP':
+        if (typeof params.temp === 'number') {
+          this.state.hvac.targetTempC = Math.min(30, Math.max(16, Number(params.temp.toFixed(1))));
+        }
+        break;
+      case 'TOGGLE_HAZARD':
+        this.state.hazardOn = !this.state.hazardOn;
+        break;
+      case 'CYCLE_TPMS_UNIT': {
+        const order = ['PSI', 'BAR', 'KPA'];
+        const idx = order.indexOf(this.state.tpmsUnit);
+        this.state.tpmsUnit = order[(idx + 1) % order.length];
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  formatPressure(psi) {
+    if (this.state.tpmsUnit === 'BAR') return (psi / 14.5038).toFixed(2);
+    if (this.state.tpmsUnit === 'KPA') return Math.round(psi * 6.89476).toString();
+    return psi.toFixed(1);
+  }
+}
