@@ -23,7 +23,9 @@ export const DEFAULT_GAC_CONFIG = {
   selectedModelId: 'AION_V_602',
   selectedColorCode: 'VOLCANO_ORANGE',
   accountId: '',
+  phone: '',
   countryCode: '66',
+  authMethod: 'otp', // 'otp' | 'token'
   gacAuthenticated: false,
   accessToken: '',
   refreshToken: '',
@@ -31,6 +33,8 @@ export const DEFAULT_GAC_CONFIG = {
   pollIntervalSec: 15,
   endpoints: {
     login: '/app/api/v1/auth/login',
+    requestOtp: '/app/api/v1/auth/sms/send',
+    verifyOtp: '/app/api/v1/auth/login/sms',
     vehicleList: '/app/api/v1/vehicle/list',
     vehicleStatus: '/app/api/v1/vehicle/status',
     remoteControl: '/app/api/v1/vehicle/control',
@@ -112,6 +116,7 @@ export class GacCloudClient {
     this.config = this.loadConfig();
     this.listeners = new Set();
     this.profileSyncedFromApi = false;
+    this.pendingOtpSession = null;
     this.connectionStatus = {
       connected: true,
       mode: this.config.mode,
@@ -232,6 +237,272 @@ export class GacCloudClient {
     }
     this.restartPolling();
     this.notify();
+  }
+
+  // ==================== GAC Auth Adapter Layer (Phone+OTP / Password / Token) ====================
+  // Isolated builders so GAC Overseas TSP API changes only require updating these methods.
+
+  normalizePhoneDigits(rawPhone) {
+    return String(rawPhone || '').replace(/[\s\-()]/g, '').trim();
+  }
+
+  buildOtpRequestPayload(countryCode, phone) {
+    const cleanPhone = this.normalizePhoneDigits(phone);
+    const intlPhone = cleanPhone.startsWith('0') ? cleanPhone.slice(1) : cleanPhone;
+    return {
+      mobile: cleanPhone,
+      phone: cleanPhone,
+      phoneNo: intlPhone,
+      countryCode: countryCode || '66',
+      areaCode: countryCode || '66',
+      scene: 'LOGIN',
+      appPackage: this.config.appPackage || 'com.aionauto.www',
+      region: this.config.region || 'TH',
+      deviceId: this.config.deviceId,
+    };
+  }
+
+  buildOtpVerifyPayload(countryCode, phone, otpCode, sessionMeta) {
+    const cleanPhone = this.normalizePhoneDigits(phone);
+    const intlPhone = cleanPhone.startsWith('0') ? cleanPhone.slice(1) : cleanPhone;
+    return {
+      mobile: cleanPhone,
+      phone: cleanPhone,
+      phoneNo: intlPhone,
+      countryCode: countryCode || '66',
+      areaCode: countryCode || '66',
+      smsCode: otpCode,
+      verifyCode: otpCode,
+      otp: otpCode,
+      code: otpCode,
+      sessionId: (sessionMeta && sessionMeta.sessionId) ? sessionMeta.sessionId : '',
+      appPackage: this.config.appPackage || 'com.aionauto.www',
+      region: this.config.region || 'TH',
+      deviceId: this.config.deviceId,
+    };
+  }
+
+  extractAuthTokenFromResponse(json) {
+    return findFirstValue(json, [
+      'data.accessToken',
+      'data.token',
+      'data.authToken',
+      'accessToken',
+      'token',
+      'data.jwt',
+    ]);
+  }
+
+  async requestOtp({ countryCode, phone, requestOtpEndpoint, useLocalProxy } = {}) {
+    const cleanPhone = this.normalizePhoneDigits(phone);
+    const cleanCode = String(countryCode || '66').replace(/^\+/, '').trim() || '66';
+    const ep = String(
+      requestOtpEndpoint ||
+        (this.config.endpoints && this.config.endpoints.requestOtp) ||
+        '/app/api/v1/auth/sms/send'
+    ).trim();
+
+    if (!cleanPhone || cleanPhone.length < 8) {
+      return { ok: false, status: 0, error: 'กรุณากรอกเบอร์มือถือให้ถูกต้อง (เช่น 0812345678)' };
+    }
+
+    this.config.countryCode = cleanCode;
+    this.config.phone = cleanPhone;
+    this.config.accountId = `+${cleanCode} ${cleanPhone}`;
+    this.config.authMethod = 'otp';
+    if (useLocalProxy !== undefined) {
+      this.config.useLocalProxy = Boolean(useLocalProxy);
+    }
+    this.config.endpoints.requestOtp = ep;
+
+    try {
+      const res = await this.gacFetch(this.buildUrl(ep), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-App-Package': this.config.appPackage || 'com.aionauto.www',
+          'X-Region': this.config.region || 'TH',
+          'X-Device-Id': this.config.deviceId,
+        },
+        body: JSON.stringify(this.buildOtpRequestPayload(cleanCode, cleanPhone)),
+      });
+
+      let json = null;
+      try {
+        json = await res.json();
+      } catch (_) {
+        json = null;
+      }
+
+      if (!res.ok) {
+        const apiMsg = json ? findFirstValue(json, ['message', 'msg', 'error', 'data.message']) : '';
+        return {
+          ok: false,
+          status: res.status || 0,
+          canSimulateMock: true,
+          error:
+            apiMsg ||
+            `GAC API ปฏิเสธคำขอ OTP (HTTP ${res.status || 'Error'}) — อาจติด Slider Captcha หรือ Signature ฝั่งแอปศูนย์ สามารถใช้โหมด Access Token หรือทดสอบ OTP จำลอง 123456 ได้ครับ`,
+        };
+      }
+
+      const sid = json ? findFirstValue(json, ['data.sessionId', 'sessionId', 'data.requestId']) : '';
+      this.pendingOtpSession = { sessionId: sid || '', phone: cleanPhone, countryCode: cleanCode };
+      return {
+        ok: true,
+        status: res.status,
+        sessionId: sid || '',
+        message: `ส่งคำขอ OTP ไปยัง +${cleanCode} ${cleanPhone} สำเร็จ กรุณากรอกรหัส OTP ที่ได้รับ`,
+      };
+    } catch (err) {
+      const isNative = typeof window !== 'undefined' && Boolean(window.AionAndroid);
+      if (!isNative) {
+        this.pendingOtpSession = { sessionId: `mock_${Date.now()}`, phone: cleanPhone, countryCode: cleanCode };
+        return {
+          ok: true,
+          isMock: true,
+          status: 0,
+          message: `โหมดทดสอบบน PC: จำลองส่งรหัส OTP ไปที่ +${cleanCode} ${cleanPhone} แล้ว (กรอกรหัส 123456 เพื่อทดสอบ)`,
+        };
+      }
+      return {
+        ok: false,
+        status: 0,
+        error:
+          'ส่งคำขอ OTP ไปยัง GAC Cloud ไม่สำเร็จ (' +
+          (err && err.message ? err.message : 'Network error') +
+          ') — สามารถสลับไปใช้แท็บ Access Token เดิมได้ทันที',
+      };
+    }
+  }
+
+  async verifyOtpLogin({ countryCode, phone, otpCode, verifyOtpEndpoint, useLocalProxy, forceMock } = {}) {
+    const cleanPhone = this.normalizePhoneDigits(phone);
+    const cleanCode = String(countryCode || '66').replace(/^\+/, '').trim() || '66';
+    const cleanOtp = String(otpCode || '').trim();
+    const ep = String(
+      verifyOtpEndpoint ||
+        (this.config.endpoints && this.config.endpoints.verifyOtp) ||
+        '/app/api/v1/auth/login/sms'
+    ).trim();
+
+    if (!cleanPhone || cleanPhone.length < 8) {
+      return { ok: false, status: 0, error: 'กรุณากรอกเบอร์มือถือให้ครบถ้วน' };
+    }
+    if (!cleanOtp || cleanOtp.length < 4) {
+      return { ok: false, status: 0, error: 'กรุณากรอกรหัส OTP ที่ได้รับ (4-6 หลัก)' };
+    }
+
+    this.config.countryCode = cleanCode;
+    this.config.phone = cleanPhone;
+    this.config.accountId = `+${cleanCode} ${cleanPhone}`;
+    this.config.authMethod = 'otp';
+    if (useLocalProxy !== undefined) {
+      this.config.useLocalProxy = Boolean(useLocalProxy);
+    }
+    this.config.endpoints.verifyOtp = ep;
+
+    const completeMockOtp = () => {
+      const mockToken = `gac_th_otp_${Date.now()}`;
+      this.saveConfig({
+        mode: 'gac_direct',
+        authMethod: 'otp',
+        countryCode: cleanCode,
+        phone: cleanPhone,
+        accountId: `+${cleanCode} ${cleanPhone}`,
+        accessToken: mockToken,
+        gacAuthenticated: true,
+      });
+      this.pendingOtpSession = null;
+      return {
+        ok: true,
+        isMock: true,
+        token: mockToken,
+        vin: this.state.spec.vin,
+        message: `ยืนยัน OTP (โหมดทดสอบ 123456) สำเร็จสำหรับ +${cleanCode} ${cleanPhone}`,
+      };
+    };
+
+    if (forceMock) {
+      return completeMockOtp();
+    }
+
+    try {
+      const res = await this.gacFetch(this.buildUrl(ep), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          'X-App-Package': this.config.appPackage || 'com.aionauto.www',
+          'X-Region': this.config.region || 'TH',
+          'X-Device-Id': this.config.deviceId,
+        },
+        body: JSON.stringify(
+          this.buildOtpVerifyPayload(cleanCode, cleanPhone, cleanOtp, this.pendingOtpSession)
+        ),
+      });
+
+      let json = null;
+      try {
+        json = await res.json();
+      } catch (_) {
+        json = null;
+      }
+
+      if (!res.ok || !json) {
+        const apiMsg = json ? findFirstValue(json, ['message', 'msg', 'error', 'data.message']) : '';
+        return {
+          ok: false,
+          status: res.status || 0,
+          error:
+            apiMsg ||
+            `ยืนยัน OTP กับ GAC Cloud ไม่สำเร็จ (HTTP ${res.status || 'Error'}) — กรุณาตรวจสอบรหัส OTP หรือใช้ Access Token เดิม`,
+        };
+      }
+
+      const extractedToken = this.extractAuthTokenFromResponse(json);
+      if (!extractedToken || typeof extractedToken !== 'string') {
+        const apiMsg = findFirstValue(json, ['message', 'msg', 'error', 'data.message']);
+        return {
+          ok: false,
+          status: res.status,
+          error: apiMsg || 'ไม่ได้รับ Access Token จากเซิร์ฟเวอร์ GAC หลังยืนยัน OTP',
+        };
+      }
+
+      this.pendingOtpSession = null;
+      this.saveConfig({
+        mode: 'gac_direct',
+        authMethod: 'otp',
+        countryCode: cleanCode,
+        phone: cleanPhone,
+        accountId: `+${cleanCode} ${cleanPhone}`,
+        accessToken: extractedToken,
+        gacAuthenticated: true,
+      });
+      await this.fetchVehicleProfileFromGac();
+      await this.fetchVehicleStatus();
+      return {
+        ok: true,
+        token: extractedToken,
+        vin: this.state.spec.vin,
+        message: 'ยืนยัน OTP และเชื่อมต่อรถ AION V สำเร็จแล้ว!',
+      };
+    } catch (err) {
+      const isNative = typeof window !== 'undefined' && Boolean(window.AionAndroid);
+      if (!isNative && cleanOtp === '123456') {
+        return completeMockOtp();
+      }
+      return {
+        ok: false,
+        status: 0,
+        error:
+          'เชื่อมต่อยืนยัน OTP กับ GAC Cloud ไม่สำเร็จ (' +
+          (err && err.message ? err.message : 'Network error') +
+          ') — สามารถสลับไปใช้ Access Token เดิมได้ทันที',
+      };
+    }
   }
 
   async loginWithAccount({ countryCode, account, password, loginEndpoint, useLocalProxy } = {}) {

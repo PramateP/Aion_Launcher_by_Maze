@@ -203,13 +203,13 @@ export const AI_BOX_PERMISSION_STEPS = [
     wiCode: 'WI-01',
     icon: '📍',
     title: 'สิทธิ์ตำแหน่งพิกัด GPS ความแม่นยำสูง',
-    shortLabel: 'พิกัด GPS ความเร็วรถ',
+    shortLabel: 'พิกัด GPS & Trip',
     androidPerm: 'ACCESS_FINE_LOCATION',
     targetScreen: 'หน้าต่างระบบ: Location Permission / ตั้งค่า Location (GPS)',
     whyNeeded:
-      'ใช้อ่านความเร็วรถจริง (KM/H) บนมาตรวัด GPS Speedometer, ทิศทางเข็มทิศ, แผนที่นำทาง และดึงสภาพอากาศสดตามตำแหน่งรถ AION V',
+      'ใช้อ่านความเร็วรถจริง (KM/H) คำนวณระยะทาง Trip A / Trip B และดึงสภาพอากาศสดตามตำแหน่งรถ AION V',
     howToGrant:
-      'เลือก "While using the app (ขณะใช้งานแอป)" หรือ "Allow all the time (อนุญาตตลอดเวลา)" และตรวจสอบว่าเปิด Location / GPS ของกล่องแล้ว',
+      'เลือก "While using the app" หรือ "Allow all the time" และตรวจสอบว่าเปิด Location / GPS ของกล่องแล้ว',
     wiSteps: [
       'อ่านคำแนะนำนี้ให้ครบ แล้วกดปุ่ม "เข้าใจขั้นตอน — เปิดหน้าตั้งค่าสิทธิ์นี้"',
       'หากหน้าต่างระบบเด้งขึ้น ให้เลือก "While using the app" (ขณะใช้แอป) หรือ "Allow all the time"',
@@ -218,123 +218,163 @@ export const AI_BOX_PERMISSION_STEPS = [
     ],
   },
   {
-    key: 'overlay',
+    key: 'restrictedSettings',
     stepNum: 2,
     wiCode: 'WI-02',
+    icon: '🔓',
+    title: 'ปลดล็อก Restricted Settings (สำคัญสำหรับ Android 13+)',
+    shortLabel: 'ปลดล็อก Restricted Settings',
+    androidPerm: 'ALLOW_RESTRICTED_SETTINGS (App Info ⋮)',
+    targetScreen: 'Settings > Apps > AION V Launcher > เมนู 3 จุด (⋮) > Allow restricted settings',
+    whyNeeded:
+      'แอปที่ติดตั้งจากไฟล์ APK นอก Play Store บน Android 13–14 จะถูกระบบล็อกสวิตช์ Accessibility, ปุ่มลอย และสิทธิ์อ่านเพลง Spotify ไว้จนกว่าจะกดปลดล็อกขั้นตอนนี้ก่อน',
+    howToGrant:
+      'เข้าหน้า App Info ของ AION V Launcher แล้วแตะไอคอน 3 จุด (⋮) มุมขวาบน → เลือก "Allow restricted settings"',
+    wiSteps: [
+      'กดปุ่มด้านล่างเพื่อเปิดหน้า App Info ของแอป AION V Launcher โดยตรง',
+      'มองหาไอคอนจุด 3 จุด (⋮) ที่มุมขวาบนของหน้า App Info แล้วแตะ 1 ครั้ง',
+      'เลือกคำสั่ง "Allow restricted settings" (อนุญาตการตั้งค่าที่จำกัด) แล้วยืนยัน (สำหรับ Android 8–12 ข้ามขั้นนี้ได้)',
+      'กดย้อนกลับ (Back) กลับมาเพื่อเปิดสิทธิ์ปุ่มลอย, Accessibility และตัวคุมเพลงในขั้น WI-03 ถึง WI-05 ได้ทันที',
+    ],
+  },
+  {
+    key: 'overlay',
+    stepNum: 3,
+    wiCode: 'WI-03',
     icon: '🪟',
-    title: 'สิทธิ์แสดงผลทับแอปอื่น (Display Over Other Apps)',
+    title: 'สิทธิ์แสดงผลทับแอปอื่น & ปุ่มลอย Quick Assist',
     shortLabel: 'แสดงทับแอปอื่น (Overlay)',
     androidPerm: 'SYSTEM_ALERT_WINDOW',
     targetScreen: 'Settings > Special app access > Display over other apps',
     whyNeeded:
-      'จำเป็นสำหรับกล่อง Carlinkit / AI Box เพื่อให้ Launcher เรียกสลับหน้าต่างและปุ่มลอยบนหน้าจอ 14.6 นิ้วได้โดยไม่ถูกระบบบล็อก',
+      'ใช้สำหรับแสดงปุ่มลอย Floating Quick Assist (กด Home / Back ได้จากทุกหน้าจอแอป) และช่วยให้การแบ่ง 2 หน้าจอลื่นไหลไม่หลุด',
     howToGrant:
       'ค้นหาชื่อแอป "AION V Launcher" ในรายการ แล้วเลื่อนสวิตช์เป็น ON (อนุญาต)',
     wiSteps: [
-      'กดปุ่ม "เข้าใจขั้นตอน — เปิดหน้าตั้งค่าสิทธิ์นี้" ระบบจะกระโดดไปหน้า Display over other apps',
-      'เลื่อนหารายชื่อแอป "AION V Launcher" (บางกล่องต้องรอโหลดรายการแอป 1-2 วินาที)',
+      'ต้องปลดล็อก Restricted Settings (WI-02) ก่อน หากสวิตช์กดเปิดไม่ได้',
+      'กดปุ่มด้านล่างเพื่อกระโดดไปหน้า Display over other apps แล้วเลื่อนหา "AION V Launcher"',
       'กดเปิดสวิตช์ "Allow display over other apps" ให้เป็นสีฟ้า / ON',
       'กดปุ่มย้อนกลับ (Back) กลับมาที่ Launcher เพื่อเช็กสถานะอัตโนมัติ',
     ],
   },
   {
+    key: 'splitHelper',
+    stepNum: 4,
+    wiCode: 'WI-04',
+    icon: '🧩',
+    title: 'บริการ Accessibility (ปุ่ม Back บนปุ่มลอย & แบ่ง 2 จอ)',
+    shortLabel: 'Accessibility (Back / Split)',
+    androidPerm: 'BIND_ACCESSIBILITY_SERVICE',
+    targetScreen: 'Settings > Accessibility > AION V Split-Screen Helper',
+    whyNeeded:
+      'จำเป็นสำหรับปุ่ม Back (ย้อนกลับ) บนปุ่มลอย Floating Quick Assist และช่วยเปิดโหมด Split-Screen 2 หน้าจออัตโนมัติบนเฟิร์มแวร์ Carlinkit',
+    howToGrant:
+      'ในหน้า Accessibility แตะ "AION V Split-Screen Helper" แล้วเปิดสวิตช์ Use service → กด Allow',
+    wiSteps: [
+      'ปลดล็อก Restricted Settings (WI-02) ก่อน มิฉะนั้น Android 13+ จะแจ้งว่า Restricted setting',
+      'กดปุ่มด้านล่างเพื่อเข้าสู่หน้า Settings > Accessibility',
+      'เลื่อนหาหมวด Downloaded apps / Installed services → แตะ "AION V Split-Screen Helper" → เปิดสวิตช์ ON → กด Allow',
+      'กดย้อนกลับเพื่อตรวจสถานะสีเขียวและใช้งานปุ่ม Back บนปุ่มลอยได้ทันที',
+    ],
+  },
+  {
+    key: 'mediaListener',
+    stepNum: 5,
+    wiCode: 'WI-05',
+    icon: '🎵',
+    title: 'สิทธิ์เชื่อมต่อ Media Player (Spotify & YouTube Music)',
+    shortLabel: 'ควบคุมเพลง Spotify / YT Music',
+    androidPerm: 'BIND_NOTIFICATION_LISTENER_SERVICE',
+    targetScreen: 'Settings > Special app access > Notification access > AION V Media Bridge',
+    whyNeeded:
+      'ใช้อ่านชื่อเพลง, ศิลปิน, ปกอัลบั้ม และสั่งเล่น/หยุด/ข้ามเพลงจริงจาก Spotify และ YouTube Music บนหน้าจอ Cockpit',
+    howToGrant:
+      'เปิดสวิตช์อนุญาตให้ "AION V Media Bridge" ในหน้า Notification access (Notification read, reply & control)',
+    wiSteps: [
+      'ปลดล็อก Restricted Settings (WI-02) ก่อนหากใช้ Android 13+',
+      'กดปุ่มด้านล่างเพื่อเข้าสู่หน้า Notification Access (การเข้าถึงการแจ้งเตือน)',
+      'ค้นหาชื่อ "AION V Media Bridge" หรือ "AION V Launcher" → กดเปิดสวิตช์ → กด Allow',
+      'กดย้อนกลับ หน้าจอเพลงจะซิงค์กับ Spotify / YouTube Music บนกล่องโดยอัตโนมัติ',
+    ],
+  },
+  {
     key: 'battery',
-    stepNum: 3,
-    wiCode: 'WI-03',
+    stepNum: 6,
+    wiCode: 'WI-06',
     icon: '🔋',
     title: 'ยกเว้นการจำกัดพลังงานเบื้องหลัง (No Battery Limit)',
     shortLabel: 'ทำงานเบื้องหลังไม่หลุด',
     androidPerm: 'REQUEST_IGNORE_BATTERY_OPTIMIZATIONS',
     targetScreen: 'Settings > Apps > AION V Launcher > Battery (Unrestricted)',
     whyNeeded:
-      'ป้องกันระบบกล่อง Carlinkit สั่งปิดตัว Launcher หรือตัดการซิงค์ GAC Cloud อัตโนมัติขณะขับรถทางไกลหรือสลับไปเปิด YouTube / Maps',
+      'ป้องกันระบบกล่อง Carlinkit สั่งปิดตัว Launcher, ปุ่มลอย หรือตัวนับระยะทาง Trip A/B ขณะขับรถทางไกลหรือสลับไปเปิด Maps',
     howToGrant:
       'กด "Allow (อนุญาต)" หรือเลือกโหมดแบตเตอรี่เป็น "Unrestricted (ไม่จำกัด)"',
     wiSteps: [
-      'กดปุ่ม "เข้าใจขั้นตอน — เปิดหน้าตั้งค่าสิทธิ์นี้" เพื่อเปิดหน้าจัดการแบตเตอรี่ของแอป',
+      'กดปุ่มด้านล่างเพื่อเปิดหน้าจัดการแบตเตอรี่ของแอป',
       'หากขึ้นป๊อปอัป Let app always run in background ให้กดปุ่ม "Allow (อนุญาต)" ทันที',
-      'หากพาเข้าหน้ารายการ Battery Optimization ให้เปลี่ยนเป็น "All apps" → แตะ AION V Launcher → เลือก "Don\'t optimize / Unrestricted"',
-      'กดย้อนกลับเพื่อตรวจสถานะสีเขียวแล้วไป Step WI-04',
+      'หากเข้าหน้ารายการ Battery Optimization ให้เปลี่ยนเป็น "All apps" → แตะ AION V Launcher → เลือก "Don\'t optimize / Unrestricted"',
+      'กดย้อนกลับเพื่อตรวจสถานะสีเขียวแล้วไป Step WI-07',
     ],
   },
   {
     key: 'notifications',
-    stepNum: 4,
-    wiCode: 'WI-04',
+    stepNum: 7,
+    wiCode: 'WI-07',
     icon: '🔔',
     title: 'สิทธิ์การแจ้งเตือนสถานะรถ & แบตเตอรี่',
     shortLabel: 'แจ้งเตือนสถานะรถ',
     androidPerm: 'POST_NOTIFICATIONS',
     targetScreen: 'หน้าต่างระบบ: Notifications / Settings > App Notifications',
     whyNeeded:
-      'ใช้แจ้งเตือนเมื่อชาร์จไฟ DC ถึงเป้าหมาย, แรงดันลมยาง TPMS ผิดปกติ หรือสถานะการสลับเครือข่ายและ Split-Screen',
+      'ใช้แจ้งเตือนเมื่อชาร์จไฟ DC ถึงเป้าหมาย, แรงดันลมยาง TPMS ผิดปกติ หรือสถานะการสลับเครือข่าย',
     howToGrant:
       'กด "Allow (อนุญาต)" ในหน้าต่างแจ้งเตือน หรือเปิดสวิตช์ Show notifications ใน Settings',
     wiSteps: [
-      'กดปุ่ม "เข้าใจขั้นตอน — เปิดหน้าตั้งค่าสิทธิ์นี้" เพื่อเรียกหน้าสิทธิ์แจ้งเตือน',
+      'กดปุ่มด้านล่างเพื่อเรียกหน้าสิทธิ์แจ้งเตือน',
       'สำหรับ Android 13+: แตะ "Allow (อนุญาต)" บนหน้าต่างที่เด้งขึ้นมา',
-      'สำหรับ Android 11–12 หรือถ้าเคยกดปฏิเสธ: ระบบจะเปิดหน้า Notifications ให้เลื่อนสวิตช์ "All AION V Launcher notifications" เป็น ON',
+      'สำหรับ Android 11–12 หรือถ้าเคยกดปฏิเสธ: ระบบจะเปิดหน้า Notifications ให้เลื่อนสวิตช์เป็น ON',
       'กดย้อนกลับกลับมาหน้า Cockpit เพื่อเช็กผลลัพธ์',
     ],
   },
   {
     key: 'defaultHome',
-    stepNum: 5,
-    wiCode: 'WI-05',
+    stepNum: 8,
+    wiCode: 'WI-08',
     icon: '🏠',
     title: 'ตั้งเป็นหน้าโฮมหลักของกล่อง AI Box (Default Home)',
     shortLabel: 'ตั้งเป็น Default Home',
     androidPerm: 'ROLE_HOME / ACTION_HOME_SETTINGS',
     targetScreen: 'Settings > Apps > Default apps > Home app',
     whyNeeded:
-      'เมื่อสตาร์ทรถ AION V หรือแตะปุ่ม Home บนจอกลาง 14.6 นิ้ว กล่อง Carlinkit จะเข้าสู่ AION V Cockpit ทันที',
+      'เมื่อสตาร์ทรถ AION V หรือแตะปุ่ม Home บนจอกลาง 14.6 นิ้ว (หรือปุ่มลอย Quick Assist) กล่องจะกลับมาหน้า AION V Cockpit ทันที',
     howToGrant:
       'เลือก "AION V Launcher" ในหน้า Home App / Default Home App แล้วเลือก "Always (ใช้เสมอ)"',
     wiSteps: [
-      'กดปุ่ม "เข้าใจขั้นตอน — เปิดหน้าตั้งค่าสิทธิ์นี้" เพื่อเปิดหน้าเลือก Home App ของกล่อง',
+      'กดปุ่มด้านล่างเพื่อเปิดหน้าเลือก Home App ของกล่อง',
       'ในรายการ Launcher / Home app ให้แตะเลือก "AION V Launcher"',
       'หากขึ้นให้ยืนยัน Set as default / Always ให้กดยืนยันทันที',
       'หมายเหตุ: บางกล่อง Carlinkit OEM ล็อก Launcher โรงงานไว้ สามารถใช้งานแบบเปิดจากแอปปกติได้เช่นกัน',
     ],
   },
   {
-    key: 'splitHelper',
-    stepNum: 6,
-    wiCode: 'WI-06',
-    icon: '🧩',
-    title: 'บริการช่วยเปิด Split-Screen อัตโนมัติ (Accessibility)',
-    shortLabel: 'ผู้ช่วยแบ่ง 2 หน้าจอ',
-    androidPerm: 'BIND_ACCESSIBILITY_SERVICE',
-    targetScreen: 'Settings > Accessibility > AION V Split-Screen Helper',
-    whyNeeded:
-      'ช่วยให้กล่อง Carlinkit Android 11/12/13 สั่งเปิดคู่แอป 2 จอ (เช่น Maps + Spotify) พร้อมกันได้แม่นยำขึ้นบนเฟิร์มแวร์ที่ปิด API แบ่งจอปกติ',
-    howToGrant:
-      'ในหน้า Accessibility ให้แตะ "AION V Split-Screen Helper" แล้วเปิดสวิตช์ Use service → กด Allow',
-    wiSteps: [
-      'กดปุ่ม "เข้าใจขั้นตอน — เปิดหน้าตั้งค่าสิทธิ์นี้" เพื่อเข้าสู่หน้า Settings > Accessibility',
-      'เลื่อนหาหมวด Downloaded services / Installed services แล้วแตะ "AION V Split-Screen Helper"',
-      'เปิดสวิตช์ "Use AION V Split-Screen Helper" เป็น ON และกด "Allow" เพื่อยืนยัน',
-      'กดย้อนกลับเพื่อดูสถานะ แล้วไป Step WI-07 เพื่อเชื่อมต่อบัญชีรถ GAC AION',
-    ],
-  },
-  {
     key: 'gacLogin',
-    stepNum: 7,
-    wiCode: 'WI-07',
+    stepNum: 9,
+    wiCode: 'WI-09',
     icon: '🚗',
     title: 'ล็อกอินเชื่อมต่อบัญชีรถ GAC AION Cloud',
     shortLabel: 'ล็อกอินบัญชี GAC AION',
     androidPerm: 'GAC AION CLOUD AUTH (com.aionauto.www)',
-    targetScreen: 'หน้าล็อกอินบัญชี GAC AION Cloud & ผูกเลขตัวถัง VIN',
+    targetScreen: 'หน้าล็อกอินบัญชี GAC AION Cloud (เบอร์โทร + OTP หรือ Access Token)',
     whyNeeded:
-      'ใช้ซิงค์ข้อมูลรถ AION V ของคุณแบบเรียลไทม์ ทั้งแบตเตอรี่ (SoC), ระยะทางวิ่ง, ลมยาง TPMS 4 ล้อ, รุ่นและสีรถจริง รวมถึงสั่งล็อกรถและเปิดแอร์จากหน้าจอ',
+      'ใช้ซิงค์ข้อมูลรถ AION V ของคุณแบบเรียลไทม์ ทั้งแบตเตอรี่ (SoC), ระยะทางวิ่ง, ลมยาง TPMS 4 ล้อ, รุ่นและสีรถจริง',
     howToGrant:
-      'ล็อกอินด้วยเบอร์มือถือ/อีเมลบัญชี AION หรือนำ Access Token + VIN จากแอป AION มาบันทึกในหน้าตั้งค่า GAC Cloud',
+      'เลือกล็อกอินด้วยเบอร์มือถือ + OTP หรือนำ Access Token + VIN จากแอป AION มาบันทึกในหน้าตั้งค่า GAC Cloud',
     wiSteps: [
-      'กดปุ่ม "เข้าใจขั้นตอน — เปิดหน้าล็อกอิน GAC AION (WI-07)" เพื่อเปิดหน้าต่างล็อกอินและผูกข้อมูลรถ',
-      'ทางเลือกที่ 1 (ล็อกอินบัญชีตรง): กรอกรหัสประเทศ (+66) เบอร์โทร/อีเมล และรหัสผ่านแอป AION แล้วกด "🔑 ล็อกอินเข้าบัญชี GAC"',
-      'ทางเลือกที่ 2 (ผ่านแอป AION / Token): กดปุ่มเปิดแอป AION หรือคัดลอก Access Token + เลขตัวถัง VIN 17 หลักมาวาง แล้วกด "⚡ ทดสอบยิง API ตอนนี้"',
-      'กด "💾 บันทึกและเชื่อมต่อรถ" (และกดปุ่มกลับสู่คู่มือ WI) เพื่อเปลี่ยนสถานะ WI-07 เป็นสีเขียวครบทั้ง 7 ขั้นตอน',
+      'กดปุ่ม "เข้าใจขั้นตอน — เปิดหน้าล็อกอิน GAC AION (WI-09)" เพื่อเปิดหน้าต่างล็อกอิน',
+      'ทางเลือกที่ 1 (เบอร์มือถือ + OTP): เลือกรหัส +66 กรอกเบอร์โทร กด "ขอรับรหัส OTP" แล้วกรอกรหัส OTP เพื่อยืนยัน',
+      'ทางเลือกที่ 2 (Access Token เดิม): สลับแท็บไปที่ "Access Token เดิม" วาง Token + เลขตัวถัง VIN 17 หลัก แล้วกดทดสอบยิง API',
+      'กดบันทึก (และกลับสู่คู่มือ WI) เพื่อเปลี่ยนสถานะ WI-09 เป็นสีเขียวครบทั้ง 9 ขั้นตอน',
     ],
   },
 ];
@@ -410,11 +450,13 @@ export class AndroidBoxBridge {
     const defaults = {
       location: false,
       locationServiceOn: true,
+      restrictedSettings: false,
       overlay: false,
+      splitHelper: false,
+      mediaListener: false,
       battery: false,
       notifications: false,
       defaultHome: false,
-      splitHelper: false,
       gacLogin: false,
     };
     try {
@@ -456,11 +498,13 @@ export class AndroidBoxBridge {
         this.permissionsState = {
           location: Boolean(parsed.location),
           locationServiceOn: parsed.locationServiceOn !== false,
+          restrictedSettings: Boolean(parsed.restrictedSettings),
           overlay: Boolean(parsed.overlay),
+          splitHelper: Boolean(parsed.splitHelper),
+          mediaListener: Boolean(parsed.mediaListener),
           battery: Boolean(parsed.battery),
           notifications: Boolean(parsed.notifications),
           defaultHome: Boolean(parsed.defaultHome),
-          splitHelper: Boolean(parsed.splitHelper),
           gacLogin: this.checkGacLoginStored(),
         };
         return this.permissionsState;
@@ -590,11 +634,13 @@ export class AndroidBoxBridge {
     this.permissionsState = {
       location: false,
       locationServiceOn: true,
+      restrictedSettings: false,
       overlay: false,
+      splitHelper: false,
+      mediaListener: false,
       battery: false,
       notifications: false,
       defaultHome: false,
-      splitHelper: false,
       gacLogin: false,
     };
     this.lastJumpResult = null;
@@ -816,75 +862,38 @@ export class AndroidBoxBridge {
     return updated;
   }
 
-  updateSplitPresetRatio(id, newLeftPercent, layout = 'rhd') {
+  updateSplitPresetRatio(id, newLeftPercent) {
     const list = this.loadSplitPresets();
     const idx = list.findIndex((p) => p.id === id);
     if (idx < 0) return null;
     const old = list[idx];
-    const clamped = parseSplitLeftPercent(newLeftPercent);
-    const swappedForLhd = Boolean(old.adaptToHandDrive && layout === 'lhd');
-    const storedPct = swappedForLhd ? 100 - clamped : clamped;
+    const storedPct = parseSplitLeftPercent(newLeftPercent);
     const updated = this.normalizePreset({
       ...old,
       leftPercent: storedPct,
       ratio: formatSplitRatio(storedPct, ':'),
+      adaptToHandDrive: false,
     });
     list[idx] = updated;
     this.saveSplitPresets(list);
     return updated;
   }
 
-  // ==================== RHD / LHD Driver Layout Persistence ====================
-
-  loadDriverLayout() {
-    const LS_KEY = 'aion_v_driver_layout';
-    if (this.isNativeApk && typeof window.AionAndroid.getDriverLayout === 'function') {
-      try {
-        const nativeMode = window.AionAndroid.getDriverLayout();
-        if (nativeMode === 'lhd' || nativeMode === 'rhd') {
-          try {
-            localStorage.setItem(LS_KEY, nativeMode);
-          } catch (_) {}
-          return nativeMode;
-        }
-      } catch (_) {}
-    }
-    try {
-      const saved = localStorage.getItem(LS_KEY);
-      if (saved === 'lhd' || saved === 'rhd') return saved;
-    } catch (_) {}
-    return 'rhd';
-  }
-
-  saveDriverLayout(mode) {
-    const valid = mode === 'lhd' ? 'lhd' : 'rhd';
-    try {
-      localStorage.setItem('aion_v_driver_layout', valid);
-    } catch (_) {}
-    if (this.isNativeApk && typeof window.AionAndroid.saveDriverLayout === 'function') {
-      try {
-        window.AionAndroid.saveDriverLayout(valid);
-      } catch (_) {}
-    }
-    return valid;
-  }
-
-  resolvePresetForLayout(preset, layout = 'rhd') {
+  // Fixed Thailand RHD layout: right side = driver, left side = passenger
+  resolvePresetForLayout(preset) {
     const norm = this.normalizePreset(preset);
-    const shouldSwap = Boolean(norm.adaptToHandDrive && layout === 'lhd');
-    const effLeftPct = shouldSwap ? 100 - norm.leftPercent : norm.leftPercent;
     return {
       ...norm,
-      effectiveLeftPkg: shouldSwap ? norm.rightPkg : norm.leftPkg,
-      effectiveRightPkg: shouldSwap ? norm.leftPkg : norm.rightPkg,
-      effectiveLeftName: shouldSwap ? norm.rightName : norm.leftName,
-      effectiveRightName: shouldSwap ? norm.leftName : norm.rightName,
-      effectiveLeftPercent: effLeftPct,
-      effectiveRightPercent: 100 - effLeftPct,
-      effectiveRatio: formatSplitRatio(effLeftPct, '/'),
-      effectiveRatioColon: formatSplitRatio(effLeftPct, ':'),
-      swappedForLhd: shouldSwap,
-      layout,
+      effectiveLeftPkg: norm.leftPkg,
+      effectiveRightPkg: norm.rightPkg,
+      effectiveLeftName: norm.leftName,
+      effectiveRightName: norm.rightName,
+      effectiveLeftPercent: norm.leftPercent,
+      effectiveRightPercent: 100 - norm.leftPercent,
+      effectiveRatio: formatSplitRatio(norm.leftPercent, '/'),
+      effectiveRatioColon: formatSplitRatio(norm.leftPercent, ':'),
+      swappedForLhd: false,
+      layout: 'rhd',
     };
   }
 
@@ -1078,5 +1087,239 @@ export class AndroidBoxBridge {
     if (onFeedback) {
       onFeedback(`เปิดตั้งค่าระบบ Android AI Box (${section})`);
     }
+  }
+
+  getAppVersion() {
+    if (this.isNativeApk && typeof window.AionAndroid.getAppVersion === 'function') {
+      try {
+        const ver = window.AionAndroid.getAppVersion();
+        if (ver) return ver;
+      } catch (_) {}
+    }
+    return '1.1.0';
+  }
+
+  // ==================== Custom 6-Slot Quick Apps Persistence ====================
+
+  loadQuickApps() {
+    const LS_KEY = 'aion_v_quick_apps_v1';
+    const defaultSlots = PRESET_CAR_APPS.filter((a) => a.pinned).slice(0, 6).map((a) => a.packageName);
+    while (defaultSlots.length < 6) defaultSlots.push(null);
+
+    const sanitize = (arr) => {
+      const out = [];
+      for (let i = 0; i < 6; i += 1) {
+        const v = arr && i < arr.length ? arr[i] : null;
+        out.push(v && typeof v === 'string' && v.trim() ? v.trim() : null);
+      }
+      return out;
+    };
+
+    if (this.isNativeApk && typeof window.AionAndroid.getQuickApps === 'function') {
+      try {
+        const raw = window.AionAndroid.getQuickApps();
+        if (raw && raw.trim().startsWith('[')) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            try { localStorage.setItem(LS_KEY, raw); } catch (_) {}
+            return sanitize(parsed);
+          }
+        }
+      } catch (_) {}
+    }
+
+    try {
+      const lsRaw = localStorage.getItem(LS_KEY);
+      if (lsRaw && lsRaw.trim().startsWith('[')) {
+        const parsed = JSON.parse(lsRaw);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return sanitize(parsed);
+        }
+      }
+    } catch (_) {}
+
+    return defaultSlots;
+  }
+
+  saveQuickApps(slots6) {
+    const LS_KEY = 'aion_v_quick_apps_v1';
+    const out = [];
+    for (let i = 0; i < 6; i += 1) {
+      const v = slots6 && i < slots6.length ? slots6[i] : null;
+      out.push(v && typeof v === 'string' && v.trim() ? v.trim() : null);
+    }
+    const json = JSON.stringify(out);
+    try { localStorage.setItem(LS_KEY, json); } catch (_) {}
+    if (this.isNativeApk && typeof window.AionAndroid.saveQuickApps === 'function') {
+      try { window.AionAndroid.saveQuickApps(json); } catch (_) {}
+    }
+    return out;
+  }
+
+  uninstallApp(app, onFeedback) {
+    if (!app || !app.packageName) return false;
+    if (this.isNativeApk && typeof window.AionAndroid.uninstallPackage === 'function') {
+      const ok = Boolean(window.AionAndroid.uninstallPackage(app.packageName));
+      if (onFeedback) {
+        onFeedback(
+          ok
+            ? `เปิดหน้าถอนการติดตั้ง "${app.name}" (${app.packageName}) แล้ว`
+            : `ไม่สามารถสั่งถอนการติดตั้งแอป "${app.name}" ได้ (อาจเป็นแอประบบ)`
+        );
+      }
+      return ok;
+    }
+    if (onFeedback) {
+      onFeedback(`โหมดพรีวิว PC: บนกล่อง AI Box จริงจะเรียกถอนการติดตั้ง "${app.name}" (${app.packageName})`);
+    }
+    return false;
+  }
+
+  // ==================== Real Media Playback & AudioManager Bridge ====================
+
+  getMediaState() {
+    if (this.isNativeApk && typeof window.AionAndroid.getMediaState === 'function') {
+      try {
+        return JSON.parse(window.AionAndroid.getMediaState());
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  mediaControl(action) {
+    if (this.isNativeApk && typeof window.AionAndroid.mediaControl === 'function') {
+      try {
+        return Boolean(window.AionAndroid.mediaControl(action));
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  setMediaVolume(percent) {
+    const pct = Math.max(0, Math.min(100, Math.round(Number(percent) || 0)));
+    if (this.isNativeApk && typeof window.AionAndroid.setMediaVolume === 'function') {
+      try {
+        return Number(window.AionAndroid.setMediaVolume(pct));
+      } catch (_) {}
+    }
+    return pct;
+  }
+
+  adjustMediaVolume(direction) {
+    if (this.isNativeApk && typeof window.AionAndroid.adjustMediaVolume === 'function') {
+      try {
+        return Number(window.AionAndroid.adjustMediaVolume(direction >= 0 ? 1 : -1));
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  // ==================== Floating Quick Assist (Home / Back) ====================
+
+  isFloatingAssistEnabled() {
+    if (this.isNativeApk && typeof window.AionAndroid.isFloatingAssistEnabled === 'function') {
+      try {
+        return Boolean(window.AionAndroid.isFloatingAssistEnabled());
+      } catch (_) {}
+    }
+    try {
+      return localStorage.getItem('aion_v_floating_assist_enabled') === '1';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  setFloatingAssistEnabled(enabled) {
+    const flag = Boolean(enabled);
+    if (this.isNativeApk && typeof window.AionAndroid.setFloatingAssistEnabled === 'function') {
+      try {
+        const parsed = JSON.parse(window.AionAndroid.setFloatingAssistEnabled(flag));
+        try {
+          localStorage.setItem('aion_v_floating_assist_enabled', parsed.enabled ? '1' : '0');
+        } catch (_) {}
+        return parsed;
+      } catch (e) {
+        return { ok: false, enabled: false, message: String(e) };
+      }
+    }
+    try {
+      localStorage.setItem('aion_v_floating_assist_enabled', flag ? '1' : '0');
+    } catch (_) {}
+    return {
+      ok: true,
+      enabled: flag,
+      mock: true,
+      message: flag
+        ? 'เปิดปุ่มลอย Quick Assist (โหมดจำลองบน PC — ลากย้ายและกด Home / Back ได้)'
+        : 'ปิดปุ่มลอย Quick Assist แล้ว',
+    };
+  }
+
+  performBackAction() {
+    if (this.isNativeApk && typeof window.AionAndroid.performBackAction === 'function') {
+      try {
+        return Boolean(window.AionAndroid.performBackAction());
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  goHome() {
+    if (this.isNativeApk && typeof window.AionAndroid.goHome === 'function') {
+      try {
+        return Boolean(window.AionAndroid.goHome());
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  // ==================== Trip A / Trip B & Archive Persistence ====================
+
+  loadTripData() {
+    const LS_KEY = 'aion_v_trip_data_v1';
+    const nowIso = new Date().toISOString();
+    const defaults = {
+      tripA: { distanceKm: 18.4, maxSpeedKmh: 0, driveSec: 1140, startedAt: nowIso },
+      tripB: { distanceKm: 142.8, maxSpeedKmh: 108, driveSec: 7620, startedAt: nowIso },
+      history: [],
+    };
+
+    const mergeWithDefaults = (obj) => {
+      if (!obj || typeof obj !== 'object') return defaults;
+      return {
+        tripA: { ...defaults.tripA, ...(obj.tripA || {}) },
+        tripB: { ...defaults.tripB, ...(obj.tripB || {}) },
+        history: Array.isArray(obj.history) ? obj.history : [],
+      };
+    };
+
+    if (this.isNativeApk && typeof window.AionAndroid.getTripData === 'function') {
+      try {
+        const raw = window.AionAndroid.getTripData();
+        if (raw && raw.trim().startsWith('{')) {
+          try { localStorage.setItem(LS_KEY, raw); } catch (_) {}
+          return mergeWithDefaults(JSON.parse(raw));
+        }
+      } catch (_) {}
+    }
+
+    try {
+      const lsRaw = localStorage.getItem(LS_KEY);
+      if (lsRaw && lsRaw.trim().startsWith('{')) {
+        return mergeWithDefaults(JSON.parse(lsRaw));
+      }
+    } catch (_) {}
+
+    return defaults;
+  }
+
+  saveTripData(data) {
+    const LS_KEY = 'aion_v_trip_data_v1';
+    const json = JSON.stringify(data);
+    try { localStorage.setItem(LS_KEY, json); } catch (_) {}
+    if (this.isNativeApk && typeof window.AionAndroid.saveTripData === 'function') {
+      try { window.AionAndroid.saveTripData(json); } catch (_) {}
+    }
+    return data;
   }
 }

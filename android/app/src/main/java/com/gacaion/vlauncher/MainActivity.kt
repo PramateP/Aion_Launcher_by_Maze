@@ -272,6 +272,17 @@ class MainActivity : Activity() {
             webView.addJavascriptInterface(AionAndroidBridge(this), "AionAndroid")
             webView.loadUrl("https://appassets.androidplatform.net/assets/web/index.html")
             networkMonitor.start()
+            MediaPlaybackListenerService.onMediaUpdateListener = { json ->
+                dispatchToWeb("aion-media-changed", json)
+            }
+            val appPrefs = getSharedPreferences("aion_v_launcher_prefs", Context.MODE_PRIVATE)
+            if (appPrefs.getBoolean("floating_assist_enabled", false) &&
+                (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this))
+            ) {
+                try {
+                    startService(Intent(this, FloatingQuickAssistService::class.java))
+                } catch (_: Exception) {}
+            }
 
             // Watchdog 1: if web JS hasn't reported ready within 4s, switch to file:///android_asset fallback
             mainHandler.postDelayed({
@@ -378,6 +389,7 @@ class MainActivity : Activity() {
 
     override fun onDestroy() {
         mainHandler.removeCallbacksAndMessages(null)
+        MediaPlaybackListenerService.onMediaUpdateListener = null
         if (::networkMonitor.isInitialized) networkMonitor.stop()
         super.onDestroy()
     }
@@ -398,8 +410,19 @@ class MainActivity : Activity() {
         enableImmersiveCockpitMode()
         // Returning from Wi-Fi / Mobile Data settings: push a fresh network snapshot
         if (::networkMonitor.isInitialized) networkMonitor.refreshSoon()
-        // Notify Web UI whenever user returns from an Android Settings permission screen
+        // Auto-start Floating Quick Assist if enabled and overlay permission granted
+        val appPrefs = getSharedPreferences("aion_v_launcher_prefs", Context.MODE_PRIVATE)
+        if (appPrefs.getBoolean("floating_assist_enabled", false) &&
+            !FloatingQuickAssistService.isRunning &&
+            (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this))
+        ) {
+            try {
+                startService(Intent(this, FloatingQuickAssistService::class.java))
+            } catch (_: Exception) {}
+        }
+        // Push fresh MediaSession snapshot & notify Web UI whenever returning from Android Settings
         if (::webView.isInitialized) {
+            dispatchToWeb("aion-media-changed", MediaPlaybackListenerService.getStatusJson(this))
             webView.evaluateJavascript(
                 "window.dispatchEvent(new CustomEvent('aion-permissions-updated'));",
                 null
@@ -594,15 +617,24 @@ class AionAndroidBridge(private val activity: MainActivity) {
 
         val isDefaultHome = checkIsDefaultHomeLauncher()
         val splitHelperGranted = SplitScreenAccessibilityService.instance != null
+        val mediaListenerGranted = MediaPlaybackListenerService.isListenerEnabled(activity)
+        val restrictedSettingsAck = Build.VERSION.SDK_INT < 33 ||
+            prefs.getBoolean("restricted_settings_ack", false) ||
+            overlayGranted ||
+            splitHelperGranted ||
+            mediaListenerGranted
 
         return JSONObject().apply {
             put("location", locationGranted)
             put("locationServiceOn", locationServiceOn)
+            put("restrictedSettings", restrictedSettingsAck)
             put("overlay", overlayGranted)
             put("battery", batteryUnrestricted)
             put("notifications", notificationsGranted)
             put("defaultHome", isDefaultHome)
             put("splitHelper", splitHelperGranted)
+            put("mediaListener", mediaListenerGranted)
+            put("androidSdkInt", Build.VERSION.SDK_INT)
         }.toString()
     }
 
@@ -687,6 +719,22 @@ class AionAndroidBridge(private val activity: MainActivity) {
                                 put("message", if (opened) "เปิดหน้าตั้งค่า GPS / สิทธิ์ตำแหน่งของกล่องแล้ว" else "ไม่พบหน้าตั้งค่า GPS บนกล่อง")
                             }.toString()
                         }
+                    }
+                    "restrictedSettings" -> {
+                        prefs.edit().putBoolean("restricted_settings_ack", true).apply()
+                        val opened = launchFirstWorkingIntent(
+                            listOf(
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri),
+                                Intent(Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS),
+                                Intent(Settings.ACTION_SETTINGS)
+                            )
+                        )
+                        JSONObject().apply {
+                            put("ok", opened)
+                            put("opened", opened)
+                            put("mode", "app_info_restricted")
+                            put("message", if (opened) "เปิดหน้า App Info แล้ว (แตะเมนู ⋮ มุมขวาบน -> Allow restricted settings)" else "เปิดหน้า App Info ไม่สำเร็จ")
+                        }.toString()
                     }
                     "overlay" -> {
                         val candidates = mutableListOf<Intent>()
@@ -806,6 +854,21 @@ class AionAndroidBridge(private val activity: MainActivity) {
                             put("opened", opened)
                             put("mode", "accessibility_settings")
                             put("message", if (opened) "เปิดหน้า Accessibility ของกล่อง AI Box แล้ว" else "เปิดหน้า Accessibility ไม่สำเร็จ")
+                        }.toString()
+                    }
+                    "mediaListener" -> {
+                        val opened = launchFirstWorkingIntent(
+                            listOf(
+                                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS),
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri),
+                                Intent(Settings.ACTION_SETTINGS)
+                            )
+                        )
+                        JSONObject().apply {
+                            put("ok", opened)
+                            put("opened", opened)
+                            put("mode", "notification_listener_settings")
+                            put("message", if (opened) "เปิดหน้า Notification Access (สิทธิ์ควบคุม Spotify / YT Music) แล้ว" else "เปิดหน้า Notification Access ไม่สำเร็จ")
                         }.toString()
                     }
                     else -> JSONObject().apply {
@@ -1116,17 +1179,130 @@ class AionAndroidBridge(private val activity: MainActivity) {
     }
 
     @JavascriptInterface
-    fun getDriverLayout(): String = prefs.getString("driver_layout", "") ?: ""
+    fun getAppVersion(): String = "1.1.0"
 
     @JavascriptInterface
-    fun saveDriverLayout(mode: String): Boolean {
+    fun getQuickApps(): String = prefs.getString("quick_apps_v1", "") ?: ""
+
+    @JavascriptInterface
+    fun saveQuickApps(jsonStr: String): Boolean {
         return try {
-            prefs.edit().putString("driver_layout", mode).apply()
-            true
+            prefs.edit().putString("quick_apps_v1", jsonStr).commit()
         } catch (_: Exception) {
             false
         }
     }
+
+    @JavascriptInterface
+    fun getTripData(): String = prefs.getString("trip_data_v1", "") ?: ""
+
+    @JavascriptInterface
+    fun saveTripData(jsonStr: String): Boolean {
+        return try {
+            prefs.edit().putString("trip_data_v1", jsonStr).commit()
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    @JavascriptInterface
+    fun uninstallPackage(packageName: String): Boolean {
+        if (packageName.isBlank() || packageName == activity.packageName) return false
+        return runOnUiSync(fallback = false) {
+            launchFirstWorkingIntent(
+                listOf(
+                    Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")),
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+                )
+            )
+        }
+    }
+
+    // ==================== Floating Quick Assist (Home & Back) ====================
+
+    @JavascriptInterface
+    fun isFloatingAssistRunning(): Boolean = FloatingQuickAssistService.isRunning
+
+    @JavascriptInterface
+    fun isFloatingAssistEnabled(): Boolean = prefs.getBoolean("floating_assist_enabled", false)
+
+    @JavascriptInterface
+    fun setFloatingAssistEnabled(enabled: Boolean): String {
+        return runOnUiSync(fallback = "{\"ok\":false,\"message\":\"UI error\"}") {
+            if (!enabled) {
+                prefs.edit().putBoolean("floating_assist_enabled", false).apply()
+                try {
+                    activity.stopService(Intent(activity, FloatingQuickAssistService::class.java))
+                } catch (_: Exception) {}
+                JSONObject().apply {
+                    put("ok", true)
+                    put("enabled", false)
+                    put("running", false)
+                    put("message", "ปิดปุ่มลอย Quick Assist แล้ว")
+                }.toString()
+            } else {
+                val hasOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(activity)
+                if (!hasOverlay) {
+                    launchFirstWorkingIntent(
+                        listOf(
+                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${activity.packageName}")),
+                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
+                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}"))
+                        )
+                    )
+                    JSONObject().apply {
+                        put("ok", false)
+                        put("enabled", false)
+                        put("needsOverlay", true)
+                        put("message", "กรุณาอนุญาต Display over other apps ก่อนเปิดปุ่มลอย Quick Assist")
+                    }.toString()
+                } else {
+                    prefs.edit().putBoolean("floating_assist_enabled", true).apply()
+                    try {
+                        activity.startService(Intent(activity, FloatingQuickAssistService::class.java))
+                    } catch (_: Exception) {}
+                    JSONObject().apply {
+                        put("ok", true)
+                        put("enabled", true)
+                        put("running", true)
+                        put("message", "เปิดปุ่มลอย Quick Assist (Home / Back) แล้ว")
+                    }.toString()
+                }
+            }
+        }
+    }
+
+    @JavascriptInterface
+    fun performBackAction(): Boolean {
+        return SplitScreenAccessibilityService.instance?.performBackAction() == true
+    }
+
+    @JavascriptInterface
+    fun goHome(): Boolean {
+        return runOnUiSync(fallback = false) {
+            launchFirstWorkingIntent(
+                listOf(
+                    Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_HOME)
+                    }
+                )
+            )
+        }
+    }
+
+    // ==================== Real Media Playback Bridge (Spotify / YT Music) ====================
+
+    @JavascriptInterface
+    fun getMediaState(): String = MediaPlaybackListenerService.getStatusJson(activity)
+
+    @JavascriptInterface
+    fun mediaControl(action: String): Boolean = MediaPlaybackListenerService.controlPlayback(activity, action)
+
+    @JavascriptInterface
+    fun setMediaVolume(percent: Int): Int = MediaPlaybackListenerService.setVolumePercent(activity, percent)
+
+    @JavascriptInterface
+    fun adjustMediaVolume(direction: Int): Int = MediaPlaybackListenerService.adjustVolume(activity, direction)
 
     @JavascriptInterface
     fun getThemeMode(): String = prefs.getString("theme_mode", "dark") ?: "dark"

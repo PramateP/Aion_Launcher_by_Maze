@@ -31,10 +31,11 @@
     <!-- 5. Keep GAC Cloud Sync & GPS alive in background without AI Box killing the Launcher -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- 6. List & launch all installed apps on Android AI Box (Install-time Launcher Permission) -->
+    <!-- 6. List, launch & uninstall apps on Android AI Box -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
 
     <queries>
         <intent><action android:name="android.intent.action.MAIN" /></intent>
@@ -74,7 +75,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Optional Split-Screen Helper Service for AI Box firmwares that ignore LAUNCH_ADJACENT -->
+        <!-- Optional Split-Screen Helper & Global Back Accessibility Service -->
         <service
             android:name=".SplitScreenAccessibilityService"
             android:exported="false"
@@ -87,5 +88,21 @@
                 android:name="android.accessibilityservice"
                 android:resource="@xml/split_accessibility_service" />
         </service>
+
+        <!-- Real Media Playback Bridge (Spotify / YouTube Music via MediaSessionManager) -->
+        <service
+            android:name=".MediaPlaybackListenerService"
+            android:exported="true"
+            android:label="AION V Media Bridge"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Draggable Floating Quick Assist (Home & Back) Overlay Service -->
+        <service
+            android:name=".FloatingQuickAssistService"
+            android:exported="false" />
     </application>
 </manifest>

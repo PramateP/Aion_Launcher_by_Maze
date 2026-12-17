@@ -685,30 +685,16 @@ button, input, select {
   gap: 10px;
 }
 
-.gear-strip {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px;
+.version-badge {
+  font-family: var(--font-num);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
   background: var(--md-surface);
   border: 1px solid var(--md-outline-variant);
-  border-radius: 999px;
-  cursor: pointer;
-}
-
-.gear-item {
-  font-family: var(--font-num);
-  font-size: 0.9rem;
-  font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 999px;
   color: var(--md-on-surface-variant);
-  transition: background-color 0.16s ease, color 0.16s ease;
-}
-
-.gear-item.active {
-  color: var(--md-on-primary);
-  background: var(--md-primary);
+  white-space: nowrap;
 }
 
 .hud-mini-stat {
@@ -783,6 +769,30 @@ button, input, select {
   color: var(--md-on-surface-variant);
 }
 
+.floating-assist-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+  color: var(--md-on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+  flex-shrink: 0;
+}
+
+.floating-assist-btn.active {
+  background: var(--md-primary-container);
+  border-color: var(--md-primary);
+  color: var(--md-on-primary-container);
+}
+
 .theme-toggle-btn {
   display: inline-flex;
   align-items: center;
@@ -838,14 +848,7 @@ button, input, select {
   gap: 12px;
 }
 
-/* Optional LHD flip support (puts Speedometer on the Left instead of Right) */
-.cockpit-shell.lhd-layout .driver-hud-zone {
-  order: -1;
-}
-.cockpit-shell.lhd-layout .cockpit-grid {
-  grid-template-columns: 320px minmax(460px, 1fr) 340px;
-}
-
+/* Fixed Thailand RHD layout: Media/Apps Left | Vehicle Center | Driver Speedo Right */
 .panel-card {
   background: var(--md-surface-low);
   border: 1px solid var(--md-outline-variant);
@@ -909,6 +912,7 @@ button, input, select {
 }
 
 .media-artwork {
+  position: relative;
   width: 52px;
   height: 52px;
   border-radius: 14px;
@@ -919,6 +923,15 @@ button, input, select {
   justify-content: center;
   padding-bottom: 10px;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+.media-artwork-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .eq-bars {
@@ -1026,12 +1039,12 @@ button, input, select {
 .media-controls-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
 }
 
 .media-btn {
-  width: 38px;
-  height: 38px;
+  width: 36px;
+  height: 36px;
   border-radius: 999px;
   border: 1px solid var(--md-outline-variant);
   background: var(--md-surface-high);
@@ -1039,6 +1052,7 @@ button, input, select {
   display: grid;
   place-items: center;
   cursor: pointer;
+  flex-shrink: 0;
   transition: transform 0.14s ease, background-color 0.14s ease;
 }
 
@@ -1047,8 +1061,8 @@ button, input, select {
 }
 
 .media-btn.play-primary {
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   background: var(--md-primary);
   color: var(--md-on-primary);
   border: none;
@@ -1056,15 +1070,47 @@ button, input, select {
 
 .volume-box {
   flex: 1;
+  min-width: 0;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding-left: 6px;
+  gap: 4px;
+  padding-left: 2px;
+  color: var(--md-on-surface-variant);
+}
+
+.vol-step-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-high);
+  color: var(--md-on-surface);
+  font-size: 0.88rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.vol-step-btn:hover {
+  border-color: var(--md-primary);
+  color: var(--md-primary);
+}
+
+.vol-pct-label {
+  font-family: var(--font-num);
+  font-size: 0.66rem;
+  min-width: 26px;
+  padding-right: 2px;
+  text-align: right;
+  flex-shrink: 0;
   color: var(--md-on-surface-variant);
 }
 
 .volume-box input[type="range"] {
-  width: 100%;
+  flex: 1;
+  min-width: 0;
   accent-color: var(--md-primary);
   cursor: pointer;
 }
@@ -1764,111 +1810,170 @@ button, input, select {
   font-family: var(--font-num);
 }
 
-/* Direct Vehicle Remote Command Bar */
-.vehicle-controls-dock {
+/* Trip A & Trip B Computer (Replaces Bottom Vehicle Control Bar) */
+.trip-computer-dock {
   display: grid;
-  grid-template-columns: repeat(3, 1fr) 1.45fr repeat(2, 1fr);
+  grid-template-columns: 1fr 1fr auto;
   gap: 8px;
+  align-items: stretch;
 }
 
-.veh-ctrl-btn {
-  height: 56px;
+.trip-card {
   border-radius: 16px;
   border: 1px solid var(--md-outline-variant);
   background: var(--md-surface);
+  padding: 8px 11px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+}
+
+[data-theme="light"] .trip-card {
+  background: var(--md-surface-low);
+}
+
+.trip-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.trip-badge {
+  font-family: var(--font-num);
+  font-size: 0.68rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.trip-badge.secondary {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+}
+
+.trip-meta {
+  font-family: var(--font-num);
+  font-size: 0.66rem;
+  color: var(--md-outline);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.trip-dist-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+}
+
+.trip-dist-value {
+  font-family: var(--font-num);
+  font-size: 1.32rem;
+  font-weight: 700;
   color: var(--md-on-surface);
+  line-height: 1;
+}
+
+.trip-dist-unit {
+  font-family: var(--font-num);
+  font-size: 0.72rem;
+  color: var(--md-on-surface-variant);
+  margin-right: auto;
+}
+
+.trip-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.trip-mini-btn {
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-high);
+  color: var(--md-on-surface-variant);
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.trip-mini-btn:hover {
+  border-color: var(--md-primary);
+  color: var(--md-on-surface);
+}
+
+.trip-mini-btn.primary {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-color: transparent;
+}
+
+.trip-history-btn {
+  min-width: 78px;
+  border-radius: 16px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  padding: 8px 10px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   gap: 2px;
   cursor: pointer;
-  transition: background-color 0.16s ease, border-color 0.16s ease;
 }
 
-[data-theme="light"] .veh-ctrl-btn {
-  background: var(--md-surface-low);
-}
-
-.veh-ctrl-btn:active {
-  transform: scale(0.96);
-}
-
-.veh-ctrl-btn.active {
-  background: var(--md-primary-container);
+.trip-history-btn:hover {
   border-color: var(--md-primary);
-  color: var(--md-on-primary-container);
 }
 
-.veh-ctrl-btn.warn-active {
-  background: var(--md-warning-container);
-  border-color: var(--md-warning);
-  color: var(--md-on-warning-container);
-}
-
-.ctrl-icon {
-  font-size: 1.05rem;
-}
-
-.ctrl-label {
-  font-size: 0.72rem;
-  font-weight: 500;
-}
-
-.ac-stepper-pill {
-  height: 56px;
-  display: flex;
-  align-items: center;
-  background: var(--md-surface);
-  border: 1px solid var(--md-outline-variant);
-  border-radius: 16px;
-  overflow: hidden;
-}
-
-[data-theme="light"] .ac-stepper-pill {
-  background: var(--md-surface-low);
-}
-
-.ac-step-btn {
-  width: 36px;
-  height: 100%;
-  border: none;
-  background: transparent;
-  font-size: 1.2rem;
-  cursor: pointer;
-  color: var(--md-on-surface-variant);
-}
-
-.ac-step-btn:hover {
-  background: var(--md-hover);
-  color: var(--md-on-surface);
-}
-
-.ac-center-btn {
-  flex: 1;
-  height: 100%;
-  border: none;
-  background: transparent;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-}
-
-.ac-center-btn.active strong {
-  color: var(--md-primary);
-}
-
-.ac-caption {
-  font-size: 0.64rem;
-  color: var(--md-on-surface-variant);
-}
-
-.ac-center-btn strong {
-  font-family: var(--font-num);
+.trip-hist-icon {
   font-size: 0.95rem;
-  color: var(--md-on-surface);
+}
+
+.trip-hist-label {
+  font-size: 0.66rem;
+  font-weight: 600;
+}
+
+.trip-hist-count {
+  font-family: var(--font-num);
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+}
+
+.quick-hint-inline {
+  font-size: 0.64rem;
+  font-weight: 400;
+  color: var(--md-outline);
+}
+
+.app-tile.empty-slot {
+  border-style: dashed;
+  background: transparent;
+}
+
+.app-tile.empty-slot .app-icon-box {
+  font-size: 1.5rem;
+  font-weight: 600;
+  color: var(--md-primary);
+  background: var(--md-primary-container);
+}
+
+.app-tile.pressing {
+  transform: scale(0.93);
+  border-color: var(--md-primary);
 }
 
 /* ==================== ZONE 3: DRIVER SPEEDOMETER & MINI TPMS ==================== */
@@ -2296,8 +2401,40 @@ button, input, select {
   margin-top: 4px;
 }
 
-/* Settings Form & GAC Direct Login Card */
+/* Settings Form, Auth Tabs & OTP Card */
 .settings-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.gac-auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 999px;
+}
+
+.gac-auth-tab {
+  padding: 8px 14px;
+  border-radius: 999px;
+  border: none;
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.gac-auth-tab.active {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.gac-token-panel {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -2307,10 +2444,10 @@ button, input, select {
   background: var(--md-surface);
   border: 1px solid var(--md-outline-variant);
   border-radius: 18px;
-  padding: 12px 14px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
 [data-theme="light"] .gac-login-card {
@@ -2327,7 +2464,7 @@ button, input, select {
 
 .gac-login-head strong {
   display: block;
-  font-size: 0.88rem;
+  font-size: 0.9rem;
   color: var(--md-on-surface);
 }
 
@@ -2337,21 +2474,159 @@ button, input, select {
   color: var(--md-on-surface-variant);
 }
 
-.gac-login-grid {
+.gac-otp-grid {
   display: grid;
-  grid-template-columns: 128px 1fr 1fr;
+  grid-template-columns: 140px 1fr 1fr;
   gap: 10px;
+  align-items: end;
+}
+
+.otp-note {
+  font-size: 0.74rem;
+  color: var(--md-outline);
+  line-height: 1.45;
 }
 
 .gac-login-actions {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 10px;
   flex-wrap: wrap;
 }
 
-.gac-login-ep-group {
-  flex: 1 1 220px;
+/* Quick App Picker, Long-press Action Sheet, Trip History & Mock Floating Assist */
+.quick-picker-window {
+  max-width: 780px;
+}
+
+.quick-picker-window input[type="text"] {
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  padding: 10px 12px;
+  font-size: 0.86rem;
+  outline: none;
+}
+
+.action-sheet-window {
+  max-width: 440px;
+}
+
+.action-sheet-hero {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.action-hero-icon {
+  width: 42px;
+  height: 42px;
+}
+
+.action-hero-icon svg,
+.action-hero-icon img {
+  width: 40px;
+  height: 40px;
+}
+
+.action-sheet-btns {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.danger-action-btn {
+  background: var(--md-error-container);
+  color: var(--md-on-error-container);
+  border-color: transparent;
+}
+
+.trip-history-window {
+  max-width: 680px;
+}
+
+.trip-history-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 380px;
+  overflow-y: auto;
+}
+
+.trip-history-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+}
+
+.trip-history-info strong {
+  display: block;
+  font-size: 0.88rem;
+  color: var(--md-on-surface);
+}
+
+.trip-history-info span {
+  display: block;
+  font-size: 0.72rem;
+  color: var(--md-on-surface-variant);
+}
+
+.mock-floating-assist {
+  position: fixed;
+  left: 24px;
+  top: 150px;
+  z-index: 250;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mock-assist-orb {
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  border: 2px solid var(--md-primary);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  font-size: 1.35rem;
+  display: grid;
+  place-items: center;
+  cursor: grab;
+  box-shadow: var(--md-elevation-2);
+}
+
+.mock-assist-menu {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 999px;
+  background: var(--md-surface-low);
+  border: 1px solid var(--md-outline-variant);
+  box-shadow: var(--md-elevation-2);
+}
+
+.mock-assist-act {
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-high);
+  color: var(--md-on-surface);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.mock-assist-act.primary {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  border-color: transparent;
 }
 
 .form-row-2col {
@@ -3233,10 +3508,6 @@ button, input, select {
     max-width: 118px;
     overflow: hidden;
     text-overflow: ellipsis;
-  }
-  .gear-item {
-    padding: 3px 8px;
-    font-size: 0.85rem;
   }
   .hud-mini-stat {
     padding: 0 6px;

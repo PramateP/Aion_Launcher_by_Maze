@@ -1,0 +1,36 @@
+# Changelog — AION V Cockpit Launcher
+
+All notable changes to this project will be documented in this file.
+
+---
+
+## [1.1.0] - 2026-12-17
+
+### Added
+- **Restricted Settings WI Guide (`WI-02`)**: Added Android 13+ **Restricted Settings** unlock instructions (`App Info -> ⋮ -> Allow restricted settings`) in the Setup Wizard before Overlay, Accessibility, and Notification Listener permission steps.
+- **Floating Quick Assist Overlay (`FloatingQuickAssistService.kt`)**: Added draggable Material Design 3 floating assist pill on Android AI Box (plus draggable mock preview `#mock-floating-assist` on PC) with real **Home** (`ACTION_MAIN` + `CATEGORY_HOME`) and **Back** (`AccessibilityService.GLOBAL_ACTION_BACK`) actions.
+- **GAC Phone + OTP Login (`web/js/gac-client.js`)**: Added selectable **เบอร์มือถือ + OTP** and **Access Token เดิม / VIN** tabs in GAC Settings, OTP request/verify endpoints (`buildOtpRequestPayload` / `buildOtpVerifyPayload`), 60s request cooldown, and demo OTP `123456` fallback on PC.
+- **Real Media Player & Audio Volume (`MediaPlaybackListenerService.kt`)**: Added `NotificationListenerService` + `MediaSessionManager` + `AudioManager` bridge for **Spotify**, **YouTube Music**, and **YouTube** metadata, album artwork, Play/Pause/Next/Previous transport controls, and Volume `−`/`+` controls via `window.AionAndroid`.
+- **Custom 6-Slot Quick Apps**: Added long-press (or right-click on PC) to remove any Quick App tile into a `+` slot, plus a live searchable **Quick App Picker** modal to assign any installed AI Box app and persist via `localStorage` + `SharedPreferences`.
+- **App Drawer Long-Press Action Sheet**: Added long-press (or right-click on PC) menu on All Apps tiles with **Open**, **Add to Quick Apps**, and **Uninstall** (`Intent.ACTION_DELETE` via `REQUEST_DELETE_PACKAGES`).
+- **Trip A / Trip B Computer & Archive History**: Replaced bottom vehicle control buttons under the battery card with **Trip A** and **Trip B** odometers (accumulating real GPS Haversine distance or Drive Simulator distance, max speed, drive time) with persistent **Reset** and **Save/Archive** history modal.
+- **Versioning**: Bumped Android `versionCode` to `2` / `versionName` to `1.1.0`, added `v1.1.0` badge to top bar, updated `Build_APK.bat` and `/download-apk`.
+
+### Changed
+- **RHD Locked (Thailand Only)**: Removed RHD/LHD layout toggle button (`#btn-layout-flip`), removed LHD CSS overrides, and locked Split-Screen Editor and cockpit layout permanently to Right-Hand Drive (**RHD**).
+- **Material Design 3 Clean Top Bar**: Removed the top-bar **Gear indicator** (`#gear-strip`) and related telemetry handlers.
+- **9-Step Setup Wizard**: Expanded Onboarding WI Wizard from 7 steps to **9 steps** (`WI-01`..`WI-09`), including `WI-02` Restricted Settings and `WI-05` Media Notification Listener.
+
+### New Android Permissions & Components (`AndroidManifest.xml`)
+- Permission: `android.permission.REQUEST_DELETE_PACKAGES` (Uninstall apps from App Drawer long-press menu)
+- Service: `MediaPlaybackListenerService` (`android.permission.BIND_NOTIFICATION_LISTENER_SERVICE`)
+- Service: `FloatingQuickAssistService` (`SYSTEM_ALERT_WINDOW` draggable overlay)
+
+---
+
+## [1.0.0] - 2026-12-16
+- Initial Material Design 3 Light/Dark AION V Cockpit Launcher release
+- Custom Split-Screen Presets (Left/Right Swap + Draggable Ratio)
+- Network Status HUD & Connection Switcher (Wi-Fi / 4G / 5G)
+- 7-Step AI Box Permission & GAC Login Wizard
+- GAC AION Cloud API telemetry & dynamic 3D/model vehicle visuals

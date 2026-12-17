@@ -71,19 +71,15 @@
           <span id="last-sync-text">ซิงค์ล่าสุด เมื่อสักครู่</span>
         </button>
 
+        <span id="app-version-tag" class="version-badge" title="เวอร์ชัน AION V Cockpit Launcher">v1.1.0</span>
+
         <button id="btn-permissions-menu" class="perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
           <span class="perm-shield-icon">🛡️</span>
-          <span id="perm-pill-text">สิทธิ์ AI Box 0/7</span>
+          <span id="perm-pill-text">สิทธิ์ AI Box 0/9</span>
         </button>
       </div>
 
       <div class="topbar-center">
-        <div class="gear-strip" id="gear-strip" title="แตะเพื่อสลับเกียร์จำลอง">
-          <span class="gear-item active" data-gear="P">P</span>
-          <span class="gear-item" data-gear="R">R</span>
-          <span class="gear-item" data-gear="N">N</span>
-          <span class="gear-item" data-gear="D">D</span>
-        </div>
         <div class="hud-mini-stat">
           <span class="stat-caption">เลขไมล์สะสม</span>
           <strong id="hud-odometer">4,286 km</strong>
@@ -120,15 +116,14 @@
           <div id="hud-date" class="clock-date">อา. 13 ธ.ค.</div>
         </div>
 
+        <button id="btn-floating-assist-toggle" class="floating-assist-btn" title="เปิด/ปิดปุ่มลอย Floating Quick Assist (Home / Back)">
+          <span aria-hidden="true">✦</span>
+          <span id="floating-assist-label">ปุ่มลอย</span>
+        </button>
+
         <button id="btn-theme-toggle" class="theme-toggle-btn" title="สลับโหมดสี สว่าง (Light) / มืด (Dark)">
           <span id="theme-icon-wrap" class="theme-icon-wrap" aria-hidden="true"></span>
           <span id="theme-toggle-label" class="theme-toggle-label">โหมดมืด</span>
-        </button>
-
-        <button id="btn-layout-flip" class="icon-circle-btn" title="สลับฝั่งคนขับ (พวงมาลัยขวา RHD / ซ้าย LHD)">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-            <circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3v6.5M4.5 15.5l6-2.5M19.5 15.5l-6-2.5"/>
-          </svg>
         </button>
 
         <button id="btn-fullscreen" class="icon-circle-btn" title="เต็มหน้าจอ 14.6 นิ้ว">
@@ -147,6 +142,7 @@
         <div class="media-card">
           <div class="media-header">
             <div class="media-artwork" id="media-artwork">
+              <img id="media-artwork-img" class="media-artwork-img hidden" alt="Album Artwork" />
               <div class="eq-bars" id="eq-bars">
                 <span></span><span></span><span></span><span></span>
               </div>
@@ -180,10 +176,10 @@
               <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
             </button>
             <div class="volume-box">
-              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-                <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>
-              </svg>
+              <button id="btn-vol-down" class="vol-step-btn" title="ลดเสียง" aria-label="ลดเสียง">−</button>
               <input id="media-volume" type="range" min="0" max="100" value="72" />
+              <button id="btn-vol-up" class="vol-step-btn" title="เพิ่มเสียง" aria-label="เพิ่มเสียง">+</button>
+              <span id="media-vol-label" class="vol-pct-label">72%</span>
             </div>
           </div>
         </div>
@@ -200,10 +196,10 @@
           <div id="split-combos-list" class="split-combos-grid"></div>
         </div>
 
-        <!-- Pinned Apps Launcher Grid -->
+        <!-- Pinned Apps Launcher Grid (Customizable 6 Slots) -->
         <div class="pinned-apps-block">
           <div class="section-head">
-            <span class="section-title">แอปด่วนสำหรับ AION V</span>
+            <span class="section-title">แอปด่วน <small class="quick-hint-inline">(กดค้างลบ • แตะ + เพิ่ม)</small></span>
             <button id="btn-open-drawer" class="drawer-trigger-btn">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
                 <circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/>
@@ -439,40 +435,42 @@
           </div>
         </div>
 
-        <!-- Direct Vehicle Remote Command Bar -->
-        <div class="vehicle-controls-dock">
-          <button id="ctrl-lock" class="veh-ctrl-btn active">
-            <span class="ctrl-icon">🔒</span>
-            <span class="ctrl-label" id="ctrl-lock-label">ล็อกรถแล้ว</span>
-          </button>
-
-          <button id="ctrl-trunk" class="veh-ctrl-btn">
-            <span class="ctrl-icon">🚙</span>
-            <span class="ctrl-label" id="ctrl-trunk-label">เปิดฝาท้าย</span>
-          </button>
-
-          <button id="ctrl-charge" class="veh-ctrl-btn">
-            <span class="ctrl-icon">⚡</span>
-            <span class="ctrl-label" id="ctrl-charge-label">ทดสอบชาร์จ</span>
-          </button>
-
-          <div class="ac-stepper-pill" id="ctrl-ac-box">
-            <button id="btn-ac-down" class="ac-step-btn" aria-label="ลดอุณหภูมิแอร์">−</button>
-            <button id="ctrl-ac-toggle" class="ac-center-btn active">
-              <span class="ac-caption">แอร์ A/C</span>
-              <strong id="ctrl-ac-temp">23.0°C</strong>
-            </button>
-            <button id="btn-ac-up" class="ac-step-btn" aria-label="เพิ่มอุณหภูมิแอร์">+</button>
+        <!-- Trip A & Trip B Computer (Replaces Bottom Vehicle Control Bar) -->
+        <div class="trip-computer-dock" id="trip-computer-dock">
+          <div class="trip-card" id="trip-card-a">
+            <div class="trip-card-head">
+              <span class="trip-badge">TRIP A</span>
+              <span class="trip-meta" id="trip-a-meta">00:19 • max 0 km/h</span>
+            </div>
+            <div class="trip-dist-row">
+              <strong id="trip-a-dist" class="trip-dist-value">18.4</strong>
+              <span class="trip-dist-unit">km</span>
+              <div class="trip-actions-row">
+                <button id="btn-trip-a-reset" class="trip-mini-btn" title="รีเซ็ตระยะทาง Trip A">รีเซ็ต</button>
+                <button id="btn-trip-a-save" class="trip-mini-btn primary" title="บันทึก Trip A ลงประวัติ">บันทึก</button>
+              </div>
+            </div>
           </div>
 
-          <button id="ctrl-windows" class="veh-ctrl-btn">
-            <span class="ctrl-icon">🪟</span>
-            <span class="ctrl-label" id="ctrl-win-label">ระบายอากาศ</span>
-          </button>
+          <div class="trip-card" id="trip-card-b">
+            <div class="trip-card-head">
+              <span class="trip-badge secondary">TRIP B</span>
+              <span class="trip-meta" id="trip-b-meta">02:07 • max 108 km/h</span>
+            </div>
+            <div class="trip-dist-row">
+              <strong id="trip-b-dist" class="trip-dist-value">142.8</strong>
+              <span class="trip-dist-unit">km</span>
+              <div class="trip-actions-row">
+                <button id="btn-trip-b-reset" class="trip-mini-btn" title="รีเซ็ตระยะทาง Trip B">รีเซ็ต</button>
+                <button id="btn-trip-b-save" class="trip-mini-btn primary" title="บันทึก Trip B ลงประวัติ">บันทึก</button>
+              </div>
+            </div>
+          </div>
 
-          <button id="ctrl-hazard" class="veh-ctrl-btn">
-            <span class="ctrl-icon">🚨</span>
-            <span class="ctrl-label">ไฟฉุกเฉิน</span>
+          <button id="btn-trip-history" class="trip-history-btn" title="ดูประวัติ Trip A / Trip B ที่บันทึกไว้">
+            <span class="trip-hist-icon">🕘</span>
+            <span class="trip-hist-label">ประวัติทริป</span>
+            <span id="trip-history-count" class="trip-hist-count">0</span>
           </button>
         </div>
       </section>
@@ -567,7 +565,7 @@
         <div class="modal-header">
           <div>
             <h2>แอปทั้งหมดบน Android AI Box</h2>
-            <p class="modal-sub">แตะเพื่อเปิดแอป หรือกดค้าง/ปุ่มแบ่งจอเพื่อเปิดคู่กับแผนที่</p>
+            <p class="modal-sub">แตะเพื่อเปิดแอป หรือกดค้าง (หรือคลิกขวาบน PC) เพื่อเพิ่มในแอปด่วน / ถอนการติดตั้ง</p>
           </div>
           <button id="btn-close-drawer" class="close-modal-btn">✕ ปิด</button>
         </div>
@@ -625,18 +623,25 @@
         </div>
 
         <div class="settings-body">
-          <div class="gac-login-card">
+          <div class="gac-auth-tabs" role="tablist">
+            <button id="tab-btn-gac-otp" type="button" class="gac-auth-tab active">📱 เบอร์มือถือ + OTP</button>
+            <button id="tab-btn-gac-token" type="button" class="gac-auth-tab">🔑 Access Token เดิม / VIN</button>
+          </div>
+
+          <!-- TAB 1: PHONE + OTP LOGIN -->
+          <div id="gac-panel-otp" class="gac-login-card">
             <div class="gac-login-head">
               <div>
-                <strong>🔑 ล็อกอินบัญชี GAC AION Thailand / Overseas (แนะนำ)</strong>
-                <span>กรอกเบอร์มือถือ/อีเมล และรหัสผ่านแอป AION เพื่อดึง Token และซิงค์ข้อมูลรถอัตโนมัติ</span>
+                <strong>📱 ล็อกอินบัญชี GAC AION ด้วยเบอร์มือถือ + OTP</strong>
+                <span>กรอกเบอร์ที่ลงทะเบียนกับแอป AION (Thailand/Overseas) เพื่อขอและยืนยันรหัส OTP</span>
               </div>
               <button id="btn-open-official-aion-app" type="button" class="mini-ghost-btn">📱 เปิดแอป AION บนกล่อง</button>
             </div>
-            <div class="gac-login-grid">
+
+            <div class="gac-otp-grid">
               <div class="form-group">
-                <label for="cfg-country">รหัสประเทศ</label>
-                <select id="cfg-country">
+                <label for="cfg-otp-country">รหัสประเทศ</label>
+                <select id="cfg-otp-country">
                   <option value="66">+66 (ไทย)</option>
                   <option value="65">+65 (SG)</option>
                   <option value="60">+60 (MY)</option>
@@ -645,110 +650,127 @@
                 </select>
               </div>
               <div class="form-group">
-                <label for="cfg-login-account">เบอร์มือถือ / อีเมลบัญชี AION</label>
-                <input id="cfg-login-account" type="text" placeholder="เช่น 0812345678 หรือ user@email.com" />
+                <label for="cfg-otp-phone">เบอร์มือถือบัญชี AION</label>
+                <input id="cfg-otp-phone" type="text" placeholder="เช่น 0812345678" />
+              </div>
+              <div class="form-group otp-req-wrap">
+                <label>&nbsp;</label>
+                <button id="btn-request-otp" type="button" class="secondary-action-btn">📨 ขอรับรหัส OTP</button>
+              </div>
+            </div>
+
+            <div class="gac-otp-grid">
+              <div class="form-group">
+                <label for="cfg-otp-code">รหัส OTP (4-6 หลัก)</label>
+                <input id="cfg-otp-code" type="text" maxlength="8" placeholder="กรอก OTP (บน PC ทดสอบใช้ 123456)" />
               </div>
               <div class="form-group">
-                <label for="cfg-login-password">รหัสผ่านแอป AION</label>
-                <input id="cfg-login-password" type="password" placeholder="รหัสผ่านบัญชี GAC AION..." />
+                <label for="cfg-otp-send-ep">Send OTP Endpoint</label>
+                <input id="cfg-otp-send-ep" type="text" placeholder="/app/api/v1/auth/sms/send" />
+              </div>
+              <div class="form-group">
+                <label for="cfg-otp-verify-ep">Verify OTP Endpoint</label>
+                <input id="cfg-otp-verify-ep" type="text" placeholder="/app/api/v1/auth/login/sms" />
               </div>
             </div>
+
             <div class="gac-login-actions">
-              <div class="form-group gac-login-ep-group">
-                <label for="cfg-login-ep">Auth Login Endpoint</label>
-                <input id="cfg-login-ep" type="text" placeholder="/app/api/v1/auth/login" />
-              </div>
-              <button id="btn-gac-direct-login" type="button" class="primary-action-btn">🔑 ล็อกอินเข้าบัญชี GAC</button>
-              <button id="btn-gac-demo-login" type="button" class="secondary-action-btn" title="จำลองล็อกอินสำเร็จเพื่อทดสอบการซิงค์รถและผ่านขั้นตอน WI-07">🧪 ทดสอบล็อกอินจำลอง</button>
+              <button id="btn-verify-otp" type="button" class="primary-action-btn">✅ ยืนยัน OTP และล็อกอิน</button>
+              <button id="btn-gac-demo-otp" type="button" class="secondary-action-btn" title="จำลองยืนยัน OTP 123456 เพื่อทดสอบเชื่อมต่อและผ่านขั้นตอน WI-09">🧪 ทดสอบ OTP จำลอง (123456)</button>
             </div>
+            <p class="otp-note">หมายเหตุ: หากเซิร์ฟเวอร์ GAC Overseas บังคับ Slider Captcha หรือลายเซ็นแอป ให้สลับไปแท็บ "🔑 Access Token เดิม" เพื่อนำ Token จาก Reqable มาวางใช้งานแทนได้ทันที</p>
             <div id="cfg-login-result" class="cfg-test-result hidden"></div>
           </div>
-          <div class="form-row-2col">
-            <div class="form-group">
-              <label for="cfg-mode">โหมดการเชื่อมต่อข้อมูลรถ</label>
-              <select id="cfg-mode">
-                <option value="demo">โหมดจำลองเสมือนจริง (Demo / ทดสอบระบบครบทุกฟีเจอร์)</option>
-                <option value="gac_direct">เชื่อมต่อ GAC AION Cloud API โดยตรง (ใช้ Access Token)</option>
-                <option value="proxy_bridge">เชื่อมต่อผ่าน Local Proxy / Home Assistant Webhook</option>
-              </select>
+
+          <!-- TAB 2: EXISTING ACCESS TOKEN & VIN CONFIG -->
+          <div id="gac-panel-token" class="gac-token-panel hidden">
+            <div class="form-row-2col">
+              <div class="form-group">
+                <label for="cfg-mode">โหมดการเชื่อมต่อข้อมูลรถ</label>
+                <select id="cfg-mode">
+                  <option value="demo">โหมดจำลองเสมือนจริง (Demo / ทดสอบระบบครบทุกฟีเจอร์)</option>
+                  <option value="gac_direct">เชื่อมต่อ GAC AION Cloud API โดยตรง (ใช้ Access Token)</option>
+                  <option value="proxy_bridge">เชื่อมต่อผ่าน Local Proxy / Home Assistant Webhook</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-vin">หมายเลขตัวถังรถยนต์ (VIN 17 หลัก)</label>
+                <input id="cfg-vin" type="text" placeholder="เช่น LGWEE4A50R0088168" />
+              </div>
             </div>
 
-            <div class="form-group">
-              <label for="cfg-vin">หมายเลขตัวถังรถยนต์ (VIN 17 หลัก)</label>
-              <input id="cfg-vin" type="text" placeholder="เช่น LGWEE4A50R0088168" />
-            </div>
-          </div>
+            <div class="form-row-2col">
+              <div class="form-group">
+                <label for="cfg-model">รุ่นรถยนต์ (อัปเดตอัตโนมัติเมื่อซิงค์ GAC API หรือเลือกเอง)</label>
+                <select id="cfg-model">
+                  <option value="AION_V_602">GAC AION V 602 Luxury (75.3 kWh • 602 km)</option>
+                  <option value="AION_V_500">GAC AION V 500 Premium (64.5 kWh • 500 km)</option>
+                  <option value="AION_Y_PLUS">GAC AION Y Plus 490 Premium (63.2 kWh)</option>
+                  <option value="AION_UT">GAC AION UT Hatchback (60.0 kWh)</option>
+                  <option value="HYPTEC_HT">GAC HYPTEC HT 620 Luxury (83.3 kWh)</option>
+                </select>
+              </div>
 
-          <div class="form-row-2col">
-            <div class="form-group">
-              <label for="cfg-model">รุ่นรถยนต์ (อัปเดตอัตโนมัติเมื่อซิงค์ GAC API หรือเลือกเอง)</label>
-              <select id="cfg-model">
-                <option value="AION_V_602">GAC AION V 602 Luxury (75.3 kWh • 602 km)</option>
-                <option value="AION_V_500">GAC AION V 500 Premium (64.5 kWh • 500 km)</option>
-                <option value="AION_Y_PLUS">GAC AION Y Plus 490 Premium (63.2 kWh)</option>
-                <option value="AION_UT">GAC AION UT Hatchback (60.0 kWh)</option>
-                <option value="HYPTEC_HT">GAC HYPTEC HT 620 Luxury (83.3 kWh)</option>
-              </select>
-            </div>
-
-            <div class="form-group">
-              <label for="cfg-color">สีตัวถัง (ซิงค์ตาม colorCode ใน API หรือเลือกเอง)</label>
-              <select id="cfg-color">
-                <option value="VOLCANO_ORANGE">สีส้ม Volcano Orange</option>
-                <option value="ICELAND_GREY">สีเทาอมฟ้า Iceland Grey</option>
-                <option value="SAHARA_SAND">สีน้ำตาลทราย Sahara Sand</option>
-                <option value="AURORA_SILVER">สีเงิน Aurora Silver</option>
-                <option value="ALPINE_WHITE">สีขาว Alpine White</option>
-                <option value="ONYX_BLACK">สีดำ Onyx Black</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="form-row-2col">
-            <div class="form-group">
-              <label for="cfg-baseurl">GAC Overseas / Thailand API Base URL</label>
-              <input id="cfg-baseurl" type="text" placeholder="https://api-overseas.aionauto.com" />
+              <div class="form-group">
+                <label for="cfg-color">สีตัวถัง (ซิงค์ตาม colorCode ใน API หรือเลือกเอง)</label>
+                <select id="cfg-color">
+                  <option value="VOLCANO_ORANGE">สีส้ม Volcano Orange</option>
+                  <option value="ICELAND_GREY">สีเทาอมฟ้า Iceland Grey</option>
+                  <option value="SAHARA_SAND">สีน้ำตาลทราย Sahara Sand</option>
+                  <option value="AURORA_SILVER">สีเงิน Aurora Silver</option>
+                  <option value="ALPINE_WHITE">สีขาว Alpine White</option>
+                  <option value="ONYX_BLACK">สีดำ Onyx Black</option>
+                </select>
+              </div>
             </div>
 
-            <div class="form-group">
-              <label for="cfg-list-ep">Vehicle Profile & Image Endpoint (`/vehicle/list`)</label>
-              <input id="cfg-list-ep" type="text" placeholder="/app/api/v1/vehicle/list" />
-            </div>
-          </div>
+            <div class="form-row-2col">
+              <div class="form-group">
+                <label for="cfg-baseurl">GAC Overseas / Thailand API Base URL</label>
+                <input id="cfg-baseurl" type="text" placeholder="https://api-overseas.aionauto.com" />
+              </div>
 
-          <div class="form-row-2col">
-            <div class="form-group">
-              <label for="cfg-status-ep">Vehicle Telemetry Endpoint (`/vehicle/status`)</label>
-              <input id="cfg-status-ep" type="text" placeholder="/app/api/v1/vehicle/status" />
-            </div>
-
-            <div class="form-group">
-              <label for="cfg-token">Access Token / Bearer Token (`com.aionauto.www`)</label>
-              <input id="cfg-token" type="password" placeholder="วาง Bearer Token ที่ดึงจาก Reqable / HTTP Toolkit..." />
-            </div>
-          </div>
-
-          <div class="form-row-2col">
-            <div class="form-group checkbox-group">
-              <label class="checkbox-label">
-                <input id="cfg-use-proxy" type="checkbox" />
-                <span>ส่งผ่าน Local CORS Proxy (`http://localhost:8787/proxy`) กรณีทดสอบบนเบราว์เซอร์ PC</span>
-              </label>
+              <div class="form-group">
+                <label for="cfg-list-ep">Vehicle Profile & Image Endpoint (`/vehicle/list`)</label>
+                <input id="cfg-list-ep" type="text" placeholder="/app/api/v1/vehicle/list" />
+              </div>
             </div>
 
-            <div class="form-group">
-              <label for="cfg-poll">ความถี่ในการอัปเดตสถานะรถ (วินาที)</label>
-              <input id="cfg-poll" type="number" min="5" max="300" value="15" />
-            </div>
-          </div>
+            <div class="form-row-2col">
+              <div class="form-group">
+                <label for="cfg-status-ep">Vehicle Telemetry Endpoint (`/vehicle/status`)</label>
+                <input id="cfg-status-ep" type="text" placeholder="/app/api/v1/vehicle/status" />
+              </div>
 
-          <div class="guide-callout">
-            <strong>วิธีเชื่อมกับรถ AION V ของคุณเองแบบปลอดภัย:</strong>
-            <ol>
-              <li>เปิดแอป <strong>Reqable</strong> หรือ <strong>HTTP Toolkit</strong> บนมือถือที่ล็อกอินแอป <strong>AION</strong> (<code>com.aionauto.www</code>)</li>
-              <li>รีเฟรชหน้าสถานะรถ 1 ครั้ง แล้วคัดลอกค่า <code>Base URL</code>, <code>Authorization / token</code> และ <code>VIN</code> มาวางในหน้านี้</li>
-              <li>เมื่อรันเป็น APK บน Android AI Box ตัวแอปจะยิง HTTPS ตรงหาเซิร์ฟเวอร์ GAC โดยไม่ติด CORS!</li>
-            </ol>
+              <div class="form-group">
+                <label for="cfg-token">Access Token / Bearer Token (`com.aionauto.www`)</label>
+                <input id="cfg-token" type="password" placeholder="วาง Bearer Token ที่ดึงจาก Reqable / HTTP Toolkit..." />
+              </div>
+            </div>
+
+            <div class="form-row-2col">
+              <div class="form-group checkbox-group">
+                <label class="checkbox-label">
+                  <input id="cfg-use-proxy" type="checkbox" />
+                  <span>ส่งผ่าน Local CORS Proxy (`http://localhost:8787/proxy`) กรณีทดสอบบนเบราว์เซอร์ PC</span>
+                </label>
+              </div>
+
+              <div class="form-group">
+                <label for="cfg-poll">ความถี่ในการอัปเดตสถานะรถ (วินาที)</label>
+                <input id="cfg-poll" type="number" min="5" max="300" value="15" />
+              </div>
+            </div>
+
+            <div class="guide-callout">
+              <strong>วิธีเชื่อมกับรถ AION V ของคุณเองด้วย Token:</strong>
+              <ol>
+                <li>เปิดแอป <strong>Reqable</strong> หรือ <strong>HTTP Toolkit</strong> บนมือถือที่ล็อกอินแอป <strong>AION</strong> (<code>com.aionauto.www</code>)</li>
+                <li>รีเฟรชหน้าสถานะรถ 1 ครั้ง แล้วคัดลอกค่า <code>Base URL</code>, <code>Authorization / token</code> และ <code>VIN</code> มาวางในหน้านี้</li>
+                <li>เมื่อรันเป็น APK บน Android AI Box ตัวแอปจะยิง HTTPS ตรงหาเซิร์ฟเวอร์ GAC โดยไม่ติด CORS!</li>
+              </ol>
+            </div>
           </div>
 
           <div id="cfg-test-result" class="cfg-test-result hidden"></div>
@@ -767,24 +789,24 @@
       <div class="modal-window perm-wizard-window">
         <div class="modal-header">
           <div>
-            <div class="wizard-eyebrow">ANDROID AI BOX STEP WI • 7 ขั้นตอน</div>
+            <div class="wizard-eyebrow">ANDROID AI BOX STEP WI • 9 ขั้นตอน</div>
             <h2>คู่มือ Step WI ตั้งค่าสิทธิ์บนกล่อง AI Box &amp; ล็อกอิน GAC</h2>
-            <p class="modal-sub">อ่านคำแนะนำ Step WI ของแต่ละขั้นก่อนกดเปิดหน้าตั้งค่าระบบหรือหน้าล็อกอินบัญชี GAC เพื่อช่วยให้เริ่มต้นใช้งานได้ครบสมบูรณ์</p>
+            <p class="modal-sub">รวมขั้นตอนปลดล็อก Restricted Settings (Android 13+) ก่อนตั้งค่าปุ่มลอย, ตัวคุมเพลง Spotify/YT Music และล็อกอิน GAC</p>
           </div>
           <div class="perm-header-right">
-            <div class="perm-progress-chip" id="perm-wizard-counter">อนุญาตแล้ว 0 / 7</div>
+            <div class="perm-progress-chip" id="perm-wizard-counter">อนุญาตแล้ว 0 / 9</div>
             <button id="btn-close-perms" class="icon-close-btn perm-close-btn" title="ปิดหน้าต่างตั้งค่าสิทธิ์">✕</button>
           </div>
         </div>
 
         <div class="perm-wizard-grid">
-          <!-- Left: 7-Step Ordered WI Checklist -->
+          <!-- Left: 9-Step Ordered WI Checklist -->
           <div id="perm-steps-sidebar" class="perm-steps-sidebar"></div>
 
           <!-- Right: Active Step WI Detail Card -->
           <div class="perm-detail-card">
             <div class="perm-detail-top">
-              <div class="perm-step-tag" id="perm-detail-stepnum">STEP WI-01 • ขั้นตอนที่ 1 จาก 7</div>
+              <div class="perm-step-tag" id="perm-detail-stepnum">STEP WI-01 • ขั้นตอนที่ 1 จาก 9</div>
               <span id="perm-detail-status-badge" class="perm-state-badge waiting">รออนุญาตสิทธิ์</span>
             </div>
 
@@ -842,7 +864,7 @@
             <span id="perm-env-note" class="perm-env-note">โหมดพรีวิวบนคอม: กดปุ่มเพื่อจำลองการอนุญาตทีละขั้นตอนเหมือนบนกล่องจริง</span>
           </div>
           <div class="perm-footer-right">
-            <button id="btn-grant-all-perms" class="secondary-action-btn">⚡ จำลองอนุญาตครบ 7 ขั้นตอน</button>
+            <button id="btn-grant-all-perms" class="secondary-action-btn">⚡ จำลองอนุญาตครบ 9 ขั้นตอน</button>
             <button id="btn-finish-perms" class="secondary-action-btn">ข้ามไปหน้าใช้งานก่อน</button>
           </div>
         </div>
@@ -971,7 +993,7 @@
           <div class="preset-form-panel">
             <div class="preset-form-top">
               <h3 id="preset-form-heading">สร้างคู่แอป Split-Screen ใหม่</h3>
-              <span id="preset-layout-mode-chip" class="visual-source-chip">โหมดพวงมาลัยขวา (RHD)</span>
+              <span id="preset-layout-mode-chip" class="visual-source-chip">พวงมาลัยขวา (RHD ประเทศไทย)</span>
             </div>
 
             <div class="form-group">
@@ -1017,11 +1039,6 @@
               <span class="ratio-firmware-hint">หมายเหตุ: ส่งค่าสัดส่วนผ่าน Android Launch Bounds (หากเฟิร์มแวร์กล่องล็อกไว้ที่ 50/50 ระบบจะเปิดคู่แอปที่ 50/50 ตามปกติ)</span>
             </div>
 
-            <label class="checkbox-label split-adapt-check">
-              <input id="preset-adapt-handdrive" type="checkbox" />
-              <span>สลับฝั่งซ้าย-ขวาอัตโนมัติเมื่อเปลี่ยนโหมดพวงมาลัย (RHD / LHD)</span>
-            </label>
-
             <div id="split-helper-row" class="split-helper-row">
               <div class="split-helper-text">
                 <strong id="split-helper-title">ตัวช่วยแบ่งหน้าจออัตโนมัติ (AI Box Multi-Window)</strong>
@@ -1036,6 +1053,70 @@
             </div>
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- ==================== QUICK APP SLOT PICKER MODAL ==================== -->
+    <div id="quick-app-picker-modal" class="modal-backdrop hidden">
+      <div class="modal-window quick-picker-window">
+        <div class="modal-header">
+          <div>
+            <h2>เลือกแอปเพิ่มลงช่องแอปด่วน</h2>
+            <p class="modal-sub">เลือกแอปที่ติดตั้งอยู่บนกล่อง AI Box เพื่อใส่ในช่องที่เลือก (บันทึกถาวร)</p>
+          </div>
+          <button id="btn-close-quick-picker" class="close-modal-btn">✕ ปิด</button>
+        </div>
+        <div class="form-group">
+          <input id="quick-picker-search" type="text" placeholder="🔍 ค้นหาชื่อแอป หรือ Package name..." />
+        </div>
+        <div id="quick-picker-grid" class="all-apps-grid"></div>
+      </div>
+    </div>
+
+    <!-- ==================== APP DRAWER LONG-PRESS ACTION SHEET ==================== -->
+    <div id="app-action-sheet-modal" class="modal-backdrop hidden">
+      <div class="modal-window action-sheet-window">
+        <div class="modal-header">
+          <div class="action-sheet-hero">
+            <div id="action-sheet-icon" class="combo-mini-icon action-hero-icon"></div>
+            <div>
+              <h2 id="action-sheet-title">ชื่อแอป</h2>
+              <p id="action-sheet-pkg" class="modal-sub">package.name</p>
+            </div>
+          </div>
+          <button id="btn-close-action-sheet" class="close-modal-btn">✕</button>
+        </div>
+        <div class="action-sheet-btns">
+          <button id="btn-action-open-app" class="secondary-action-btn">▶ เปิดใช้งานแอปนี้</button>
+          <button id="btn-action-add-quick" class="primary-action-btn">➕ เพิ่มในหน้าแอปด่วน (Quick Apps)</button>
+          <button id="btn-action-uninstall" class="secondary-action-btn danger-action-btn">🗑️ ถอนการติดตั้งแอปนี้ (Uninstall)</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TRIP A / TRIP B HISTORY ARCHIVE MODAL ==================== -->
+    <div id="trip-history-modal" class="modal-backdrop hidden">
+      <div class="modal-window trip-history-window">
+        <div class="modal-header">
+          <div>
+            <h2>ประวัติบันทึกการเดินทาง (Trip A / Trip B Archive)</h2>
+            <p class="modal-sub">รายการทริปที่บันทึกไว้ถาวรในเครื่อง (ระยะทาง, ความเร็วสูงสุด, เวลาที่บันทึก)</p>
+          </div>
+          <div class="perm-header-right">
+            <button id="btn-clear-trip-history" class="mini-ghost-btn">ล้างประวัติทั้งหมด</button>
+            <button id="btn-close-trip-history" class="close-modal-btn">✕ ปิด</button>
+          </div>
+        </div>
+        <div id="trip-history-list" class="trip-history-list"></div>
+      </div>
+    </div>
+
+    <!-- ==================== MOCK FLOATING QUICK ASSIST (PC PREVIEW) ==================== -->
+    <div id="mock-floating-assist" class="mock-floating-assist hidden">
+      <button id="mock-assist-orb" class="mock-assist-orb" title="ลากย้าย หรือแตะเพื่อเปิดเมนู Home / Back">✦</button>
+      <div id="mock-assist-menu" class="mock-assist-menu hidden">
+        <button id="mock-assist-back" class="mock-assist-act">◁ Back</button>
+        <button id="mock-assist-home" class="mock-assist-act primary">⌂ Home</button>
       </div>
     </div>
 

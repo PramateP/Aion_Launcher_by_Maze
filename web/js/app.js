@@ -11,8 +11,14 @@ import { NetworkStatusManager } from './network-manager.js';
 const gac = new GacCloudClient();
 const androidBridge = new AndroidBoxBridge();
 const netManager = new NetworkStatusManager();
-let currentLayout = androidBridge.loadDriverLayout();
+const APP_VERSION = androidBridge.getAppVersion();
+const currentLayout = 'rhd';
 let currentTheme = androidBridge.getThemeMode();
+
+const appVersionTag = document.getElementById('app-version-tag');
+if (appVersionTag) {
+  appVersionTag.textContent = `v${APP_VERSION}`;
+}
 
 const THEME_SUN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
 const THEME_MOON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
@@ -115,15 +121,15 @@ document.getElementById('weather-pill').addEventListener('click', () => {
   }
 });
 
-// ==================== RHD / LHD DRIVER ORIENTATION & FULLSCREEN ====================
-function applyDriverLayoutClass(mode) {
-  currentLayout = mode === 'lhd' ? 'lhd' : 'rhd';
+// ==================== RHD DRIVER ORIENTATION (THAILAND ONLY), FULLSCREEN & FLOATING ASSIST ====================
+function applyDriverLayoutClass() {
   const shell = document.getElementById('cockpit-app');
-  shell.classList.toggle('lhd-layout', currentLayout === 'lhd');
-  shell.classList.toggle('rhd-layout', currentLayout !== 'lhd');
+  if (!shell) return;
+  shell.classList.remove('lhd-layout');
+  shell.classList.add('rhd-layout');
 }
 
-applyDriverLayoutClass(currentLayout);
+applyDriverLayoutClass();
 
 document.getElementById('btn-theme-toggle').addEventListener('click', () => {
   const nextTheme = currentTheme === 'light' ? 'dark' : 'light';
@@ -137,20 +143,123 @@ document.getElementById('btn-theme-toggle').addEventListener('click', () => {
   );
 });
 
-document.getElementById('btn-layout-flip').addEventListener('click', () => {
-  const nextMode = currentLayout === 'lhd' ? 'rhd' : 'lhd';
-  androidBridge.saveDriverLayout(nextMode);
-  applyDriverLayoutClass(nextMode);
-  renderSplitPresetsBar();
-  if (!document.getElementById('split-editor-modal').classList.contains('hidden')) {
-    renderSplitEditorModal();
+(function initFloatingQuickAssistUI() {
+  const toggleBtn = document.getElementById('btn-floating-assist-toggle');
+  const mockWrap = document.getElementById('mock-floating-assist');
+  const mockOrb = document.getElementById('mock-assist-orb');
+  const mockMenu = document.getElementById('mock-assist-menu');
+  const mockBack = document.getElementById('mock-assist-back');
+  const mockHome = document.getElementById('mock-assist-home');
+
+  function syncFloatingAssistState() {
+    const enabled = androidBridge.isFloatingAssistEnabled();
+    if (toggleBtn) {
+      toggleBtn.classList.toggle('active', enabled);
+      toggleBtn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+    }
+    if (mockWrap) {
+      mockWrap.classList.toggle('hidden', androidBridge.isNativeApk || !enabled);
+    }
   }
-  showToast(
-    nextMode === 'lhd'
-      ? 'สลับผังหน้าจอ: พวงมาลัยซ้าย (LHD)'
-      : 'สลับผังหน้าจอ: พวงมาลัยขวา (RHD ประเทศไทย)'
-  );
-});
+
+  function closeTopmostModalForMock() {
+    const modals = Array.from(document.querySelectorAll('.modal-backdrop'));
+    for (let i = modals.length - 1; i >= 0; i -= 1) {
+      if (!modals[i].classList.contains('hidden')) {
+        modals[i].classList.add('hidden');
+        return true;
+      }
+    }
+    return false;
+  }
+
+  if (toggleBtn) {
+    toggleBtn.addEventListener('click', () => {
+      const next = !androidBridge.isFloatingAssistEnabled();
+      const res = androidBridge.setFloatingAssistEnabled(next);
+      syncFloatingAssistState();
+      if (res && res.message) {
+        showToast(res.message);
+      }
+      if (res && res.needsOverlayPermission) {
+        openPermissionsWizard();
+      }
+    });
+  }
+
+  if (mockWrap && mockOrb && mockMenu) {
+    let dragging = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    let startLeft = 0;
+    let startTop = 0;
+
+    mockOrb.addEventListener('pointerdown', (e) => {
+      dragging = true;
+      moved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      const rect = mockWrap.getBoundingClientRect();
+      startLeft = rect.left;
+      startTop = rect.top;
+      mockWrap.style.right = 'auto';
+      mockWrap.style.bottom = 'auto';
+      mockWrap.style.left = `${Math.round(startLeft)}px`;
+      mockWrap.style.top = `${Math.round(startTop)}px`;
+      if (typeof mockOrb.setPointerCapture === 'function') {
+        try { mockOrb.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+    });
+
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+        moved = true;
+      }
+      const nextLeft = Math.max(8, Math.min(window.innerWidth - 64, startLeft + dx));
+      const nextTop = Math.max(8, Math.min(window.innerHeight - 64, startTop + dy));
+      mockWrap.style.left = `${Math.round(nextLeft)}px`;
+      mockWrap.style.top = `${Math.round(nextTop)}px`;
+    });
+
+    window.addEventListener('pointerup', () => {
+      if (!dragging) return;
+      dragging = false;
+      if (!moved) {
+        mockMenu.classList.toggle('hidden');
+      }
+    });
+  }
+
+  if (mockBack) {
+    mockBack.addEventListener('click', () => {
+      if (mockMenu) mockMenu.classList.add('hidden');
+      if (androidBridge.isNativeApk) {
+        androidBridge.performBackAction();
+      } else {
+        const closed = closeTopmostModalForMock();
+        showToast(closed ? 'Quick Assist Back: ปิดหน้าต่างล่าสุดแล้ว' : 'Quick Assist Back (GLOBAL_ACTION_BACK)');
+      }
+    });
+  }
+
+  if (mockHome) {
+    mockHome.addEventListener('click', () => {
+      if (mockMenu) mockMenu.classList.add('hidden');
+      if (androidBridge.isNativeApk) {
+        androidBridge.goHome();
+      } else {
+        document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
+        showToast('Quick Assist Home: กลับหน้าหลัก AION V Launcher');
+      }
+    });
+  }
+
+  syncFloatingAssistState();
+})();
 
 document.getElementById('btn-fullscreen').addEventListener('click', () => {
   if (!document.fullscreenElement) {
@@ -165,7 +274,7 @@ document.getElementById('btn-fullscreen').addEventListener('click', () => {
   }
 });
 
-// ==================== MEDIA WIDGET CONTROLLER ====================
+// ==================== MEDIA WIDGET CONTROLLER (REAL ANDROID MEDIA + PC MOCK) ====================
 const MEDIA_SOURCES = ['SPOTIFY • AI BOX', 'YOUTUBE MUSIC', 'ADiGO BLUETOOTH'];
 const PLAYLIST = [
   { title: 'Midnight City Cruise', artist: 'Synthwave EV Drive • ADiGO Spatial Audio', durSec: 228 },
@@ -178,34 +287,104 @@ let mediaState = {
   sourceIdx: 0,
   trackIdx: 0,
   elapsedSec: 102,
+  volumePercent: 72,
 };
 
+let nativeMediaSnapshot = androidBridge.getMediaState();
+
 function formatMMSS(sec) {
-  const m = String(Math.floor(sec / 60)).padStart(2, '0');
-  const s = String(Math.floor(sec % 60)).padStart(2, '0');
+  const safeSec = Math.max(0, Math.floor(Number(sec) || 0));
+  const m = String(Math.floor(safeSec / 60)).padStart(2, '0');
+  const s = String(safeSec % 60).padStart(2, '0');
   return `${m}:${s}`;
 }
 
 function renderMedia() {
-  const track = PLAYLIST[mediaState.trackIdx];
-  document.getElementById('media-source-badge').textContent = MEDIA_SOURCES[mediaState.sourceIdx];
-  document.getElementById('media-title').textContent = track.title;
-  document.getElementById('media-artist').textContent = track.artist;
-  document.getElementById('media-cur-time').textContent = formatMMSS(mediaState.elapsedSec);
-  document.getElementById('media-dur-time').textContent = formatMMSS(track.durSec);
-  const pct = Math.min(100, (mediaState.elapsedSec / track.durSec) * 100);
-  document.getElementById('media-progress-fill').style.width = `${pct.toFixed(1)}%`;
-
+  const useNative = Boolean(nativeMediaSnapshot && nativeMediaSnapshot.hasSession);
+  const artworkImg = document.getElementById('media-artwork-img');
   const eq = document.getElementById('eq-bars');
-  eq.classList.toggle('paused', !mediaState.playing);
-
   const playSvg = document.getElementById('icon-play-svg');
-  playSvg.innerHTML = mediaState.playing
-    ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
-    : '<path d="M8 5v14l11-7z"/>';
+  const volLabel = document.getElementById('media-vol-label');
+
+  if (useNative) {
+    const title = nativeMediaSnapshot.title || 'กำลังเล่นสื่อบนกล่อง AI Box';
+    const artist = nativeMediaSnapshot.artist || nativeMediaSnapshot.album || nativeMediaSnapshot.sourceName || 'Media Session';
+    const curSec = Math.floor((Number(nativeMediaSnapshot.positionMs) || 0) / 1000);
+    const durSec = Math.max(1, Math.floor((Number(nativeMediaSnapshot.durationMs) || 0) / 1000));
+    const isPlaying = Boolean(nativeMediaSnapshot.playing);
+    if (typeof nativeMediaSnapshot.volumePercent === 'number') {
+      mediaState.volumePercent = Math.max(0, Math.min(100, Math.round(nativeMediaSnapshot.volumePercent)));
+    }
+
+    document.getElementById('media-source-badge').textContent = (nativeMediaSnapshot.sourceName || 'ANDROID MEDIA').toUpperCase();
+    document.getElementById('media-title').textContent = title;
+    document.getElementById('media-artist').textContent = artist;
+    document.getElementById('media-cur-time').textContent = formatMMSS(curSec);
+    document.getElementById('media-dur-time').textContent = nativeMediaSnapshot.durationMs > 0 ? formatMMSS(durSec) : '--:--';
+    const pct = nativeMediaSnapshot.durationMs > 0 ? Math.min(100, (curSec / durSec) * 100) : (isPlaying ? 50 : 0);
+    document.getElementById('media-progress-fill').style.width = `${pct.toFixed(1)}%`;
+
+    const b64 = nativeMediaSnapshot.artworkBase64 || '';
+    if (artworkImg && b64) {
+      artworkImg.src = `data:image/jpeg;base64,${b64}`;
+      artworkImg.classList.remove('hidden');
+      if (eq) eq.classList.add('hidden');
+    } else {
+      if (artworkImg) artworkImg.classList.add('hidden');
+      if (eq) {
+        eq.classList.remove('hidden');
+        eq.classList.toggle('paused', !isPlaying);
+      }
+    }
+
+    if (playSvg) {
+      playSvg.innerHTML = isPlaying
+        ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
+        : '<path d="M8 5v14l11-7z"/>';
+    }
+  } else {
+    const track = PLAYLIST[mediaState.trackIdx];
+    document.getElementById('media-source-badge').textContent = MEDIA_SOURCES[mediaState.sourceIdx];
+    document.getElementById('media-title').textContent = track.title;
+    document.getElementById('media-artist').textContent = track.artist;
+    document.getElementById('media-cur-time').textContent = formatMMSS(mediaState.elapsedSec);
+    document.getElementById('media-dur-time').textContent = formatMMSS(track.durSec);
+    const pct = Math.min(100, (mediaState.elapsedSec / track.durSec) * 100);
+    document.getElementById('media-progress-fill').style.width = `${pct.toFixed(1)}%`;
+
+    if (artworkImg) artworkImg.classList.add('hidden');
+    if (eq) {
+      eq.classList.remove('hidden');
+      eq.classList.toggle('paused', !mediaState.playing);
+    }
+
+    if (playSvg) {
+      playSvg.innerHTML = mediaState.playing
+        ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
+        : '<path d="M8 5v14l11-7z"/>';
+    }
+  }
+
+  if (volLabel) {
+    volLabel.textContent = `${mediaState.volumePercent}%`;
+  }
 }
 
+window.addEventListener('aion-media-changed', (ev) => {
+  if (ev && ev.detail) {
+    nativeMediaSnapshot = ev.detail;
+    renderMedia();
+  }
+});
+
 setInterval(() => {
+  if (nativeMediaSnapshot && nativeMediaSnapshot.hasSession) {
+    if (nativeMediaSnapshot.playing && typeof nativeMediaSnapshot.positionMs === 'number') {
+      nativeMediaSnapshot.positionMs += 1000;
+      renderMedia();
+    }
+    return;
+  }
   if (mediaState.playing) {
     const track = PLAYLIST[mediaState.trackIdx];
     mediaState.elapsedSec += 1;
@@ -218,30 +397,135 @@ setInterval(() => {
 }, 1000);
 
 document.getElementById('btn-media-play').addEventListener('click', () => {
+  if (androidBridge.isNativeApk && androidBridge.mediaControl('toggle')) {
+    if (nativeMediaSnapshot && nativeMediaSnapshot.hasSession) {
+      nativeMediaSnapshot.playing = !nativeMediaSnapshot.playing;
+    }
+    renderMedia();
+    return;
+  }
   mediaState.playing = !mediaState.playing;
   renderMedia();
 });
+
 document.getElementById('btn-media-next').addEventListener('click', () => {
+  if (androidBridge.isNativeApk && androidBridge.mediaControl('next')) {
+    return;
+  }
   mediaState.trackIdx = (mediaState.trackIdx + 1) % PLAYLIST.length;
   mediaState.elapsedSec = 0;
   mediaState.playing = true;
   renderMedia();
 });
+
 document.getElementById('btn-media-prev').addEventListener('click', () => {
+  if (androidBridge.isNativeApk && androidBridge.mediaControl('prev')) {
+    return;
+  }
   mediaState.trackIdx = (mediaState.trackIdx - 1 + PLAYLIST.length) % PLAYLIST.length;
   mediaState.elapsedSec = 0;
   mediaState.playing = true;
   renderMedia();
 });
+
 document.getElementById('btn-cycle-source').addEventListener('click', () => {
+  if (nativeMediaSnapshot && nativeMediaSnapshot.hasSession && nativeMediaSnapshot.packageName) {
+    const pkg = nativeMediaSnapshot.packageName;
+    const targetPkg = pkg.indexOf('spotify') >= 0
+      ? 'com.google.android.apps.youtube.music'
+      : 'com.spotify.music';
+    const targetApp = androidBridge.getAppByPackage(targetPkg);
+    androidBridge.launchApp(targetApp, showToast);
+    return;
+  }
   mediaState.sourceIdx = (mediaState.sourceIdx + 1) % MEDIA_SOURCES.length;
   renderMedia();
   showToast(`สลับแหล่งเสียงเป็น ${MEDIA_SOURCES[mediaState.sourceIdx]}`);
 });
+
+function handleVolumeStep(dir) {
+  if (androidBridge.isNativeApk) {
+    const nextVol = androidBridge.adjustMediaVolume(dir);
+    if (typeof nextVol === 'number' && !Number.isNaN(nextVol)) {
+      mediaState.volumePercent = nextVol;
+      if (nativeMediaSnapshot) nativeMediaSnapshot.volumePercent = nextVol;
+      renderMedia();
+      return;
+    }
+  }
+  mediaState.volumePercent = Math.max(0, Math.min(100, mediaState.volumePercent + (dir >= 0 ? 8 : -8)));
+  renderMedia();
+  showToast(`ระดับเสียงสื่อ: ${mediaState.volumePercent}%`);
+}
+
+const volDownBtn = document.getElementById('btn-vol-down');
+const volUpBtn = document.getElementById('btn-vol-up');
+if (volDownBtn) volDownBtn.addEventListener('click', () => handleVolumeStep(-1));
+if (volUpBtn) volUpBtn.addEventListener('click', () => handleVolumeStep(1));
+
 renderMedia();
 
-// ==================== APP LAUNCHER & SPLIT-SCREEN ====================
-function createAppTile(app) {
+// ==================== APP LAUNCHER, QUICK APPS & SPLIT-SCREEN ====================
+function attachLongPress(el, onLongPress) {
+  if (!el || typeof onLongPress !== 'function') return;
+  let timer = null;
+  let startX = 0;
+  let startY = 0;
+  let triggered = false;
+
+  const clear = () => {
+    if (timer) {
+      clearTimeout(timer);
+      timer = null;
+    }
+    el.classList.remove('pressing');
+  };
+
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    triggered = false;
+    startX = e.clientX;
+    startY = e.clientY;
+    el.classList.add('pressing');
+    timer = setTimeout(() => {
+      triggered = true;
+      el.classList.remove('pressing');
+      onLongPress(e);
+    }, 550);
+  });
+
+  el.addEventListener('pointermove', (e) => {
+    if (!timer) return;
+    if (Math.abs(e.clientX - startX) > 10 || Math.abs(e.clientY - startY) > 10) {
+      clear();
+    }
+  });
+
+  el.addEventListener('pointerup', clear);
+  el.addEventListener('pointercancel', clear);
+  el.addEventListener('pointerleave', clear);
+
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    clear();
+    onLongPress(e);
+  });
+
+  el.dataset.consumeLongPress = () => (triggered ? '1' : '0');
+  el.addEventListener(
+    'click',
+    (e) => {
+      if (triggered) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        triggered = false;
+      }
+    },
+    true
+  );
+}
+
+function createAppTile(app, { onClickOverride, onLongPress } = {}) {
   const btn = document.createElement('button');
   btn.className = 'app-tile';
   const iconHtml = app.iconBase64
@@ -254,6 +538,10 @@ function createAppTile(app) {
   `;
 
   btn.addEventListener('click', () => {
+    if (typeof onClickOverride === 'function') {
+      onClickOverride(app);
+      return;
+    }
     if (app.id === 'settings') {
       androidBridge.openSystemSettings('SETTINGS', showToast);
       return;
@@ -261,8 +549,122 @@ function createAppTile(app) {
     androidBridge.launchApp(app, showToast);
     document.getElementById('app-drawer-modal').classList.add('hidden');
   });
+
+  if (typeof onLongPress === 'function') {
+    attachLongPress(btn, () => onLongPress(app));
+  }
   return btn;
 }
+
+let activePickerSlotIdx = 0;
+let activeActionSheetApp = null;
+
+function openQuickAppPickerModal(slotIdx) {
+  activePickerSlotIdx = slotIdx;
+  const searchInput = document.getElementById('quick-picker-search');
+  if (searchInput) searchInput.value = '';
+  renderQuickPickerGrid('');
+  const modal = document.getElementById('quick-app-picker-modal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+function renderQuickPickerGrid(queryText = '') {
+  const grid = document.getElementById('quick-picker-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const q = String(queryText || '').trim().toLowerCase();
+  const allApps = androidBridge.loadInstalledApps().filter((app) => {
+    if (!q) return true;
+    return (
+      String(app.name || '').toLowerCase().indexOf(q) >= 0 ||
+      String(app.packageName || '').toLowerCase().indexOf(q) >= 0
+    );
+  });
+
+  allApps.forEach((app) => {
+    const tile = createAppTile(app, {
+      onClickOverride: (chosen) => {
+        const slots = androidBridge.loadQuickApps();
+        slots[activePickerSlotIdx] = chosen.packageName;
+        androidBridge.saveQuickApps(slots);
+        document.getElementById('quick-app-picker-modal').classList.add('hidden');
+        renderAppsAndSplitPresets();
+        showToast(`เพิ่ม "${chosen.name}" ลงในช่องแอปด่วนที่ ${activePickerSlotIdx + 1} แล้ว`);
+      },
+    });
+    grid.appendChild(tile);
+  });
+}
+
+function openAppActionSheet(app) {
+  if (!app) return;
+  activeActionSheetApp = app;
+  const iconBox = document.getElementById('action-sheet-icon');
+  const titleEl = document.getElementById('action-sheet-title');
+  const pkgEl = document.getElementById('action-sheet-pkg');
+  if (iconBox) iconBox.innerHTML = renderMiniAppIcon(app);
+  if (titleEl) titleEl.textContent = app.name || 'แอปพลิเคชัน';
+  if (pkgEl) pkgEl.textContent = app.packageName || '';
+  const modal = document.getElementById('app-action-sheet-modal');
+  if (modal) modal.classList.remove('hidden');
+}
+
+(function initQuickAppAndActionSheetModals() {
+  const closePickerBtn = document.getElementById('btn-close-quick-picker');
+  const pickerModal = document.getElementById('quick-app-picker-modal');
+  const pickerSearch = document.getElementById('quick-picker-search');
+  if (closePickerBtn && pickerModal) {
+    closePickerBtn.addEventListener('click', () => pickerModal.classList.add('hidden'));
+  }
+  if (pickerSearch) {
+    pickerSearch.addEventListener('input', (e) => renderQuickPickerGrid(e.target.value));
+  }
+
+  const sheetModal = document.getElementById('app-action-sheet-modal');
+  const closeSheetBtn = document.getElementById('btn-close-action-sheet');
+  const openAppBtn = document.getElementById('btn-action-open-app');
+  const addQuickBtn = document.getElementById('btn-action-add-quick');
+  const uninstallBtn = document.getElementById('btn-action-uninstall');
+
+  if (closeSheetBtn && sheetModal) {
+    closeSheetBtn.addEventListener('click', () => sheetModal.classList.add('hidden'));
+  }
+  if (openAppBtn && sheetModal) {
+    openAppBtn.addEventListener('click', () => {
+      if (!activeActionSheetApp) return;
+      sheetModal.classList.add('hidden');
+      document.getElementById('app-drawer-modal').classList.add('hidden');
+      androidBridge.launchApp(activeActionSheetApp, showToast);
+    });
+  }
+  if (addQuickBtn && sheetModal) {
+    addQuickBtn.addEventListener('click', () => {
+      if (!activeActionSheetApp) return;
+      const slots = androidBridge.loadQuickApps();
+      const existingIdx = slots.indexOf(activeActionSheetApp.packageName);
+      if (existingIdx >= 0) {
+        sheetModal.classList.add('hidden');
+        showToast(`"${activeActionSheetApp.name}" อยู่ในหน้าแอปด่วนช่องที่ ${existingIdx + 1} แล้ว`);
+        return;
+      }
+      let targetIdx = slots.findIndex((p) => !p);
+      if (targetIdx < 0) targetIdx = 5;
+      slots[targetIdx] = activeActionSheetApp.packageName;
+      androidBridge.saveQuickApps(slots);
+      sheetModal.classList.add('hidden');
+      renderAppsAndSplitPresets();
+      showToast(`เพิ่ม "${activeActionSheetApp.name}" ในหน้าแอปด่วนช่องที่ ${targetIdx + 1} แล้ว`);
+    });
+  }
+  if (uninstallBtn && sheetModal) {
+    uninstallBtn.addEventListener('click', () => {
+      if (!activeActionSheetApp) return;
+      const targetApp = activeActionSheetApp;
+      sheetModal.classList.add('hidden');
+      androidBridge.uninstallApp(targetApp, showToast);
+    });
+  }
+})();
 
 function renderMiniAppIcon(app) {
   return (app && app.iconBase64)
@@ -334,11 +736,40 @@ function renderAppsAndSplitPresets() {
   pinnedGrid.innerHTML = '';
   allGrid.innerHTML = '';
 
-  allApps.filter((a) => a.pinned).slice(0, 6).forEach((app) => {
-    pinnedGrid.appendChild(createAppTile(app));
+  const quickSlots = androidBridge.loadQuickApps();
+  quickSlots.forEach((pkg, idx) => {
+    const matched = pkg ? allApps.find((a) => a.packageName === pkg) || androidBridge.getAppByPackage(pkg) : null;
+    if (pkg && matched) {
+      pinnedGrid.appendChild(
+        createAppTile(matched, {
+          onLongPress: (removedApp) => {
+            const updated = androidBridge.loadQuickApps();
+            updated[idx] = null;
+            androidBridge.saveQuickApps(updated);
+            renderAppsAndSplitPresets();
+            showToast(`นำ "${removedApp.name}" ออกจากช่องแอปด่วนแล้ว (กด + เพื่อเลือกแอปใหม่)`);
+          },
+        })
+      );
+    } else {
+      const emptyBtn = document.createElement('button');
+      emptyBtn.className = 'app-tile empty-slot';
+      emptyBtn.title = `เลือกแอปใส่ช่องแอปด่วนที่ ${idx + 1}`;
+      emptyBtn.innerHTML = `
+        <div class="app-icon-box empty-plus">+</div>
+        <span class="app-tile-name">เพิ่มแอป</span>
+      `;
+      emptyBtn.addEventListener('click', () => openQuickAppPickerModal(idx));
+      pinnedGrid.appendChild(emptyBtn);
+    }
   });
+
   allApps.forEach((app) => {
-    allGrid.appendChild(createAppTile(app));
+    allGrid.appendChild(
+      createAppTile(app, {
+        onLongPress: (chosenApp) => openAppActionSheet(chosenApp),
+      })
+    );
   });
 
   renderSplitPresetsBar();
@@ -366,9 +797,9 @@ function applyPreviewPaneWidths(leftPct) {
   const panesEl = document.getElementById('split-sim-panes');
   panesEl.style.gridTemplateColumns = `${pct}fr 14px ${rightPct}fr`;
 
-  const isLhd = currentLayout === 'lhd';
-  document.getElementById('split-left-meta').textContent = `${pct}%${isLhd ? ' • ฝั่งคนขับ LHD' : ''}`;
-  document.getElementById('split-right-meta').textContent = `${rightPct}%${!isLhd ? ' • ฝั่งคนขับ RHD' : ''}`;
+  const isLhd = false;
+  document.getElementById('split-left-meta').textContent = `${pct}%`;
+  document.getElementById('split-right-meta').textContent = `${rightPct}% • ฝั่งคนขับ RHD`;
 
   if (activePreviewCombo) {
     const leftApp = androidBridge.getAppByPackage(activePreviewCombo.effectiveLeftPkg);
@@ -467,7 +898,6 @@ function loadFormFromPreset(preset) {
     populateAppSelectOptions(selLeft, apps, preset.leftPkg);
     populateAppSelectOptions(selRight, apps, preset.rightPkg);
     updateRatioFormUI(preset.leftPercent !== undefined && preset.leftPercent !== null ? preset.leftPercent : preset.ratio);
-    document.getElementById('preset-adapt-handdrive').checked = Boolean(preset.adaptToHandDrive);
   } else {
     editingPresetId = null;
     document.getElementById('preset-form-heading').textContent = 'สร้างคู่แอป Split-Screen ใหม่';
@@ -475,7 +905,6 @@ function loadFormFromPreset(preset) {
     populateAppSelectOptions(selLeft, apps, 'com.google.android.apps.maps');
     populateAppSelectOptions(selRight, apps, 'com.spotify.music');
     updateRatioFormUI(50);
-    document.getElementById('preset-adapt-handdrive').checked = false;
   }
   updateAppPickerPreviews();
 }
@@ -496,24 +925,17 @@ function readPresetFormDraft() {
     rightName: rightApp.name,
     leftPercent: formLeftPct,
     ratio: formatSplitRatio(formLeftPct, ':'),
-    adaptToHandDrive: document.getElementById('preset-adapt-handdrive').checked,
+    adaptToHandDrive: false,
   };
 }
 
 function renderSplitEditorModal() {
   const presets = androidBridge.loadSplitPresets();
-  const isLhd = currentLayout === 'lhd';
 
   document.getElementById('saved-presets-count').textContent = `รายการบนหน้าแรก (${presets.length})`;
-  document.getElementById('preset-layout-mode-chip').textContent = isLhd
-    ? 'โหมดพวงมาลัยซ้าย (LHD)'
-    : 'โหมดพวงมาลัยขวา (RHD)';
-  document.getElementById('picker-left-caption').textContent = isLhd
-    ? 'จอฝั่งซ้าย • ใกล้มือคนขับ (LHD)'
-    : 'จอฝั่งซ้าย • ฝั่งผู้โดยสาร (RHD)';
-  document.getElementById('picker-right-caption').textContent = isLhd
-    ? 'จอฝั่งขวา • ฝั่งผู้โดยสาร (LHD)'
-    : 'จอฝั่งขวา • ใกล้มือคนขับ (RHD)';
+  document.getElementById('preset-layout-mode-chip').textContent = 'โหมดพวงมาลัยขวา (RHD)';
+  document.getElementById('picker-left-caption').textContent = 'จอฝั่งซ้าย • ฝั่งผู้โดยสาร (RHD)';
+  document.getElementById('picker-right-caption').textContent = 'จอฝั่งขวา • ใกล้มือคนขับ (RHD)';
 
   const helperDesc = document.getElementById('split-helper-desc');
   if (androidBridge.isNativeApk) {
@@ -542,7 +964,7 @@ function renderSplitEditorModal() {
         </div>
         <div class="saved-preset-info">
           <strong>${p.label}</strong>
-          <span>${p.leftName} + ${p.rightName} • ${formatSplitRatio(p.leftPercent !== undefined && p.leftPercent !== null ? p.leftPercent : p.ratio)}${p.adaptToHandDrive ? ' • Auto RHD/LHD' : ''}</span>
+          <span>${p.leftName} + ${p.rightName} • ${formatSplitRatio(p.leftPercent !== undefined && p.leftPercent !== null ? p.leftPercent : p.ratio)} • RHD</span>
         </div>
       </div>
       <div class="saved-preset-actions">
@@ -780,19 +1202,11 @@ document.getElementById('mini-tpms-glance').addEventListener('click', () => {
   switchCarView('chassis');
 });
 
-// Direct Vehicle Controls Dock & Floating Badges
-document.getElementById('ctrl-lock').addEventListener('click', () => {
-  gac.sendCommand('TOGGLE_LOCK');
-  showToast(gac.state.isLocked ? 'สั่งล็อกรถ AION V เรียบร้อย' : 'สั่งปลดล็อกรถ AION V แล้ว');
-});
+// Floating Badges & Chassis Quick Tap
 document.getElementById('badge-lock-status').addEventListener('click', () => {
   gac.sendCommand('TOGGLE_LOCK');
 });
 
-document.getElementById('ctrl-trunk').addEventListener('click', () => {
-  gac.sendCommand('TOGGLE_TRUNK');
-  showToast(gac.state.doors.trunk ? 'กำลังเปิดฝาท้ายไฟฟ้า...' : 'ปิดฝาท้ายไฟฟ้าเรียบร้อย');
-});
 document.getElementById('badge-trunk-status').addEventListener('click', () => {
   gac.sendCommand('TOGGLE_TRUNK');
 });
@@ -800,10 +1214,6 @@ document.getElementById('svg-trunk').addEventListener('click', () => {
   gac.sendCommand('TOGGLE_TRUNK');
 });
 
-document.getElementById('ctrl-charge').addEventListener('click', () => {
-  gac.sendCommand('TOGGLE_CHARGING_SIM');
-  showToast(gac.state.isCharging ? 'เชื่อมต่อหัวชาร์จเร็ว DC CCS2 (68.5 kW)' : 'หยุดการชาร์จและปิดฝาพอร์ตชาร์จ');
-});
 document.getElementById('badge-chargeport-status').addEventListener('click', () => {
   gac.sendCommand('TOGGLE_CHARGE_PORT');
 });
@@ -818,28 +1228,8 @@ document.querySelectorAll('[data-door]').forEach((doorEl) => {
   });
 });
 
-document.getElementById('ctrl-ac-toggle').addEventListener('click', () => {
-  gac.sendCommand('TOGGLE_AC');
-  showToast(gac.state.hvac.acOn ? `เปิดระบบแอร์อัจฉริยะ ${gac.state.hvac.targetTempC.toFixed(1)}°C` : 'ปิดระบบแอร์ห้องโดยสาร');
-});
 document.getElementById('badge-ac-status').addEventListener('click', () => {
   gac.sendCommand('TOGGLE_AC');
-});
-document.getElementById('btn-ac-down').addEventListener('click', () => {
-  gac.sendCommand('SET_AC_TEMP', { temp: gac.state.hvac.targetTempC - 0.5 });
-});
-document.getElementById('btn-ac-up').addEventListener('click', () => {
-  gac.sendCommand('SET_AC_TEMP', { temp: gac.state.hvac.targetTempC + 0.5 });
-});
-
-document.getElementById('ctrl-windows').addEventListener('click', () => {
-  gac.sendCommand('TOGGLE_WINDOWS');
-  showToast(gac.state.windowsOpen ? 'แง้มกระจกระบายความร้อนห้องโดยสาร' : 'ปิดกระจกทั้ง 4 บานสนิท');
-});
-
-document.getElementById('ctrl-hazard').addEventListener('click', () => {
-  gac.sendCommand('TOGGLE_HAZARD');
-  showToast(gac.state.hazardOn ? 'เปิดสัญญาณไฟฉุกเฉิน / ค้นหารถ' : 'ปิดสัญญาณไฟฉุกเฉิน');
 });
 
 document.getElementById('btn-tpms-unit').addEventListener('click', () => {
@@ -854,14 +1244,6 @@ document.getElementById('btn-sync-now').addEventListener('click', async () => {
   } else {
     showToast(res.error || 'ซิงค์ไม่สำเร็จ กรุณาตรวจสอบ Token');
   }
-});
-
-// Gear strip manual tap
-document.getElementById('gear-strip').addEventListener('click', (e) => {
-  const item = e.target.closest('.gear-item');
-  if (!item) return;
-  gac.state.gear = item.dataset.gear;
-  gac.notify();
 });
 
 // ==================== VEHICLE CAMERA ANGLE & OFFICIAL COLOR SWATCHES ====================
@@ -963,9 +1345,6 @@ function renderVehicleTelemetry(state, conn) {
   // Topbar vehicle stats
   document.getElementById('hud-odometer').textContent = `${state.odometerKm.toLocaleString()} km`;
   document.getElementById('hud-cabin-temp').textContent = `${state.hvac.cabinTempC.toFixed(1)}°C`;
-  document.querySelectorAll('.gear-item').forEach((g) => {
-    g.classList.toggle('active', g.dataset.gear === state.gear);
-  });
 
   // Battery & Charging
   document.getElementById('bat-soc-val').textContent = Math.round(state.soc);
@@ -1062,46 +1441,192 @@ function renderVehicleTelemetry(state, conn) {
   }
   const miniBadge = document.getElementById('mini-tpms-unit-badge');
   miniBadge.textContent = anyLowTire ? `ลมยางอ่อน • ${unit}` : `ปกติ • ${unit}`;
-
-  // Bottom Control Dock active states
-  const lockBtn = document.getElementById('ctrl-lock');
-  lockBtn.classList.toggle('active', state.isLocked);
-  document.getElementById('ctrl-lock-label').textContent = state.isLocked ? 'ล็อกรถแล้ว' : 'ปลดล็อกอยู่';
-
-  const trunkBtn = document.getElementById('ctrl-trunk');
-  trunkBtn.classList.toggle('warn-active', state.doors.trunk);
-  document.getElementById('ctrl-trunk-label').textContent = state.doors.trunk ? 'ฝาท้ายเปิด' : 'เปิดฝาท้าย';
-
-  const chargeBtn = document.getElementById('ctrl-charge');
-  chargeBtn.classList.toggle('active', state.isCharging);
-  document.getElementById('ctrl-charge-label').textContent = state.isCharging ? 'กำลังชาร์จ' : 'ทดสอบชาร์จ';
-
-  const acToggle = document.getElementById('ctrl-ac-toggle');
-  acToggle.classList.toggle('active', state.hvac.acOn);
-  document.getElementById('ctrl-ac-temp').textContent = state.hvac.acOn
-    ? `${state.hvac.targetTempC.toFixed(1)}°C`
-    : 'ปิด';
-
-  document.getElementById('ctrl-windows').classList.toggle('active', state.windowsOpen);
-  document.getElementById('ctrl-win-label').textContent = state.windowsOpen ? 'แง้มกระจกอยู่' : 'ระบายอากาศ';
-  document.getElementById('ctrl-hazard').classList.toggle('warn-active', state.hazardOn);
 }
 
 gac.subscribe(renderVehicleTelemetry);
 gac.startPolling();
 
-// ==================== GPS SPEEDOMETER & DRIVE SIMULATOR ====================
+// ==================== GPS SPEEDOMETER, DRIVE SIMULATOR & TRIP A / TRIP B ====================
 const MAX_GAUGE_SPEED = 180; // km/h full 240-deg sweep (402px circumference arc)
 const ARC_MAX_LEN = 402;
+
+let tripData = androidBridge.loadTripData();
+let lastGpsFix = null;
+let lastTripSaveMs = 0;
 
 let speedState = {
   speedKmh: 0,
   headingDeg: 0,
-  maxSpeedKmh: 0,
-  tripKm: 18.4,
+  maxSpeedKmh: tripData.tripA ? Number(tripData.tripA.maxSpeedKmh) || 0 : 0,
+  tripKm: tripData.tripA ? Number(tripData.tripA.distanceKm) || 0 : 0,
   simRunning: false,
   simPhase: 0,
 };
+
+function haversineKm(lat1, lon1, lat2, lon2) {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function formatDriveTime(totalSec) {
+  const safe = Math.max(0, Math.floor(Number(totalSec) || 0));
+  const hrs = Math.floor(safe / 3600);
+  const mins = Math.floor((safe % 3600) / 60);
+  return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+}
+
+function persistTripData(force = false) {
+  const now = Date.now();
+  if (!force && now - lastTripSaveMs < 2000) return;
+  lastTripSaveMs = now;
+  androidBridge.saveTripData(tripData);
+}
+
+function accumulateTripSample(deltaKm, currentKmh, deltaSec, forceSave = false) {
+  const safeKm = Math.max(0, Number(deltaKm) || 0);
+  const safeKmh = Math.max(0, Math.round(Number(currentKmh) || 0));
+  const safeSec = Math.max(0, Number(deltaSec) || 0);
+
+  ['tripA', 'tripB'].forEach((slotKey) => {
+    const slot = tripData[slotKey];
+    if (!slot) return;
+    slot.distanceKm = Number((Number(slot.distanceKm || 0) + safeKm).toFixed(2));
+    if (safeKmh > (Number(slot.maxSpeedKmh) || 0)) {
+      slot.maxSpeedKmh = safeKmh;
+    }
+    if (safeKmh > 0 || safeKm > 0) {
+      slot.driveSec = (Number(slot.driveSec) || 0) + safeSec;
+    }
+  });
+
+  speedState.tripKm = tripData.tripA ? Number(tripData.tripA.distanceKm) || 0 : speedState.tripKm;
+  speedState.maxSpeedKmh = tripData.tripA ? Number(tripData.tripA.maxSpeedKmh) || 0 : speedState.maxSpeedKmh;
+  persistTripData(forceSave);
+  renderTripUI();
+}
+
+function renderTripUI() {
+  const a = tripData.tripA || { distanceKm: 0, maxSpeedKmh: 0, driveSec: 0 };
+  const b = tripData.tripB || { distanceKm: 0, maxSpeedKmh: 0, driveSec: 0 };
+  const hist = Array.isArray(tripData.history) ? tripData.history : [];
+
+  const aDistEl = document.getElementById('trip-a-dist');
+  const aMetaEl = document.getElementById('trip-a-meta');
+  const bDistEl = document.getElementById('trip-b-dist');
+  const bMetaEl = document.getElementById('trip-b-meta');
+  const histCountEl = document.getElementById('trip-history-count');
+
+  if (aDistEl) aDistEl.textContent = Number(a.distanceKm || 0).toFixed(1);
+  if (aMetaEl) aMetaEl.textContent = `${formatDriveTime(a.driveSec)} • max ${Math.round(a.maxSpeedKmh || 0)} km/h`;
+  if (bDistEl) bDistEl.textContent = Number(b.distanceKm || 0).toFixed(1);
+  if (bMetaEl) bMetaEl.textContent = `${formatDriveTime(b.driveSec)} • max ${Math.round(b.maxSpeedKmh || 0)} km/h`;
+  if (histCountEl) histCountEl.textContent = String(hist.length);
+
+  const statDist = document.getElementById('trip-dist-val');
+  const statMax = document.getElementById('trip-max-speed');
+  if (statDist) statDist.textContent = `${Number(a.distanceKm || 0).toFixed(1)} km`;
+  if (statMax) statMax.textContent = `${Math.round(a.maxSpeedKmh || 0)} km/h`;
+}
+
+function resetTripSlot(slotKey, label) {
+  tripData[slotKey] = {
+    distanceKm: 0,
+    maxSpeedKmh: 0,
+    driveSec: 0,
+    startedAt: new Date().toISOString(),
+  };
+  if (slotKey === 'tripA') {
+    speedState.tripKm = 0;
+    speedState.maxSpeedKmh = 0;
+  }
+  persistTripData(true);
+  renderTripUI();
+  showToast(`รีเซ็ตระยะทาง ${label} เป็น 0.0 km แล้ว`);
+}
+
+function saveTripSlotToArchive(slotKey, label) {
+  const slot = tripData[slotKey] || { distanceKm: 0, maxSpeedKmh: 0, driveSec: 0 };
+  if (!Array.isArray(tripData.history)) tripData.history = [];
+  const entry = {
+    id: `hist_${Date.now()}_${slotKey}`,
+    label,
+    distanceKm: Number(Number(slot.distanceKm || 0).toFixed(1)),
+    maxSpeedKmh: Math.round(slot.maxSpeedKmh || 0),
+    driveSec: Math.round(slot.driveSec || 0),
+    savedAt: new Date().toISOString(),
+  };
+  tripData.history.unshift(entry);
+  if (tripData.history.length > 50) {
+    tripData.history = tripData.history.slice(0, 50);
+  }
+  persistTripData(true);
+  renderTripUI();
+  showToast(`บันทึก ${label} (${entry.distanceKm.toFixed(1)} km) ลงประวัติถาวรแล้ว`);
+}
+
+function renderTripHistoryModal() {
+  const listEl = document.getElementById('trip-history-list');
+  if (!listEl) return;
+  const hist = Array.isArray(tripData.history) ? tripData.history : [];
+  if (hist.length === 0) {
+    listEl.innerHTML =
+      '<div class="trip-history-empty">ยังไม่มีประวัติทริปที่บันทึก — กดปุ่ม "บันทึก" บนการ์ด Trip A หรือ Trip B เพื่อเก็บสถิติระยะทาง</div>';
+    return;
+  }
+
+  listEl.innerHTML = hist
+    .map((item) => {
+      const dt = new Date(item.savedAt || Date.now());
+      const dateStr = dt.toLocaleString('th-TH', {
+        day: '2-digit',
+        month: 'short',
+        year: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      return `
+        <div class="trip-history-row">
+          <div class="trip-history-main">
+            <span class="trip-badge-tag">${item.label || 'Trip'}</span>
+            <div>
+              <strong>${Number(item.distanceKm || 0).toFixed(1)} km</strong>
+              <span>เวลาขับขี่ ${formatDriveTime(item.driveSec)} • ความเร็วสูงสุด ${Math.round(item.maxSpeedKmh || 0)} km/h</span>
+            </div>
+          </div>
+          <span class="trip-history-date">${dateStr}</span>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+document.getElementById('btn-trip-a-reset').addEventListener('click', () => resetTripSlot('tripA', 'Trip A'));
+document.getElementById('btn-trip-a-save').addEventListener('click', () => saveTripSlotToArchive('tripA', 'Trip A'));
+document.getElementById('btn-trip-b-reset').addEventListener('click', () => resetTripSlot('tripB', 'Trip B'));
+document.getElementById('btn-trip-b-save').addEventListener('click', () => saveTripSlotToArchive('tripB', 'Trip B'));
+
+document.getElementById('btn-trip-history').addEventListener('click', () => {
+  renderTripHistoryModal();
+  document.getElementById('trip-history-modal').classList.remove('hidden');
+});
+document.getElementById('btn-close-trip-history').addEventListener('click', () => {
+  document.getElementById('trip-history-modal').classList.add('hidden');
+});
+document.getElementById('btn-clear-trip-history').addEventListener('click', () => {
+  tripData.history = [];
+  persistTripData(true);
+  renderTripUI();
+  renderTripHistoryModal();
+  showToast('ล้างประวัติการเดินทางทั้งหมดแล้ว');
+});
+
+renderTripUI();
 
 function headingToCompass(deg) {
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -1119,9 +1644,8 @@ function updateSpeedometerUI(kmh, heading = 0, powerKw = 0) {
 
   if (kmh > speedState.maxSpeedKmh) {
     speedState.maxSpeedKmh = Math.round(kmh);
-    document.getElementById('trip-max-speed').textContent = `${speedState.maxSpeedKmh} km/h`;
   }
-  document.getElementById('trip-dist-val').textContent = `${speedState.tripKm.toFixed(1)} km`;
+  renderTripUI();
 }
 
 // Start real GPS watcher (works automatically on Android AI Box!)
@@ -1133,6 +1657,22 @@ if ('geolocation' in navigator) {
       const kmh = typeof mps === 'number' && mps > 0 ? mps * 3.6 : 0;
       const heading = typeof pos.coords.heading === 'number' && !Number.isNaN(pos.coords.heading) ? pos.coords.heading : 0;
       document.getElementById('gps-status-sub').textContent = `สัญญาณ GPS สด (±${Math.round(pos.coords.accuracy)} ม.)`;
+
+      const nowMs = Date.now();
+      let deltaKm = 0;
+      let deltaSec = 0;
+      if (lastGpsFix) {
+        const dist = haversineKm(lastGpsFix.lat, lastGpsFix.lon, pos.coords.latitude, pos.coords.longitude);
+        deltaSec = Math.max(0, (nowMs - lastGpsFix.ts) / 1000);
+        if (dist >= 0.005 && dist <= 0.5) {
+          deltaKm = dist;
+        }
+      }
+      lastGpsFix = { lat: pos.coords.latitude, lon: pos.coords.longitude, ts: nowMs };
+      if (deltaKm > 0 || kmh > 1) {
+        accumulateTripSample(deltaKm, kmh, deltaSec);
+      }
+
       if (kmh > 1 && gac.state.gear === 'P') {
         gac.state.gear = 'D';
         gac.notify();
@@ -1168,7 +1708,8 @@ document.getElementById('btn-drive-sim').addEventListener('click', () => {
       const delta = target - speedState.speedKmh;
       speedState.speedKmh += delta * 0.25;
       speedState.headingDeg = (speedState.headingDeg + 1.4) % 360;
-      speedState.tripKm += (speedState.speedKmh / 3600) * 0.25;
+      const deltaKm = (speedState.speedKmh / 3600) * 0.25;
+      accumulateTripSample(deltaKm, speedState.speedKmh, 0.25);
 
       // Positive kW when accelerating, negative regen kW when decelerating
       const powerKw = delta >= -0.3 ? speedState.speedKmh * 0.24 + delta * 6 : delta * 7.5;
@@ -1179,22 +1720,69 @@ document.getElementById('btn-drive-sim').addEventListener('click', () => {
     speedState.speedKmh = 0;
     gac.state.gear = 'P';
     gac.notify();
+    persistTripData(true);
     updateSpeedometerUI(0, speedState.headingDeg, 0);
     document.getElementById('gps-status-sub').textContent = 'จอดนิ่ง (Gear P)';
   }
 });
 
-// ==================== GAC CLOUD SETTINGS & DIRECT LOGIN MODAL ====================
+// ==================== GAC CLOUD SETTINGS & PHONE OTP / ACCESS TOKEN LOGIN MODAL ====================
 const settingsModal = document.getElementById('gac-settings-modal');
 let openedGacFromWi = false;
+let activeGacAuthTab = 'otp';
+let otpCooldownTimer = null;
+
+function switchGacAuthTab(tabName) {
+  activeGacAuthTab = tabName === 'token' ? 'token' : 'otp';
+  const otpTabBtn = document.getElementById('tab-btn-gac-otp');
+  const tokenTabBtn = document.getElementById('tab-btn-gac-token');
+  const otpPanel = document.getElementById('gac-panel-otp');
+  const tokenPanel = document.getElementById('gac-panel-token');
+
+  if (otpTabBtn) otpTabBtn.classList.toggle('active', activeGacAuthTab === 'otp');
+  if (tokenTabBtn) tokenTabBtn.classList.toggle('active', activeGacAuthTab === 'token');
+  if (otpPanel) otpPanel.classList.toggle('hidden', activeGacAuthTab !== 'otp');
+  if (tokenPanel) tokenPanel.classList.toggle('hidden', activeGacAuthTab !== 'token');
+}
+
+document.getElementById('tab-btn-gac-otp').addEventListener('click', () => {
+  switchGacAuthTab('otp');
+});
+document.getElementById('tab-btn-gac-token').addEventListener('click', () => {
+  switchGacAuthTab('token');
+});
+
+function startOtpCooldown(seconds = 60) {
+  const reqBtn = document.getElementById('btn-request-otp');
+  if (!reqBtn) return;
+  if (otpCooldownTimer) clearInterval(otpCooldownTimer);
+  let left = seconds;
+  reqBtn.disabled = true;
+  reqBtn.textContent = `⏳ ขอใหม่ใน ${left}s`;
+  otpCooldownTimer = setInterval(() => {
+    left -= 1;
+    if (left <= 0) {
+      clearInterval(otpCooldownTimer);
+      otpCooldownTimer = null;
+      reqBtn.disabled = false;
+      reqBtn.textContent = '📨 ขอรับรหัส OTP';
+    } else {
+      reqBtn.textContent = `⏳ ขอใหม่ใน ${left}s`;
+    }
+  }, 1000);
+}
 
 function populateSettingsForm() {
   const c = gac.config;
-  document.getElementById('cfg-country').value = c.countryCode || '66';
-  document.getElementById('cfg-login-account').value = c.accountId || '';
-  document.getElementById('cfg-login-password').value = '';
-  document.getElementById('cfg-login-ep').value =
-    (c.endpoints && c.endpoints.login) || '/app/api/v1/auth/login';
+  switchGacAuthTab(c.authMethod === 'token' ? 'token' : 'otp');
+
+  document.getElementById('cfg-otp-country').value = c.countryCode || '66';
+  document.getElementById('cfg-otp-phone').value = c.phone || '';
+  document.getElementById('cfg-otp-send-ep').value =
+    (c.endpoints && c.endpoints.requestOtp) || '/app/api/v1/auth/sms/send';
+  document.getElementById('cfg-otp-verify-ep').value =
+    (c.endpoints && c.endpoints.verifyOtp) || '/app/api/v1/auth/login/sms';
+
   const loginResBox = document.getElementById('cfg-login-result');
   if (loginResBox) {
     if (gac.isAuthenticated()) {
@@ -1247,10 +1835,14 @@ async function closeGacSettingsModalAndReturnIfNeeded() {
 }
 
 function readSettingsForm() {
+  const phoneVal = document.getElementById('cfg-otp-phone').value.trim();
+  const countryVal = document.getElementById('cfg-otp-country').value || '66';
   return {
     mode: document.getElementById('cfg-mode').value,
-    countryCode: document.getElementById('cfg-country').value,
-    accountId: document.getElementById('cfg-login-account').value.trim(),
+    authMethod: activeGacAuthTab,
+    countryCode: countryVal,
+    phone: phoneVal,
+    accountId: phoneVal ? `+${countryVal} ${phoneVal}` : gac.config.accountId,
     vin: document.getElementById('cfg-vin').value.trim() || 'LGWEE4A50R0088168',
     selectedModelId: document.getElementById('cfg-model').value,
     selectedColorCode: document.getElementById('cfg-color').value,
@@ -1260,7 +1852,8 @@ function readSettingsForm() {
     pollIntervalSec: Number(document.getElementById('cfg-poll').value) || 15,
     endpoints: {
       ...gac.config.endpoints,
-      login: document.getElementById('cfg-login-ep').value.trim() || '/app/api/v1/auth/login',
+      requestOtp: document.getElementById('cfg-otp-send-ep').value.trim() || '/app/api/v1/auth/sms/send',
+      verifyOtp: document.getElementById('cfg-otp-verify-ep').value.trim() || '/app/api/v1/auth/login/sms',
       vehicleList: document.getElementById('cfg-list-ep').value.trim() || '/app/api/v1/vehicle/list',
       vehicleStatus: document.getElementById('cfg-status-ep').value.trim() || '/app/api/v1/vehicle/status',
     },
@@ -1284,27 +1877,24 @@ document.getElementById('btn-open-official-aion-app').addEventListener('click', 
   androidBridge.launchApp(aionApp, showToast);
 });
 
-document.getElementById('btn-gac-direct-login').addEventListener('click', async () => {
+document.getElementById('btn-request-otp').addEventListener('click', async () => {
   const loginResBox = document.getElementById('cfg-login-result');
   loginResBox.classList.remove('hidden', 'error');
-  loginResBox.textContent = '⏳ กำลังส่งคำขอล็อกอินไปยัง GAC AION Cloud...';
+  loginResBox.textContent = '⏳ กำลังส่งคำขอรหัส OTP ไปยัง GAC AION Cloud...';
 
   gac.saveConfig(readSettingsForm());
-  const res = await gac.loginWithAccount({
-    countryCode: document.getElementById('cfg-country').value,
-    account: document.getElementById('cfg-login-account').value,
-    password: document.getElementById('cfg-login-password').value,
-    loginEndpoint: document.getElementById('cfg-login-ep').value,
+  const res = await gac.requestOtp({
+    countryCode: document.getElementById('cfg-otp-country').value,
+    phone: document.getElementById('cfg-otp-phone').value,
+    requestOtpEndpoint: document.getElementById('cfg-otp-send-ep').value,
     useLocalProxy: document.getElementById('cfg-use-proxy').checked,
   });
 
   if (res.ok) {
-    populateSettingsForm();
     loginResBox.classList.remove('hidden', 'error');
-    loginResBox.textContent =
-      '✅ ล็อกอินบัญชี GAC AION สำเร็จ! ดึง Token และซิงค์รถเรียบร้อยแล้ว' +
-      (openedGacFromWi ? " (กด '← กลับหน้าคู่มือ Step WI' เพื่อดูสถานะ WI-07)" : '');
-    showToast('ล็อกอินบัญชี GAC AION สำเร็จแล้ว');
+    loginResBox.textContent = `✅ ${res.message}`;
+    startOtpCooldown(60);
+    showToast('ส่งคำขอรหัส OTP แล้ว');
   } else {
     loginResBox.classList.remove('hidden');
     loginResBox.classList.add('error');
@@ -1312,25 +1902,62 @@ document.getElementById('btn-gac-direct-login').addEventListener('click', async 
   }
 });
 
-document.getElementById('btn-gac-demo-login').addEventListener('click', async () => {
+document.getElementById('btn-verify-otp').addEventListener('click', async () => {
   const loginResBox = document.getElementById('cfg-login-result');
-  const demoAccount = document.getElementById('cfg-login-account').value.trim() || '089-xxx-8168';
-  const demoToken = `gac_th_session_${Date.now()}`;
-  gac.saveConfig({
-    ...readSettingsForm(),
-    mode: 'gac_direct',
-    accountId: demoAccount,
-    accessToken: demoToken,
-    gacAuthenticated: true,
+  loginResBox.classList.remove('hidden', 'error');
+  loginResBox.textContent = '⏳ กำลังตรวจสอบรหัส OTP กับ GAC AION Cloud...';
+
+  gac.saveConfig(readSettingsForm());
+  const res = await gac.verifyOtpLogin({
+    countryCode: document.getElementById('cfg-otp-country').value,
+    phone: document.getElementById('cfg-otp-phone').value,
+    otpCode: document.getElementById('cfg-otp-code').value,
+    verifyOtpEndpoint: document.getElementById('cfg-otp-verify-ep').value,
+    useLocalProxy: document.getElementById('cfg-use-proxy').checked,
+  });
+
+  if (res.ok) {
+    populateSettingsForm();
+    await androidBridge.refreshPermissionsStatus();
+    renderPermissionsUI();
+    loginResBox.classList.remove('hidden', 'error');
+    loginResBox.textContent =
+      `✅ ${res.message || 'ล็อกอินด้วย OTP สำเร็จ!'} (WI-09 ผ่านแล้ว)` +
+      (openedGacFromWi ? " — กด '← กลับหน้าคู่มือ Step WI' เพื่อเสร็จสิ้น" : '');
+    showToast('ยืนยัน OTP และล็อกอิน GAC AION สำเร็จแล้ว');
+  } else {
+    loginResBox.classList.remove('hidden');
+    loginResBox.classList.add('error');
+    loginResBox.textContent = `⚠️ ${res.error}`;
+  }
+});
+
+document.getElementById('btn-gac-demo-otp').addEventListener('click', async () => {
+  const phoneEl = document.getElementById('cfg-otp-phone');
+  const codeEl = document.getElementById('cfg-otp-code');
+  if (phoneEl && !phoneEl.value.trim()) {
+    phoneEl.value = '0812345678';
+  }
+  if (codeEl) {
+    codeEl.value = '123456';
+  }
+  gac.saveConfig(readSettingsForm());
+  const res = await gac.verifyOtpLogin({
+    countryCode: document.getElementById('cfg-otp-country').value,
+    phone: phoneEl ? phoneEl.value : '0812345678',
+    otpCode: '123456',
+    forceMock: true,
   });
   populateSettingsForm();
-  loginResBox.classList.remove('hidden', 'error');
-  loginResBox.textContent =
-    `✅ ล็อกอินจำลองสำเร็จ (${demoAccount}) • บันทึก Token และผ่านขั้นตอน WI-07 แล้ว!` +
-    (openedGacFromWi ? " (กด '← กลับหน้าคู่มือ Step WI' ด้านบนเพื่อตรวจสอบ)" : '');
   await androidBridge.refreshPermissionsStatus();
   renderPermissionsUI();
-  showToast('จำลองล็อกอิน GAC AION สำเร็จ (WI-07 ผ่านแล้ว)');
+
+  const loginResBox = document.getElementById('cfg-login-result');
+  loginResBox.classList.remove('hidden', 'error');
+  loginResBox.textContent =
+    `✅ ${res.message} • บันทึก Token และผ่านขั้นตอน WI-09 แล้ว!` +
+    (openedGacFromWi ? " (กด '← กลับหน้าคู่มือ Step WI' ด้านบนเพื่อตรวจสอบ)" : '');
+  showToast('ทดสอบล็อกอิน OTP 123456 สำเร็จ (WI-09 ผ่านแล้ว)');
 });
 
 document.getElementById('btn-test-gac').addEventListener('click', async () => {
@@ -1552,7 +2179,7 @@ function renderPermissionsUI() {
       grantBtn.textContent = '✓ ล็อกอิน GAC แล้ว — เปิดตั้งค่าบัญชีรถอีกครั้ง';
     } else {
       grantBtn.classList.remove('already-granted');
-      grantBtn.textContent = `🚀 เข้าใจขั้นตอน — เปิดหน้าล็อกอิน GAC AION (${curStep.wiCode || 'WI-07'})`;
+      grantBtn.textContent = `🚀 เข้าใจขั้นตอน — เปิดหน้าล็อกอิน GAC AION (${curStep.wiCode || 'WI-09'})`;
     }
     if (fallbackBtn) {
       fallbackBtn.textContent = '📱 เปิดแอป AION (com.aionauto.www)';
@@ -1646,19 +2273,21 @@ document.getElementById('chk-mute-perm-autopopup').addEventListener('change', (e
 });
 
 document.getElementById('btn-grant-all-perms').addEventListener('click', async () => {
+  const totalCount = AI_BOX_PERMISSION_STEPS.length;
   await androidBridge.grantAllStepsForPreview();
-  activePermStepIdx = AI_BOX_PERMISSION_STEPS.length - 1;
+  activePermStepIdx = totalCount - 1;
   renderPermissionsUI();
-  showPermJumpFeedback('จำลองการอนุญาตสิทธิ์และล็อกอิน GAC ครบทั้ง 7 ขั้นตอนเรียบร้อยแล้ว');
-  showToast('อนุญาตสิทธิ์กล่อง AI Box ครบทั้ง 7 ขั้นตอนเรียบร้อยแล้ว');
+  showPermJumpFeedback(`จำลองการอนุญาตสิทธิ์และล็อกอิน GAC ครบทั้ง ${totalCount} ขั้นตอนเรียบร้อยแล้ว`);
+  showToast(`อนุญาตสิทธิ์กล่อง AI Box ครบทั้ง ${totalCount} ขั้นตอนเรียบร้อยแล้ว`);
 });
 
 document.getElementById('btn-reset-perms').addEventListener('click', () => {
+  const totalCount = AI_BOX_PERMISSION_STEPS.length;
   androidBridge.resetWebPermissions();
   activePermStepIdx = 0;
   showPermJumpFeedback('');
   renderPermissionsUI();
-  showToast('รีเซ็ตสถานะสิทธิ์เพื่อทดสอบ Step WI-01 ถึง WI-07 ใหม่');
+  showToast(`รีเซ็ตสถานะสิทธิ์เพื่อทดสอบ Step WI-01 ถึง WI-0${totalCount} ใหม่`);
 });
 
 document.getElementById('btn-finish-perms').addEventListener('click', () => {

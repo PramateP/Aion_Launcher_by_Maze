@@ -46,4 +46,20 @@ class SplitScreenAccessibilityService : AccessibilityService() {
             false
         }
     }
+
+    fun performBackAction(): Boolean {
+        return try {
+            performGlobalAction(GLOBAL_ACTION_BACK)
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    fun performHomeAction(): Boolean {
+        return try {
+            performGlobalAction(GLOBAL_ACTION_HOME)
+        } catch (e: Exception) {
+            false
+        }
+    }
 }

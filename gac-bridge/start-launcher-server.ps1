@@ -53,13 +53,15 @@ try {
 
         $LocalPath = $Req.Url.LocalPath
 
-        # Direct APK Download endpoint (/download-apk or /AION-V-Cockpit-Launcher-v1.0.0.apk)
-        if ($LocalPath -eq "/download-apk" -or $LocalPath -eq "/AION-V-Cockpit-Launcher-v1.0.0.apk") {
-            $ApkPath = Join-Path (Split-Path -Parent $PSScriptRoot) "AION-V-Cockpit-Launcher-v1.0.0.apk"
-            if (Test-Path $ApkPath -PathType Leaf) {
-                $Bytes = [System.IO.File]::ReadAllBytes($ApkPath)
+        # Direct APK Download endpoint (/download-apk or /AION-V-Cockpit-Launcher-v*.apk)
+        if ($LocalPath -eq "/download-apk" -or $LocalPath -like "/AION-V-Cockpit-Launcher-v*.apk") {
+            $RootDir = Split-Path -Parent $PSScriptRoot
+            $LatestApk = Get-ChildItem -Path $RootDir -Filter "AION-V-Cockpit-Launcher-v*.apk" -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($LatestApk -and (Test-Path $LatestApk.FullName -PathType Leaf)) {
+                $Bytes = [System.IO.File]::ReadAllBytes($LatestApk.FullName)
+                $ApkFileName = $LatestApk.Name
                 $Res.ContentType = "application/vnd.android.package-archive"
-                $Res.Headers.Add("Content-Disposition", 'attachment; filename="AION-V-Cockpit-Launcher-v1.0.0.apk"')
+                $Res.Headers.Add("Content-Disposition", "attachment; filename=`"$ApkFileName`"")
                 $Res.StatusCode = 200
                 $Res.ContentLength64 = $Bytes.Length
                 if ($Req.HttpMethod -ne "HEAD") {
@@ -92,7 +94,7 @@ try {
                 $WebReq.ContentType = "application/json"
                 $WebReq.UserAgent = "okhttp/4.11.0 AION-TH/2.4.0"
 
-                foreach ($HeaderKey in @("Authorization", "token", "X-App-Package", "X-Region", "X-Device-Id", "X-VIN")) {
+                foreach ($HeaderKey in @("Authorization", "token", "X-App-Package", "X-Region", "X-Device-Id", "X-VIN", "X-Request-Id", "X-Signature", "X-Timestamp", "Accept-Language")) {
                     $Val = $Req.Headers[$HeaderKey]
                     if (-not [string]::IsNullOrWhiteSpace($Val)) {
                         $WebReq.Headers.Add($HeaderKey, $Val)
@@ -115,9 +117,27 @@ try {
                 $OutBytes = [System.Text.Encoding]::UTF8.GetBytes($JsonOut)
 
                 $Res.ContentType = "application/json; charset=utf-8"
-                $Res.StatusCode = 200
+                $Res.StatusCode = [int]$WebRes.StatusCode
                 $Res.OutputStream.Write($OutBytes, 0, $OutBytes.Length)
                 $WebRes.Close()
+            } catch [System.Net.WebException] {
+                $ErrResp = $_.Exception.Response
+                if ($ErrResp) {
+                    $Res.StatusCode = [int]$ErrResp.StatusCode
+                    $ErrStream = $ErrResp.GetResponseStream()
+                    $ErrReader = New-Object System.IO.StreamReader($ErrStream)
+                    $RawErrBody = $ErrReader.ReadToEnd()
+                    $ErrBytes = [System.Text.Encoding]::UTF8.GetBytes($RawErrBody)
+                    $Res.ContentType = "application/json; charset=utf-8"
+                    $Res.OutputStream.Write($ErrBytes, 0, $ErrBytes.Length)
+                    $ErrResp.Close()
+                } else {
+                    $Res.StatusCode = 502
+                    $Msg = $_.Exception.Message -replace '"', '\"'
+                    $ErrBytes = [System.Text.Encoding]::UTF8.GetBytes("{`"error`":`"$Msg`"}")
+                    $Res.ContentType = "application/json; charset=utf-8"
+                    $Res.OutputStream.Write($ErrBytes, 0, $ErrBytes.Length)
+                }
             } catch {
                 $Res.StatusCode = 502
                 $Msg = $_.Exception.Message -replace '"', '\"'
