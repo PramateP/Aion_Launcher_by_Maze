@@ -71,7 +71,7 @@
           <span id="last-sync-text">ซิงค์ล่าสุด เมื่อสักครู่</span>
         </button>
 
-        <span id="app-version-tag" class="version-badge" title="เวอร์ชัน AION V Cockpit Launcher">v1.4.0</span>
+        <span id="app-version-tag" class="version-badge" title="เวอร์ชัน AION V Cockpit Launcher">v1.5.0</span>
 
         <button id="btn-permissions-menu" class="perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
           <span class="perm-shield-icon">🛡️</span>
@@ -185,7 +185,7 @@
           <div id="split-combos-list" class="split-combos-grid"></div>
         </div>
 
-        <!-- Pinned Apps Launcher Grid (Customizable 6 Slots) -->
+        <!-- Pinned Apps Launcher Grid (Customizable 3x3 / 9 Slots) -->
         <div class="pinned-apps-block">
           <div class="section-head">
             <span class="section-title">แอปด่วน <small class="quick-hint-inline">(กดค้างลบ • แตะ + เพิ่ม)</small></span>
@@ -256,9 +256,25 @@
         </div>
       </section>
 
-      <!-- ZONE 3: RIGHT RHD DRIVER HUD — GPS SPEEDO, VEHICLE/TPMS, BATTERY & TRIP A/B -->
+      <!-- ZONE 3: RIGHT RHD DRIVER HUD — ODOMETER/TEMP, GPS SPEEDO, VEHICLE/TPMS, BATTERY & TRIP A/B -->
       <section class="panel-card vehicle-telemetry-zone">
-        <!-- 1. Compact GPS Speedometer + Power (kW) -->
+        <!-- 1. Compact Odometer & Cabin/Outside Temperature Strip -->
+        <div class="right-odo-temp-strip">
+          <div class="odo-temp-cell">
+            <span class="odo-temp-label">เลขไมล์สะสม</span>
+            <strong id="hud-odometer" class="odo-temp-val">4,286 km</strong>
+          </div>
+          <div class="odo-temp-cell">
+            <span class="odo-temp-label">ห้องโดยสาร</span>
+            <strong id="hud-cabin-temp" class="odo-temp-val">24.5°C</strong>
+          </div>
+          <div class="odo-temp-cell">
+            <span class="odo-temp-label">ภายนอก</span>
+            <strong id="hud-outside-temp" class="odo-temp-val">32°C</strong>
+          </div>
+        </div>
+
+        <!-- 2. Compact GPS Speedometer + Power (kW) -->
         <div class="driver-speedo-compact">
           <div class="speedo-mini-ring">
             <svg viewBox="0 0 120 120" class="speedo-svg-compact">
@@ -294,23 +310,7 @@
           </div>
         </div>
 
-        <!-- 1.5. Odometer & Cabin/Outside Temperature Strip -->
-        <div class="right-odo-temp-strip">
-          <div class="odo-temp-cell">
-            <span class="odo-temp-label">เลขไมล์สะสม</span>
-            <strong id="hud-odometer" class="odo-temp-val">4,286 km</strong>
-          </div>
-          <div class="odo-temp-cell">
-            <span class="odo-temp-label">ห้องโดยสาร</span>
-            <strong id="hud-cabin-temp" class="odo-temp-val">24.5°C</strong>
-          </div>
-          <div class="odo-temp-cell">
-            <span class="odo-temp-label">ภายนอก</span>
-            <strong id="hud-outside-temp" class="odo-temp-val">32°C</strong>
-          </div>
-        </div>
-
-        <!-- 2. Tabbed Vehicle Visual & TPMS Stage -->
+        <!-- 3. Tabbed Vehicle Visual & TPMS Stage -->
         <div class="vehicle-compact-stage">
           <div class="vehicle-stage-header compact">
             <div class="title-with-logo">

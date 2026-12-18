@@ -887,7 +887,7 @@ button, input, select {
 
 /* ==================== ZONE 1: MEDIA, SPLIT-SCREEN & APPS ==================== */
 .apps-media-zone {
-  gap: 12px;
+  gap: 8px;
   justify-content: space-between;
 }
 
@@ -1297,10 +1297,41 @@ button, input, select {
 
 .apps-grid {
   flex: 1;
+  min-height: 0;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.apps-grid .app-tile {
+  padding: 5px 4px;
+  border-radius: 13px;
+  gap: 3px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.apps-grid .app-icon-box {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+}
+
+.apps-grid .app-icon-box svg,
+.apps-grid .app-icon-box img {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+}
+
+.apps-grid .app-tile-name {
+  font-size: 0.68rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .app-tile {
@@ -1574,7 +1605,7 @@ button, input, select {
 /* ==================== ZONE 3: RIGHT RHD TELEMETRY & DRIVER HUD ==================== */
 .vehicle-telemetry-zone {
   gap: 6px;
-  padding: 8px 11px;
+  padding: 8px 10px;
   justify-content: space-between;
 }
 
@@ -1583,7 +1614,7 @@ button, input, select {
   align-items: center;
   gap: 10px;
   padding: 5px 10px;
-  border-radius: 16px;
+  border-radius: 15px;
   background: var(--md-surface);
   border: 1px solid var(--md-outline-variant);
   flex-shrink: 0;
@@ -1595,8 +1626,8 @@ button, input, select {
 
 .speedo-mini-ring {
   position: relative;
-  width: 84px;
-  height: 78px;
+  width: 82px;
+  height: 76px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1604,8 +1635,8 @@ button, input, select {
 }
 
 .speedo-svg-compact {
-  width: 84px;
-  height: 84px;
+  width: 82px;
+  height: 82px;
 }
 
 .speedo-mini-center {
@@ -1620,7 +1651,7 @@ button, input, select {
 
 .speed-digits-compact {
   font-family: var(--font-num);
-  font-size: 1.9rem;
+  font-size: 1.95rem;
   font-weight: 700;
   line-height: 0.95;
   color: var(--md-on-surface);
@@ -1628,8 +1659,8 @@ button, input, select {
 
 .right-odo-temp-strip {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
+  grid-template-columns: 1.25fr 1fr 0.9fr;
+  gap: 5px;
   flex-shrink: 0;
 }
 
@@ -1637,11 +1668,12 @@ button, input, select {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 4px 8px;
-  border-radius: 12px;
+  padding: 3px 7px;
+  border-radius: 11px;
   background: var(--md-surface);
   border: 1px solid var(--md-outline-variant);
   min-width: 0;
+  line-height: 1.12;
 }
 
 [data-theme="light"] .odo-temp-cell {
@@ -1649,7 +1681,8 @@ button, input, select {
 }
 
 .odo-temp-label {
-  font-size: 0.58rem;
+  font-size: 0.56rem;
+  line-height: 1.1;
   color: var(--md-outline);
   white-space: nowrap;
   overflow: hidden;
@@ -1658,7 +1691,8 @@ button, input, select {
 
 .odo-temp-val {
   font-family: var(--font-num);
-  font-size: 0.8rem;
+  font-size: 0.78rem;
+  line-height: 1.15;
   font-weight: 700;
   color: var(--md-on-surface);
   white-space: nowrap;
@@ -1711,7 +1745,7 @@ button, input, select {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .vehicle-stage-header.compact {
@@ -1754,11 +1788,12 @@ button, input, select {
 }
 
 .vehicle-compact-stage .hero-car-frame {
-  padding: 10px 10px 38px;
+  padding: 8px 10px 36px;
+  min-height: 140px;
 }
 
 .vehicle-compact-stage .hero-car-img {
-  max-height: 146px;
+  max-height: 142px;
   cursor: pointer;
   user-select: none;
   -webkit-user-drag: none;
@@ -1903,20 +1938,26 @@ button, input, select {
 
 .battery-telemetry-bar.compact {
   padding: 6px 10px;
-  border-radius: 16px;
-  gap: 4px;
+  border-radius: 15px;
+  gap: 3px;
   flex-shrink: 0;
 }
 
 .battery-telemetry-bar.compact .soc-number,
 .battery-telemetry-bar.compact .range-number {
-  font-size: 1.38rem;
+  font-size: 1.32rem;
+  line-height: 1.05;
 }
 
 .battery-telemetry-bar.compact .bat-label,
 .battery-telemetry-bar.compact .wltp-sub,
 .battery-telemetry-bar.compact .bat-sub-metrics {
-  font-size: 0.65rem;
+  font-size: 0.64rem;
+  line-height: 1.15;
+}
+
+.battery-telemetry-bar.compact .bat-bar-track {
+  height: 6px;
 }
 
 .trip-computer-dock.compact-right {
@@ -1935,28 +1976,38 @@ button, input, select {
 .trip-computer-dock.compact-right .trip-card {
   padding: 6px 8px;
   border-radius: 13px;
+  gap: 3px;
 }
 
 .trip-computer-dock.compact-right .trip-badge {
   font-size: 0.6rem;
   padding: 1px 6px;
+  line-height: 1.15;
 }
 
 .trip-computer-dock.compact-right .trip-meta {
-  font-size: 0.6rem;
+  font-size: 0.59rem;
+  line-height: 1.15;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .trip-computer-dock.compact-right .trip-dist-value {
-  font-size: 1.08rem;
+  font-size: 1.04rem;
+  line-height: 1.05;
 }
 
 .trip-computer-dock.compact-right .trip-dist-unit {
-  font-size: 0.64rem;
+  font-size: 0.62rem;
 }
 
 .trip-computer-dock.compact-right .trip-mini-btn {
-  padding: 3px 6px;
+  padding: 4px 7px;
   font-size: 0.62rem;
+  line-height: 1.1;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 .trip-history-btn.compact-bar {
@@ -1965,8 +2016,9 @@ button, input, select {
   flex-direction: row;
   justify-content: center;
   gap: 8px;
-  padding: 4px 10px;
+  padding: 5px 10px;
   border-radius: 12px;
+  font-size: 0.68rem;
 }
 
 .vehicle-stage-header {
@@ -2188,6 +2240,7 @@ button, input, select {
 
 .floating-badge {
   position: absolute;
+  z-index: 4;
   display: flex;
   align-items: center;
   gap: 7px;
@@ -2576,8 +2629,8 @@ button, input, select {
   background: transparent;
 }
 
-.app-tile.empty-slot .app-icon-box {
-  font-size: 1.5rem;
+.apps-grid .app-tile.empty-slot .app-icon-box {
+  font-size: 1.15rem;
   font-weight: 600;
   color: var(--md-primary);
   background: var(--md-primary-container);

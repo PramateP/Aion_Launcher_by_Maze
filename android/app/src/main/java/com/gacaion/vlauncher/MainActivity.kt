@@ -1310,7 +1310,7 @@ class AionAndroidBridge(private val activity: MainActivity) {
     }
 
     @JavascriptInterface
-    fun getAppVersion(): String = "1.4.0"
+    fun getAppVersion(): String = "1.5.0"
 
     @JavascriptInterface
     fun getVehicleColor(): String = prefs.getString("vehicle_color_code", "") ?: ""

@@ -1,7 +1,7 @@
 {
-  "name": "AION V Cockpit Launcher v1.4.0",
+  "name": "AION V Cockpit Launcher v1.5.0",
   "short_name": "AION V",
-  "description": "Custom 14.6-inch RHD 3-Column Android AI Box Home Launcher (v1.4.0) with Right-Column Odometer/Temps, Auto-Collapsible Vehicle Color Picker, Unified Accessibility Shortcut (Home/Back/Split), Center Google Maps Navigation, and Native Encrypted GAC Cloud",
+  "description": "Custom 14.6-inch RHD 3-Column Android AI Box Home Launcher (v1.5.0) with Reordered Right Driver HUD, 3x3 Quick Apps Grid, Auto-Collapsible Vehicle Color Picker, Unified Accessibility Shortcut, Center Google Maps, and Native Encrypted GAC Cloud",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",

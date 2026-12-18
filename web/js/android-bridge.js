@@ -79,7 +79,7 @@ export const PRESET_CAR_APPS = [
     webUrl: 'https://www.plugshare.com',
     accent: '#2979FF',
     category: 'nav',
-    pinned: false,
+    pinned: true,
     iconSvg: `<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="5" fill="#1E56C5"/><path d="M13 6l-5 7h4l-1 5 5-7h-4l1-5z" fill="#fff"/></svg>`,
   },
   {
@@ -90,7 +90,7 @@ export const PRESET_CAR_APPS = [
     webUrl: 'https://peavoltaev.pea.co.th',
     accent: '#8E24AA',
     category: 'nav',
-    pinned: false,
+    pinned: true,
     iconSvg: `<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="5" fill="#6A1B9A"/><path d="M12.8 6L8 13h3.6l-.8 5L16 11h-3.6l.4-5z" fill="#FFD54F"/></svg>`,
   },
   {
@@ -112,7 +112,7 @@ export const PRESET_CAR_APPS = [
     webUrl: 'https://www.google.com',
     accent: '#4285F4',
     category: 'system',
-    pinned: false,
+    pinned: true,
     iconSvg: `<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" fill="#4285F4"/><circle cx="12" cy="12" r="4" fill="#fff"/><circle cx="12" cy="12" r="2.8" fill="#1A73E8"/></svg>`,
   },
   {
@@ -1103,7 +1103,7 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '1.4.0';
+    return '1.5.0';
   }
 
   // ==================== Vehicle Color Persistence ====================
@@ -1205,16 +1205,16 @@ export class AndroidBoxBridge {
     };
   }
 
-  // ==================== Custom 6-Slot Quick Apps Persistence ====================
+  // ==================== Custom 9-Slot (3x3) Quick Apps Persistence ====================
 
   loadQuickApps() {
     const LS_KEY = 'aion_v_quick_apps_v1';
-    const defaultSlots = PRESET_CAR_APPS.filter((a) => a.pinned).slice(0, 6).map((a) => a.packageName);
-    while (defaultSlots.length < 6) defaultSlots.push(null);
+    const defaultSlots = PRESET_CAR_APPS.filter((a) => a.pinned).slice(0, 9).map((a) => a.packageName);
+    while (defaultSlots.length < 9) defaultSlots.push(null);
 
     const sanitize = (arr) => {
       const out = [];
-      for (let i = 0; i < 6; i += 1) {
+      for (let i = 0; i < 9; i += 1) {
         const v = arr && i < arr.length ? arr[i] : null;
         out.push(v && typeof v === 'string' && v.trim() ? v.trim() : null);
       }
@@ -1247,11 +1247,11 @@ export class AndroidBoxBridge {
     return defaultSlots;
   }
 
-  saveQuickApps(slots6) {
+  saveQuickApps(slots9) {
     const LS_KEY = 'aion_v_quick_apps_v1';
     const out = [];
-    for (let i = 0; i < 6; i += 1) {
-      const v = slots6 && i < slots6.length ? slots6[i] : null;
+    for (let i = 0; i < 9; i += 1) {
+      const v = slots9 && i < slots9.length ? slots9[i] : null;
       out.push(v && typeof v === 'string' && v.trim() ? v.trim() : null);
     }
     const json = JSON.stringify(out);

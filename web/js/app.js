@@ -660,7 +660,7 @@ function openAppActionSheet(app) {
         return;
       }
       let targetIdx = slots.findIndex((p) => !p);
-      if (targetIdx < 0) targetIdx = 5;
+      if (targetIdx < 0) targetIdx = 8;
       slots[targetIdx] = activeActionSheetApp.packageName;
       androidBridge.saveQuickApps(slots);
       sheetModal.classList.add('hidden');

@@ -1,6 +1,6 @@
-# AION V Cockpit Launcher v1.4.0 (GAC Cloud Edition)
+# AION V Cockpit Launcher v1.5.0 (GAC Cloud Edition)
 
-Custom **Android AI Box Home Launcher** (Material Design 3 Light & Dark) ออกแบบเฉพาะสำหรับหน้าจอกลางแนวนอน **14.6 นิ้ว** ของรถยนต์ไฟฟ้า **GAC AION V** ในประเทศไทย (**RHD Locked — เลย์เอาต์ 3 คอลัมน์ `24% | 48% | 28%`**) ซ้ายคุมเพลง/แอป • กลาง **Google Maps เต็มพื้นที่** • ขวา **มาตรวัดความเร็ว GPS + เลขไมล์/อุณหภูมิ + สถานะรถ/TPMS + แบตเตอรี่ + Trip A/B** เชื่อมต่อตรงกับ **GAC / AION International** (`wattferry/gac-connect` protocol):
+Custom **Android AI Box Home Launcher** (Material Design 3 Light & Dark) ออกแบบเฉพาะสำหรับหน้าจอกลางแนวนอน **14.6 นิ้ว** ของรถยนต์ไฟฟ้า **GAC AION V** ในประเทศไทย (**RHD Locked — เลย์เอาต์ 3 คอลัมน์ `24% | 48% | 28%`**) ซ้ายคุมเพลง/แอป (**แอปด่วน 3×3**) • กลาง **Google Maps เต็มพื้นที่** • ขวา **แถบไมล์สะสม/อุณหภูมิ + มาตรวัดความเร็ว GPS + สถานะรถ/TPMS + แบตเตอรี่ + Trip A/B** เชื่อมต่อตรงกับ **GAC / AION International** (`wattferry/gac-connect` protocol):
 
 - **Right-Column Odometer & Temperature Strip + Auto-Collapsible Car Color Picker**: รวม **เลขไมล์สะสม + อุณหภูมิห้องโดยสาร + อุณหภูมิภายนอก** ไว้ใต้มาตรวัดความเร็วฝั่งขวาอย่างเป็นระเบียบ และพับแถบเลือกสีรถลงอัตโนมัติหลังเลือกสี (กดค้างที่รูปรถเพื่อเปิดเมนูสีรถขึ้นมาใหม่และบันทึกถาวรได้ทุกเมื่อ)
 - **Unified Accessibility Shortcut (Home / Back / Split)**: รวมปุ่มทางลัดเข้ากับ **Accessibility Shortcut / Floating Accessibility Button** ของระบบ Android (`AION V Quick Assist & Split`) แสดงแผงควบคุม `TYPE_ACCESSIBILITY_OVERLAY` กด **Home / Back / Split** ได้จริงจากทุกแอป without needing extra overlay setup (รองรับพรีวิวจำลองบน PC)
@@ -13,7 +13,7 @@ Custom **Android AI Box Home Launcher** (Material Design 3 Light & Dark) ออ�
 - **Floating Quick Assist Overlay**: ปุ่มลอยอัจฉริยะลากย้ายตำแหน่งได้บนหน้าจอทุกแอป กดเรียก **Home** และ **Back** ผ่าน `AccessibilityService` ได้จริง (รองรับ Mock Preview บน PC)
 - **Real Media Player + Volume Control**: เชื่อมต่อ **`NotificationListenerService` + `MediaSessionManager` + `AudioManager`** ดึงปกเพลง ชื่อเพลง ศิลปิน และควบคุม Play/Pause/Next/Prev + เพิ่ม/ลดเสียงจาก **Spotify**, **YouTube Music**, และ **YouTube** ได้จริง
 - **GAC Phone + OTP Login & Access Token**: รองรับการขอ OTP / ยืนยัน OTP ด้วยเบอร์มือถือในไทย (+66) รวมถึงสลับใช้ Access Token เดิมได้ในหน้าต่างเดียว (`gac-client.js`)
-- **Custom 6-Slot Quick Apps & App Drawer Long-Press Menu**: กดค้างที่แอปด่วนเพื่อลบออกเป็นช่อง `+` และแตะ `+` เพื่อเลือกแอปจากเครื่องมาใส่ใหม่; กดค้างที่แอปใน App Drawer เพื่อเลือก **เพิ่มในแอปด่วน** หรือ **ถอนการติดตั้ง (`Uninstall`)**
+- **Custom 3×3 (9-Slot) Quick Apps & App Drawer Long-Press Menu**: กดค้างที่แอปด่วนเพื่อลบออกเป็นช่อง `+` และแตะ `+` เพื่อเลือกแอปจากเครื่องมาใส่ใหม่; กดค้างที่แอปใน App Drawer เพื่อเลือก **เพิ่มในแอปด่วน** หรือ **ถอนการติดตั้ง (`Uninstall`)**
 - **Trip A / Trip B Computer & Permanent Archive**: คำนวณระยะทางจริงจาก GPS / Drive Simulator พร้อมปุ่ม **Reset** และ **บันทึกประวัติทริปถาวร**
 - **Custom Split-Screen Presets & Network Status Switcher**: เปิดคู่แอปซ้าย-ขวาอัตโนมัติพร้อม Swap & Split Ratio (RHD Locked) และควบคุม Wi-Fi / Cellular 4G/5G บน AI Box
 
@@ -60,13 +60,13 @@ powershell -ExecutionPolicy Bypass -File .\gac-bridge\start-launcher-server.ps1 
 ## 3. วิธีแปลงเป็นไฟล์ `.apk` เพื่อติดตั้งลง Android AI Box (CarlinKit / Ottocast)
 
 ### วิธีที่ A: Build `.apk` ในคลิกเดียวบนเครื่องของคุณ (ไม่ต้องลง Android Studio)
-- หากคุณแก้ไขหน้าจอในโฟลเดอร์ `web/` แล้วต้องการสร้างไฟล์ `.apk` ใหม่ สามารถดับเบิลคลิกไฟล์ **`Build_APK.bat`** ได้ทันที ระบบจะคอมไพล์และอัปเดตไฟล์ `AION-V-Cockpit-Launcher-v1.4.0.apk` ให้อัตโนมัติ
+- หากคุณแก้ไขหน้าจอในโฟลเดอร์ `web/` แล้วต้องการสร้างไฟล์ `.apk` ใหม่ สามารถดับเบิลคลิกไฟล์ **`Build_APK.bat`** ได้ทันที ระบบจะคอมไพล์และอัปเดตไฟล์ `AION-V-Cockpit-Launcher-v1.5.0.apk` ให้อัตโนมัติ
 
 ### วิธีที่ B: Build `.apk` ฟรีบน GitHub Actions
 1. อัปโหลดโฟลเดอร์โปรเจกต์ `MazeLauncher` ทั้งหมดขึ้น GitHub Repository (แบบ Private ก็ได้)
 2. ไปที่แท็บ **Actions** บน GitHub -> เลือก Workflow **`Build AION V Android AI Box Launcher APK`** -> กด **Run workflow**
 3. รอประมาณ 2 นาที ดาวน์โหลดไฟล์ **`AION-V-Cockpit-Launcher-APK`** (ข้างในจะมี `app-debug.apk`)
-4. นำไฟล์ `AION-V-Cockpit-Launcher-v1.4.0.apk` (หรือ `app-debug.apk`) ใส่ Flash Drive หรือติดตั้งผ่าน ADB ลง **Android AI Box** บนรถ Aion V แล้วเปิดแอป
+4. นำไฟล์ `AION-V-Cockpit-Launcher-v1.5.0.apk` (หรือ `app-debug.apk`) ใส่ Flash Drive หรือติดตั้งผ่าน ADB ลง **Android AI Box** บนรถ Aion V แล้วเปิดแอป
 5. เมื่อเปิดแอปครั้งแรก หน้าต่าง **ตั้งค่าสิทธิ์กล่อง AI Box 9 ขั้นตอน (`WI-01` ถึง `WI-09`)** จะแสดงขึ้นมาให้อ่าน WI ก่อนกดตั้งค่า:
    - **`WI-01` (`ACCESS_FINE_LOCATION`)**: พิกัด GPS ความแม่นยำสูง สำหรับ Trip A/B, มาตรวัดความเร็ว และสภาพอากาศ
    - **`WI-02` (Restricted Settings Unlock — Android 13+)**: ปลดล็อกเมนู **Allow restricted settings** (`App Info -> ⋮`) เพื่อให้เปิด Accessibility, Overlay และ Notification Listener ได้
