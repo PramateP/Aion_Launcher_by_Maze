@@ -1,7 +1,8 @@
-# AION V Cockpit Launcher v1.1.0 (GAC Cloud Edition)
+# AION V Cockpit Launcher v1.2.0 (GAC Cloud Edition)
 
-Custom **Android AI Box Home Launcher** (Material Design 3 Light & Dark) ออกแบบเฉพาะสำหรับหน้าจอกลางแนวนอน **14.6 นิ้ว** ของรถยนต์ไฟฟ้า **GAC AION V** ในประเทศไทย (**RHD Locked — พวงมาลัยขวาถาวร**) เชื่อมต่อข้อมูลกับ **GAC AION Thailand App (`com.aionauto.www`)** พร้อมฟีเจอร์หลักครบชุดสำหรับใช้งานจริงบนกล่อง Android AI Box:
+Custom **Android AI Box Home Launcher** (Material Design 3 Light & Dark) ออกแบบเฉพาะสำหรับหน้าจอกลางแนวนอน **14.6 นิ้ว** ของรถยนต์ไฟฟ้า **GAC AION V** ในประเทศไทย (**RHD Locked — พวงมาลัยขวาถาวร**) เชื่อมต่อตรงกับเซิร์ฟเวอร์ **GAC / AION International** (อ้างอิงโปรโตคอลจาก `wattferry/gac-connect`) พร้อมฟีเจอร์หลักครบชุดสำหรับใช้งานจริงบนกล่อง Android AI Box:
 
+- **Native GAC International Login (Captcha + SMS OTP)**: เข้ารหัส RSA+AES และเซ็น HMAC-SHA256 บน Kotlin โดยตรง รองรับหน้าจอ **เลื่อนจิ๊กซอว์ Captcha** + กรอก **SMS OTP** สำหรับบัญชีไทย (`TH • +66 • sg-app-api.gac-international.com`) พร้อม **ควบคุมตู้เย็น AION V** (แช่เย็น / อุ่น / แช่แข็ง / ปิด), ดึงแบตเตอรี่/ลมยาง TPMS/ประตู/แอร์ และสลับใช้ Access Token เดิมได้ด้วย
 - **9-Step AI Box Setup Wizard (`WI-01` – `WI-09`)**: มีขั้นตอนปลดล็อก **Restricted Settings** (`App Info -> ⋮ -> Allow restricted settings` สำหรับ Android 13+) ใน `WI-02` ก่อนขอ Accessibility / Overlay / Media Listener พร้อมปุ่มกระโดดตรงไปหน้าตั้งค่าระบบและขั้นตอน **GAC Login (`WI-09`)**
 - **Floating Quick Assist Overlay**: ปุ่มลอยอัจฉริยะลากย้ายตำแหน่งได้บนหน้าจอทุกแอป กดเรียก **Home** และ **Back** ผ่าน `AccessibilityService` ได้จริง (รองรับ Mock Preview บน PC)
 - **Real Media Player + Volume Control**: เชื่อมต่อ **`NotificationListenerService` + `MediaSessionManager` + `AudioManager`** ดึงปกเพลง ชื่อเพลง ศิลปิน และควบคุม Play/Pause/Next/Prev + เพิ่ม/ลดเสียงจาก **Spotify**, **YouTube Music**, และ **YouTube** ได้จริง
@@ -36,33 +37,30 @@ powershell -ExecutionPolicy Bypass -File .\gac-bridge\start-launcher-server.ps1 
 
 ---
 
-## 2. วิธีเชื่อมต่อกับรถ AION V ของคุณเองผ่านบัญชีแอป AION (`com.aionauto.www`)
+## 2. วิธีเชื่อมต่อกับรถ AION V ของคุณเอง (GAC International Native Login)
 
-เนื่องจาก GAC Aion ยังไม่เปิด Public Developer Portal ให้ขอ API Key โดยตรง วิธีที่ปลอดภัยและใช้งานได้จริงเหมือนแอปศูนย์คือการนำ **Access Token** และ **Endpoint** จากแอป **AION** บนมือถือของคุณมาใส่ในหน้าตั้งค่าของ Launcher:
+ในเวอร์ชัน `v1.2.0` คุณสามารถล็อกอินตรงจากหน้าจอรถได้ **โดยไม่ต้องดัก Token ผ่าน Reqable ก่อน**:
 
-1. ติดตั้งแอปวิเคราะห์ HTTPS เช่น **Reqable** หรือ **HTTP Toolkit** บนมือถือที่ล็อกอินแอป **AION (`com.aionauto.www`)** ของคุณอยู่
-2. เปิดการดักจับ HTTPS เฉพาะแอป `com.aionauto.www` แล้วเปิดแอป AION ดึงหน้าจอลงเพื่อรีเฟรชสถานะรถ 1 ครั้ง
-3. สังเกต Request ที่เรียกข้อมูลสถานะรถ (เช่น `/app/api/v1/vehicle/status` หรือโดเมน TSP ของ GAC Overseas) แล้วคัดลอก:
-   - **Base URL** (เช่น `https://api-overseas.aionauto.com`)
-   - **Endpoint Path** ของสถานะรถและการสั่งงาน
-   - **Header `Authorization` / `token`** (Access Token)
-   - **หมายเลขตัวถัง `VIN`** 17 หลักของรถคุณ
-4. บนหน้าจอ **AION V Launcher** แตะปุ่มมุมซ้ายบน **`GAC AION | ...`** เพื่อเปิดหน้าต่างตั้งค่า
-5. เลือกโหมด **`เชื่อมต่อ GAC AION Cloud API โดยตรง (ใช้ Access Token)`** วางค่าที่คัดลอกมา แล้วกด **`⚡ ทดสอบยิง API ตอนนี้`** และ **`💾 บันทึกและเชื่อมต่อรถ`**
-   - *หมายเหตุ:* หาก JSON Key จากแอปเวอร์ชันใหม่มีการเปลี่ยนชื่อฟิลด์ สามารถปรับ Path การแมปข้อมูลได้ที่ `DEFAULT_GAC_CONFIG.fieldMap` ในไฟล์ `web/js/gac-client.js`
+1. บนหน้าจอ **AION V Launcher** แตะปุ่ม **`GAC AION | ...`** มุมซ้ายบน (หรือผ่าน **Step `WI-09`**)
+2. ในแท็บ **`📱 เบอร์มือถือ + OTP`**:
+   - เลือกประเทศ **`🇹🇭 ไทย (+66 • TH)`** และกรอกเบอร์มือถือที่ผูกกับแอป AION (เช่น `0812345678`)
+   - กด **`🧩 โหลดจิ๊กซอว์ยืนยัน`** แล้วลากสไลเดอร์ให้ชิ้นจิ๊กซอว์ลงช่องว่าง จากนั้นกด **`📨 ตรวจสอบจิ๊กซอว์และส่ง SMS OTP`**
+   - กรอกรหัส OTP ที่ได้รับทาง SMS แล้วกด **`✅ ยืนยัน OTP และเชื่อมต่อรถ`** (รองรับโหมดทดสอบ `123456` บน PC Preview)
+   - *หมายเหตุ:* การล็อกอินครั้งแรกจะดีดแอป AION บนมือถือออก 1 ครั้ง จากนั้นคุณสามารถล็อกอินแอปบนมือถือกลับเข้าไปใช้งานคู่กันได้ตามปกติ
+3. หรือเลือกแท็บ **`🔑 Access Token เดิม / VIN`** เพื่อวาง Token จาก Reqable / HTTP Toolkit และปรับ Mapping ได้ที่ `web/js/gac-client.js`
 
 ---
 
 ## 3. วิธีแปลงเป็นไฟล์ `.apk` เพื่อติดตั้งลง Android AI Box (CarlinKit / Ottocast)
 
 ### วิธีที่ A: Build `.apk` ในคลิกเดียวบนเครื่องของคุณ (ไม่ต้องลง Android Studio)
-- หากคุณแก้ไขหน้าจอในโฟลเดอร์ `web/` แล้วต้องการสร้างไฟล์ `.apk` ใหม่ สามารถดับเบิลคลิกไฟล์ **`Build_APK.bat`** ได้ทันที ระบบจะคอมไพล์และอัปเดตไฟล์ `AION-V-Cockpit-Launcher-v1.1.0.apk` ให้อัตโนมัติ
+- หากคุณแก้ไขหน้าจอในโฟลเดอร์ `web/` แล้วต้องการสร้างไฟล์ `.apk` ใหม่ สามารถดับเบิลคลิกไฟล์ **`Build_APK.bat`** ได้ทันที ระบบจะคอมไพล์และอัปเดตไฟล์ `AION-V-Cockpit-Launcher-v1.2.0.apk` ให้อัตโนมัติ
 
 ### วิธีที่ B: Build `.apk` ฟรีบน GitHub Actions
 1. อัปโหลดโฟลเดอร์โปรเจกต์ `MazeLauncher` ทั้งหมดขึ้น GitHub Repository (แบบ Private ก็ได้)
 2. ไปที่แท็บ **Actions** บน GitHub -> เลือก Workflow **`Build AION V Android AI Box Launcher APK`** -> กด **Run workflow**
 3. รอประมาณ 2 นาที ดาวน์โหลดไฟล์ **`AION-V-Cockpit-Launcher-APK`** (ข้างในจะมี `app-debug.apk`)
-4. นำไฟล์ `AION-V-Cockpit-Launcher-v1.1.0.apk` (หรือ `app-debug.apk`) ใส่ Flash Drive หรือติดตั้งผ่าน ADB ลง **Android AI Box** บนรถ Aion V แล้วเปิดแอป
+4. นำไฟล์ `AION-V-Cockpit-Launcher-v1.2.0.apk` (หรือ `app-debug.apk`) ใส่ Flash Drive หรือติดตั้งผ่าน ADB ลง **Android AI Box** บนรถ Aion V แล้วเปิดแอป
 5. เมื่อเปิดแอปครั้งแรก หน้าต่าง **ตั้งค่าสิทธิ์กล่อง AI Box 9 ขั้นตอน (`WI-01` ถึง `WI-09`)** จะแสดงขึ้นมาให้อ่าน WI ก่อนกดตั้งค่า:
    - **`WI-01` (`ACCESS_FINE_LOCATION`)**: พิกัด GPS ความแม่นยำสูง สำหรับ Trip A/B, มาตรวัดความเร็ว และสภาพอากาศ
    - **`WI-02` (Restricted Settings Unlock — Android 13+)**: ปลดล็อกเมนู **Allow restricted settings** (`App Info -> ⋮`) เพื่อให้เปิด Accessibility, Overlay และ Notification Listener ได้

@@ -1232,6 +1232,27 @@ document.getElementById('badge-ac-status').addEventListener('click', () => {
   gac.sendCommand('TOGGLE_AC');
 });
 
+const fridgeBadgeBtn = document.getElementById('badge-fridge-status');
+if (fridgeBadgeBtn) {
+  fridgeBadgeBtn.addEventListener('click', async () => {
+    const res = await gac.sendCommand('SET_FRIDGE', { cycle: true });
+    if (res && !res.ok && res.error) {
+      showToast(res.error);
+      return;
+    }
+    const fr = gac.state.fridge;
+    if (!fr.on) {
+      showToast('สั่งปิดตู้เย็น AION V แล้ว');
+    } else if (fr.mode === 'WARM') {
+      showToast(`ตั้งตู้เย็นโหมดอุ่นร้อน ${fr.tempC.toFixed(0)}°C`);
+    } else if (fr.mode === 'FREEZE') {
+      showToast(`ตั้งตู้เย็นโหมดแช่แข็ง ${fr.tempC.toFixed(0)}°C`);
+    } else {
+      showToast(`ตั้งตู้เย็นโหมดแช่เย็น ${fr.tempC.toFixed(0)}°C`);
+    }
+  });
+}
+
 document.getElementById('btn-tpms-unit').addEventListener('click', () => {
   gac.sendCommand('CYCLE_TPMS_UNIT');
 });
@@ -1289,6 +1310,7 @@ function renderVehicleTelemetry(state, conn) {
 
   const modeNames = {
     demo: 'โหมดจำลอง AION V (Demo)',
+    gac_native: conn.connected ? 'เชื่อมต่อ GAC International แล้ว' : 'รอเชื่อมต่อ GAC Native',
     gac_direct: conn.connected ? 'เชื่อมต่อ GAC Cloud แล้ว' : 'รอ Token GAC Cloud',
     proxy_bridge: conn.connected ? 'เชื่อมต่อ Proxy Bridge แล้ว' : 'Proxy ขัดข้อง',
   };
@@ -1380,6 +1402,16 @@ function renderVehicleTelemetry(state, conn) {
   document.getElementById('badge-ac-text').textContent = state.hvac.acOn
     ? `แอร์เปิด ${state.hvac.targetTempC.toFixed(1)}°C`
     : 'แอร์ปิดอยู่';
+
+  const fridgeTextEl = document.getElementById('badge-fridge-text');
+  if (fridgeTextEl && state.fridge) {
+    if (!state.fridge.on) {
+      fridgeTextEl.textContent = 'ตู้เย็น ปิดอยู่';
+    } else {
+      const frLabel = state.fridge.mode === 'WARM' ? 'อุ่นร้อน' : state.fridge.mode === 'FREEZE' ? 'แช่แข็ง' : 'แช่เย็น';
+      fridgeTextEl.textContent = `ตู้เย็น ${frLabel} ${Math.round(state.fridge.tempC)}°C`;
+    }
+  }
 
   document.getElementById('badge-charge-text').textContent = state.isCharging
     ? `กำลังชาร์จ ${state.chargePowerKw.toFixed(0)} kW`
@@ -1726,11 +1758,12 @@ document.getElementById('btn-drive-sim').addEventListener('click', () => {
   }
 });
 
-// ==================== GAC CLOUD SETTINGS & PHONE OTP / ACCESS TOKEN LOGIN MODAL ====================
+// ==================== GAC CLOUD SETTINGS & NATIVE CAPTCHA / SMS OTP LOGIN MODAL ====================
 const settingsModal = document.getElementById('gac-settings-modal');
 let openedGacFromWi = false;
 let activeGacAuthTab = 'otp';
 let otpCooldownTimer = null;
+let currentPuzzleX = 0;
 
 function switchGacAuthTab(tabName) {
   activeGacAuthTab = tabName === 'token' ? 'token' : 'otp';
@@ -1752,22 +1785,66 @@ document.getElementById('tab-btn-gac-token').addEventListener('click', () => {
   switchGacAuthTab('token');
 });
 
+function updatePuzzleSliderPosition(xVal) {
+  const clamped = Math.max(0, Math.min(263, Math.round(Number(xVal) || 0)));
+  currentPuzzleX = clamped;
+  const slider = document.getElementById('gac-puzzle-slider');
+  const piece = document.getElementById('gac-puzzle-piece');
+  const label = document.getElementById('gac-puzzle-x-label');
+  if (slider && Number(slider.value) !== clamped) slider.value = String(clamped);
+  if (piece) piece.style.left = `${clamped}px`;
+  if (label) label.textContent = `X = ${clamped} px`;
+}
+
+function renderGacPuzzleData(res) {
+  const stage = document.getElementById('gac-puzzle-stage');
+  const bg = document.getElementById('gac-puzzle-bg');
+  const piece = document.getElementById('gac-puzzle-piece');
+  if (!stage || !bg || !piece) return;
+  bg.src = `data:image/png;base64,${res.background || ''}`;
+  piece.src = `data:image/png;base64,${res.piece || ''}`;
+  updatePuzzleSliderPosition(0);
+  stage.classList.remove('hidden');
+}
+
+function renderVehiclePickerOptions() {
+  const row = document.getElementById('gac-vehicle-picker-row');
+  const sel = document.getElementById('cfg-gac-vehicle-select');
+  if (!row || !sel) return;
+  const vehicles = Array.isArray(gac.config.vehicles) ? gac.config.vehicles : [];
+  if (vehicles.length === 0) {
+    row.classList.add('hidden');
+    sel.innerHTML = '';
+    return;
+  }
+  sel.innerHTML = '';
+  vehicles.forEach((v) => {
+    const opt = document.createElement('option');
+    opt.value = v.vin;
+    const plate = v.plate ? ` (${v.plate})` : '';
+    opt.textContent = `${v.model || 'AION'}${plate} • ${v.vin}`;
+    if (v.vin === gac.config.vin) opt.selected = true;
+    sel.appendChild(opt);
+  });
+  row.classList.remove('hidden');
+}
+
 function startOtpCooldown(seconds = 60) {
-  const reqBtn = document.getElementById('btn-request-otp');
-  if (!reqBtn) return;
+  const verifyPuzzleBtn = document.getElementById('btn-verify-puzzle-sms');
+  if (!verifyPuzzleBtn) return;
   if (otpCooldownTimer) clearInterval(otpCooldownTimer);
   let left = seconds;
-  reqBtn.disabled = true;
-  reqBtn.textContent = `⏳ ขอใหม่ใน ${left}s`;
+  verifyPuzzleBtn.disabled = true;
+  verifyPuzzleBtn.textContent = `⏳ ส่งแล้ว (${left}s)`;
   otpCooldownTimer = setInterval(() => {
     left -= 1;
     if (left <= 0) {
       clearInterval(otpCooldownTimer);
       otpCooldownTimer = null;
-      reqBtn.disabled = false;
-      reqBtn.textContent = '📨 ขอรับรหัส OTP';
+      verifyPuzzleBtn.disabled = false;
+      verifyPuzzleBtn.textContent = '📨 ตรวจสอบจิ๊กซอว์และส่ง SMS OTP';
     } else {
-      reqBtn.textContent = `⏳ ขอใหม่ใน ${left}s`;
+      verifyPuzzleBtn.textContent = `⏳ ส่งแล้ว (${left}s)`;
     }
   }, 1000);
 }
@@ -1776,16 +1853,32 @@ function populateSettingsForm() {
   const c = gac.config;
   switchGacAuthTab(c.authMethod === 'token' ? 'token' : 'otp');
 
-  document.getElementById('cfg-otp-country').value = c.countryCode || '66';
+  const regSel = document.getElementById('cfg-gac-region');
+  if (regSel) regSel.value = c.region || 'TH';
   document.getElementById('cfg-otp-phone').value = c.phone || '';
-  document.getElementById('cfg-otp-send-ep').value =
-    (c.endpoints && c.endpoints.requestOtp) || '/app/api/v1/auth/sms/send';
-  document.getElementById('cfg-otp-verify-ep').value =
-    (c.endpoints && c.endpoints.verifyOtp) || '/app/api/v1/auth/login/sms';
+
+  const ns = gac.getNativeSessionStatus();
+  const isAuthed = gac.isAuthenticated();
+  const banner = document.getElementById('gac-session-banner');
+  const sessionInfo = document.getElementById('gac-session-info');
+  const logoutBtn = document.getElementById('btn-gac-logout');
+  if (banner && sessionInfo) {
+    if (isAuthed) {
+      const mobileDisp = (ns && ns.mobile) || c.accountId || c.phone || 'Connected';
+      const activeVin = (ns && ns.vin) || gac.state.spec.vin || c.vin;
+      const activeReg = (ns && ns.region) || c.region || 'TH';
+      sessionInfo.textContent = `✅ เชื่อมต่อ GAC (${activeReg}) • ${mobileDisp} • VIN: ${activeVin}`;
+      banner.classList.remove('hidden');
+    } else {
+      banner.classList.add('hidden');
+    }
+  }
+  if (logoutBtn) logoutBtn.classList.toggle('hidden', !isAuthed);
+  renderVehiclePickerOptions();
 
   const loginResBox = document.getElementById('cfg-login-result');
   if (loginResBox) {
-    if (gac.isAuthenticated()) {
+    if (isAuthed) {
       loginResBox.classList.remove('hidden', 'error');
       loginResBox.textContent =
         '✅ บัญชี GAC AION เชื่อมต่ออยู่แล้ว' +
@@ -1836,24 +1929,26 @@ async function closeGacSettingsModalAndReturnIfNeeded() {
 
 function readSettingsForm() {
   const phoneVal = document.getElementById('cfg-otp-phone').value.trim();
-  const countryVal = document.getElementById('cfg-otp-country').value || '66';
+  const regEl = document.getElementById('cfg-gac-region');
+  const regVal = regEl ? regEl.value : (gac.config.region || 'TH');
+  const telMap = { TH: '66', SG: '65', MY: '60', ID: '62', PH: '63', VN: '84', AU: '61', NZ: '64' };
+  const countryVal = telMap[regVal] || gac.config.countryCode || '66';
   return {
     mode: document.getElementById('cfg-mode').value,
     authMethod: activeGacAuthTab,
+    region: regVal,
     countryCode: countryVal,
     phone: phoneVal,
     accountId: phoneVal ? `+${countryVal} ${phoneVal}` : gac.config.accountId,
     vin: document.getElementById('cfg-vin').value.trim() || 'LGWEE4A50R0088168',
     selectedModelId: document.getElementById('cfg-model').value,
     selectedColorCode: document.getElementById('cfg-color').value,
-    baseUrl: document.getElementById('cfg-baseurl').value.trim() || 'https://api-overseas.aionauto.com',
+    baseUrl: document.getElementById('cfg-baseurl').value.trim() || 'https://sg-app-api.gac-international.com',
     accessToken: document.getElementById('cfg-token').value.trim(),
     useLocalProxy: document.getElementById('cfg-use-proxy').checked,
-    pollIntervalSec: Number(document.getElementById('cfg-poll').value) || 15,
+    pollIntervalSec: Number(document.getElementById('cfg-poll').value) || 30,
     endpoints: {
       ...gac.config.endpoints,
-      requestOtp: document.getElementById('cfg-otp-send-ep').value.trim() || '/app/api/v1/auth/sms/send',
-      verifyOtp: document.getElementById('cfg-otp-verify-ep').value.trim() || '/app/api/v1/auth/login/sms',
       vehicleList: document.getElementById('cfg-list-ep').value.trim() || '/app/api/v1/vehicle/list',
       vehicleStatus: document.getElementById('cfg-status-ep').value.trim() || '/app/api/v1/vehicle/status',
     },
@@ -1877,77 +1972,106 @@ document.getElementById('btn-open-official-aion-app').addEventListener('click', 
   androidBridge.launchApp(aionApp, showToast);
 });
 
-document.getElementById('btn-request-otp').addEventListener('click', async () => {
+async function handleLoadCaptchaClick() {
   const loginResBox = document.getElementById('cfg-login-result');
+  const regEl = document.getElementById('cfg-gac-region');
+  const regionCode = regEl ? regEl.value : 'TH';
   loginResBox.classList.remove('hidden', 'error');
-  loginResBox.textContent = '⏳ กำลังส่งคำขอรหัส OTP ไปยัง GAC AION Cloud...';
+  loginResBox.textContent = `⏳ กำลังโหลดภาพจิ๊กซอว์ Captcha จาก GAC (${regionCode})...`;
 
-  gac.saveConfig(readSettingsForm());
-  const res = await gac.requestOtp({
-    countryCode: document.getElementById('cfg-otp-country').value,
-    phone: document.getElementById('cfg-otp-phone').value,
-    requestOtpEndpoint: document.getElementById('cfg-otp-send-ep').value,
-    useLocalProxy: document.getElementById('cfg-use-proxy').checked,
-  });
-
-  if (res.ok) {
+  const res = await gac.startGacCaptcha(regionCode);
+  if (res && res.ok) {
+    renderGacPuzzleData(res);
     loginResBox.classList.remove('hidden', 'error');
-    loginResBox.textContent = `✅ ${res.message}`;
-    startOtpCooldown(60);
-    showToast('ส่งคำขอรหัส OTP แล้ว');
+    loginResBox.textContent = res.isMock
+      ? '🧩 โหลดจิ๊กซอว์จำลอง (PC Preview) แล้ว — ลากชิ้นจิ๊กซอว์ให้ตรงช่องว่างแล้วกดตรวจสอบ'
+      : '🧩 โหลดจิ๊กซอว์จาก GAC International สำเร็จ — ลากชิ้นจิ๊กซอว์ให้ตรงช่องว่างแล้วกดส่ง SMS OTP';
   } else {
     loginResBox.classList.remove('hidden');
     loginResBox.classList.add('error');
-    loginResBox.textContent = `⚠️ ${res.error}`;
+    loginResBox.textContent = `⚠️ ${(res && res.error) ? res.error : 'โหลดจิ๊กซอว์ไม่สำเร็จ'}`;
+  }
+}
+
+document.getElementById('btn-start-captcha').addEventListener('click', handleLoadCaptchaClick);
+document.getElementById('btn-puzzle-reload').addEventListener('click', handleLoadCaptchaClick);
+
+document.getElementById('gac-puzzle-slider').addEventListener('input', (e) => {
+  updatePuzzleSliderPosition(e.target.value);
+});
+document.getElementById('btn-puzzle-left').addEventListener('click', () => {
+  updatePuzzleSliderPosition(currentPuzzleX - 1);
+});
+document.getElementById('btn-puzzle-right').addEventListener('click', () => {
+  updatePuzzleSliderPosition(currentPuzzleX + 1);
+});
+
+document.getElementById('btn-verify-puzzle-sms').addEventListener('click', async () => {
+  const loginResBox = document.getElementById('cfg-login-result');
+  const regEl = document.getElementById('cfg-gac-region');
+  const regionCode = regEl ? regEl.value : 'TH';
+  const phoneVal = document.getElementById('cfg-otp-phone').value;
+  loginResBox.classList.remove('hidden', 'error');
+  loginResBox.textContent = '⏳ กำลังตรวจสอบจิ๊กซอว์และขอรับรหัส SMS OTP...';
+
+  const res = await gac.submitGacPuzzleAndRequestSms(regionCode, phoneVal, currentPuzzleX);
+  if (res && res.ok) {
+    loginResBox.classList.remove('hidden', 'error');
+    loginResBox.textContent = `✅ ${res.message}`;
+    startOtpCooldown(60);
+    showToast('ส่งรหัส SMS OTP แล้ว');
+  } else {
+    loginResBox.classList.remove('hidden');
+    loginResBox.classList.add('error');
+    loginResBox.textContent = `⚠️ ${(res && res.error) ? res.error : 'ตรวจสอบจิ๊กซอว์ไม่สำเร็จ'}`;
+    if (res && res.retryPuzzle) {
+      const fresh = await gac.startGacCaptcha(regionCode);
+      if (fresh && fresh.ok) renderGacPuzzleData(fresh);
+    }
   }
 });
 
 document.getElementById('btn-verify-otp').addEventListener('click', async () => {
   const loginResBox = document.getElementById('cfg-login-result');
+  const regEl = document.getElementById('cfg-gac-region');
+  const regionCode = regEl ? regEl.value : 'TH';
+  const phoneVal = document.getElementById('cfg-otp-phone').value;
+  const otpVal = document.getElementById('cfg-otp-code').value;
+
   loginResBox.classList.remove('hidden', 'error');
-  loginResBox.textContent = '⏳ กำลังตรวจสอบรหัส OTP กับ GAC AION Cloud...';
+  loginResBox.textContent = '⏳ กำลังยืนยัน OTP, แลก SSO Ticket และดึงข้อมูลรถของคุณ...';
 
-  gac.saveConfig(readSettingsForm());
-  const res = await gac.verifyOtpLogin({
-    countryCode: document.getElementById('cfg-otp-country').value,
-    phone: document.getElementById('cfg-otp-phone').value,
-    otpCode: document.getElementById('cfg-otp-code').value,
-    verifyOtpEndpoint: document.getElementById('cfg-otp-verify-ep').value,
-    useLocalProxy: document.getElementById('cfg-use-proxy').checked,
-  });
-
-  if (res.ok) {
+  const res = await gac.completeGacSmsLogin(regionCode, phoneVal, otpVal, { forceMock: false });
+  if (res && res.ok) {
     populateSettingsForm();
+    const puzzleStage = document.getElementById('gac-puzzle-stage');
+    if (puzzleStage) puzzleStage.classList.add('hidden');
     await androidBridge.refreshPermissionsStatus();
     renderPermissionsUI();
     loginResBox.classList.remove('hidden', 'error');
     loginResBox.textContent =
-      `✅ ${res.message || 'ล็อกอินด้วย OTP สำเร็จ!'} (WI-09 ผ่านแล้ว)` +
+      `✅ ${res.message || 'ล็อกอินสำเร็จ!'} (WI-09 ผ่านแล้ว)` +
       (openedGacFromWi ? " — กด '← กลับหน้าคู่มือ Step WI' เพื่อเสร็จสิ้น" : '');
-    showToast('ยืนยัน OTP และล็อกอิน GAC AION สำเร็จแล้ว');
+    showToast('เชื่อมต่อ GAC International และซิงค์รถสำเร็จแล้ว');
   } else {
     loginResBox.classList.remove('hidden');
     loginResBox.classList.add('error');
-    loginResBox.textContent = `⚠️ ${res.error}`;
+    loginResBox.textContent = `⚠️ ${(res && res.error) ? res.error : 'ยืนยัน OTP ไม่สำเร็จ'}`;
   }
 });
 
 document.getElementById('btn-gac-demo-otp').addEventListener('click', async () => {
   const phoneEl = document.getElementById('cfg-otp-phone');
   const codeEl = document.getElementById('cfg-otp-code');
-  if (phoneEl && !phoneEl.value.trim()) {
-    phoneEl.value = '0812345678';
-  }
-  if (codeEl) {
-    codeEl.value = '123456';
-  }
-  gac.saveConfig(readSettingsForm());
-  const res = await gac.verifyOtpLogin({
-    countryCode: document.getElementById('cfg-otp-country').value,
-    phone: phoneEl ? phoneEl.value : '0812345678',
-    otpCode: '123456',
-    forceMock: true,
-  });
+  const regEl = document.getElementById('cfg-gac-region');
+  if (phoneEl && !phoneEl.value.trim()) phoneEl.value = '0812345678';
+  if (codeEl) codeEl.value = '123456';
+  const res = await gac.completeGacSmsLogin(
+    regEl ? regEl.value : 'TH',
+    phoneEl ? phoneEl.value : '0812345678',
+    '123456',
+    { forceMock: true }
+  );
   populateSettingsForm();
   await androidBridge.refreshPermissionsStatus();
   renderPermissionsUI();
@@ -1955,9 +2079,34 @@ document.getElementById('btn-gac-demo-otp').addEventListener('click', async () =
   const loginResBox = document.getElementById('cfg-login-result');
   loginResBox.classList.remove('hidden', 'error');
   loginResBox.textContent =
-    `✅ ${res.message} • บันทึก Token และผ่านขั้นตอน WI-09 แล้ว!` +
+    `✅ ${res.message} • ผ่านขั้นตอน WI-09 แล้ว!` +
     (openedGacFromWi ? " (กด '← กลับหน้าคู่มือ Step WI' ด้านบนเพื่อตรวจสอบ)" : '');
-  showToast('ทดสอบล็อกอิน OTP 123456 สำเร็จ (WI-09 ผ่านแล้ว)');
+  showToast('ทดสอบล็อกอินจำลองสำเร็จ (WI-09 ผ่านแล้ว)');
+});
+
+document.getElementById('btn-gac-logout').addEventListener('click', async () => {
+  await gac.logoutGacNative();
+  populateSettingsForm();
+  await androidBridge.refreshPermissionsStatus();
+  renderPermissionsUI();
+  showToast('ออกจากระบบ GAC Cloud แล้ว');
+});
+
+document.getElementById('cfg-gac-vehicle-select').addEventListener('change', (e) => {
+  gac.selectVehicle(e.target.value);
+  populateSettingsForm();
+  gac.fetchVehicleStatus();
+  showToast(`เลือกใช้งานรถ VIN: ${e.target.value}`);
+});
+
+document.getElementById('btn-refresh-vehicles').addEventListener('click', async () => {
+  const res = await gac.fetchNativeVehicles();
+  renderVehiclePickerOptions();
+  if (res && res.ok) {
+    showToast(`อัปเดตรายชื่อรถจาก GAC แล้ว (${(res.vehicles || []).length} คัน)`);
+  } else {
+    showToast((res && res.error) ? res.error : 'ดึงรายชื่อรถไม่สำเร็จ');
+  }
 });
 
 document.getElementById('btn-test-gac').addEventListener('click', async () => {

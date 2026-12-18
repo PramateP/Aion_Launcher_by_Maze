@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [1.2.0] - 2026-12-18
+
+### Added
+- **Native GAC International Protocol (`GacConnectNativeClient.kt`)**: Ported the `wattferry/gac-connect` protocol directly into Android Kotlin (`assets/gac_material.pem`, RSA-PKCS1v1.5 + AES-256-CBC envelope encryption, `fnc-*` + HMAC-SHA256 `sig` signing, encrypted `vin` header, regional gateway routing `sg-app-api.gac-international.com` & `sea-public-iov-sdk-access.gac-international.com` for `TH (+66)`).
+- **Interactive Slide Puzzle Captcha + SMS OTP UI**: Upgraded GAC Login (`#gac-panel-otp`) into a 3-step touch flow: choose region (`TH` default) + mobile number -> slide `310×155` anji-plus puzzle piece (with `-1`/`+1 px` fine-nudge buttons & PC preview mock canvas) -> verify SMS OTP -> exchange SSO ticket & IoV session with single-use refresh token rotation.
+- **Multi-Vehicle Selector & Session Management**: Automatic vehicle binding/authorization lookup (`listVehicles`) with selector dropdown and clean session logout.
+- **AION V Fridge Control (`#badge-fridge-status`)**: Added floating Fridge badge cycling Off -> แช่เย็น (3°C) -> อุ่นร้อน (42°C) -> แช่แข็ง (-12°C) mapped to `/refrigerator/open` and `/refrigerator/close` in `gac_native` mode, plus full IoV telemetry & lock/AC/window/tailgate/flash command dispatch with automatic optimistic rollback on rejection.
+- **Versioning**: Bumped Android `versionCode` to `3` / `versionName` to `1.2.0`, updated `Build_APK.bat` and `v1.2.0` UI/docs.
+
+---
+
 ## [1.1.0] - 2026-12-17
 
 ### Added

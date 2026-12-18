@@ -1602,6 +1602,7 @@ button, input, select {
 
 .pos-top-left { top: 12px; left: 14px; }
 .pos-top-right { top: 12px; right: 14px; }
+.pos-top-right-sub { top: 52px; right: 14px; }
 .pos-bottom-left { bottom: 12px; left: 14px; }
 .pos-bottom-right { bottom: 12px; right: 14px; }
 
@@ -2474,11 +2475,145 @@ button, input, select {
   color: var(--md-on-surface-variant);
 }
 
+.gac-head-btns {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.mini-ghost-btn.danger {
+  color: var(--md-error);
+  border-color: rgba(255, 180, 171, 0.4);
+}
+
+.gac-session-banner {
+  padding: 9px 12px;
+  border-radius: 12px;
+  background: var(--md-success-container);
+  color: var(--md-on-success-container);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+
 .gac-otp-grid {
   display: grid;
-  grid-template-columns: 140px 1fr 1fr;
+  grid-template-columns: 170px 1fr auto;
   gap: 10px;
   align-items: end;
+}
+
+.gac-puzzle-stage {
+  display: grid;
+  grid-template-columns: 310px 1fr;
+  gap: 14px;
+  align-items: center;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+}
+
+[data-theme="light"] .gac-puzzle-stage {
+  background: var(--md-surface-lowest);
+}
+
+.gac-puzzle-canvas-wrap {
+  position: relative;
+  width: 310px;
+  height: 155px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #0d1419;
+  border: 1px solid var(--md-outline-variant);
+  flex-shrink: 0;
+}
+
+.gac-puzzle-bg {
+  position: absolute;
+  inset: 0;
+  width: 310px;
+  height: 155px;
+  display: block;
+}
+
+.gac-puzzle-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 47px;
+  height: 155px;
+  pointer-events: none;
+}
+
+.gac-puzzle-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.gac-puzzle-ctrl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+  color: var(--md-on-surface-variant);
+}
+
+.gac-puzzle-ctrl-head strong {
+  font-family: var(--font-num);
+  color: var(--md-primary);
+}
+
+.gac-puzzle-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.gac-puzzle-slider-row input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  accent-color: var(--md-primary);
+}
+
+.nudge-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-high);
+  color: var(--md-on-surface);
+  font-size: 0.8rem;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.nudge-btn:hover {
+  border-color: var(--md-primary);
+  color: var(--md-primary);
+}
+
+.gac-puzzle-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gac-otp-verify-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 10px;
+  align-items: end;
+}
+
+.gac-vehicle-picker-row {
+  display: flex;
+  align-items: end;
+  gap: 10px;
 }
 
 .otp-note {

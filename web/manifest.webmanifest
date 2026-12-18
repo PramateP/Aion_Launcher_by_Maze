@@ -1,7 +1,7 @@
 {
-  "name": "AION V Cockpit Launcher v1.1.0",
+  "name": "AION V Cockpit Launcher v1.2.0",
   "short_name": "AION V",
-  "description": "Custom 14.6-inch Android AI Box Home Launcher (v1.1.0 RHD Thailand) for GAC AION V with OTP/Token Cloud Telemetry, Spotify/YT Music Media Bridge, Floating Quick Assist, and Trip A/B",
+  "description": "Custom 14.6-inch Android AI Box Home Launcher (v1.2.0 RHD Thailand) for GAC AION V with Native Encrypted GAC International Login (Captcha + SMS OTP), Fridge Control, Spotify/YT Music Bridge, Floating Assist & Trip A/B",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",

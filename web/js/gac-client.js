@@ -13,10 +13,10 @@ import {
 } from './vehicle-catalog.js';
 
 export const DEFAULT_GAC_CONFIG = {
-  mode: 'demo', // 'demo' | 'gac_direct' | 'proxy_bridge'
+  mode: 'demo', // 'demo' | 'gac_native' | 'gac_direct' | 'proxy_bridge'
   region: 'TH',
   appPackage: 'com.aionauto.www',
-  baseUrl: 'https://api-overseas.aionauto.com',
+  baseUrl: 'https://sg-app-api.gac-international.com',
   proxyUrl: 'http://localhost:8787/proxy',
   useLocalProxy: false,
   vin: 'LGWEE4A50R0088168',
@@ -27,10 +27,12 @@ export const DEFAULT_GAC_CONFIG = {
   countryCode: '66',
   authMethod: 'otp', // 'otp' | 'token'
   gacAuthenticated: false,
+  vehicles: [],
+  selectedPlate: '',
   accessToken: '',
   refreshToken: '',
   deviceId: 'aion-v-aibox-launcher-01',
-  pollIntervalSec: 15,
+  pollIntervalSec: 30,
   endpoints: {
     login: '/app/api/v1/auth/login',
     requestOtp: '/app/api/v1/auth/sms/send',
@@ -117,6 +119,10 @@ export class GacCloudClient {
     this.listeners = new Set();
     this.profileSyncedFromApi = false;
     this.pendingOtpSession = null;
+    this.pendingNativeRequests = new Map();
+    this.mockPuzzleTargetX = null;
+    this.pendingSmsPhone = '';
+    this.pendingSmsRegion = 'TH';
     this.connectionStatus = {
       connected: true,
       mode: this.config.mode,
@@ -124,6 +130,20 @@ export class GacCloudClient {
       latencyMs: 38,
       error: null,
     };
+
+    if (typeof window !== 'undefined' && !window.__aionGacNativeListenerBound) {
+      window.__aionGacNativeListenerBound = true;
+      window.addEventListener('aion-gac-native-reply', (ev) => {
+        const detail = ev && ev.detail;
+        if (!detail || !detail.requestId) return;
+        const pending = this.pendingNativeRequests.get(detail.requestId);
+        if (pending) {
+          this.pendingNativeRequests.delete(detail.requestId);
+          clearTimeout(pending.timer);
+          pending.resolve(detail.result);
+        }
+      });
+    }
 
     const initialModel =
       GAC_THAILAND_MODELS[this.config.selectedModelId] || GAC_THAILAND_MODELS.AION_V_602;
@@ -155,6 +175,8 @@ export class GacCloudClient {
       chargeRemainMin: 0,
       batteryTempC: 31.2,
       hvVoltage: 396.4,
+      auxVoltage: 12.6,
+      pm25: 12,
       powerKw: 0,
       gear: 'P',
       odometerKm: 4286,
@@ -177,8 +199,10 @@ export class GacCloudClient {
       },
       fridge: {
         on: true,
-        mode: 'COOL', // 'FREEZE' (-15°C) | 'COOL' (4°C) | 'WARM' (45°C)
-        tempC: 4.0,
+        mode: 'COOL', // 'FREEZE' (-15°C) | 'COOL' (3°C) | 'WARM' (42°C)
+        tempC: 3.0,
+        keepMode: 'unlimited',
+        keepMinutes: null,
       },
       tpmsUnit: 'PSI',
       tpms: {
@@ -210,8 +234,57 @@ export class GacCloudClient {
     return { ...DEFAULT_GAC_CONFIG };
   }
 
+  isNativeGacSupported() {
+    return (
+      typeof window !== 'undefined' &&
+      Boolean(window.AionAndroid) &&
+      typeof window.AionAndroid.isGacNativeSupported === 'function' &&
+      Boolean(window.AionAndroid.isGacNativeSupported()) &&
+      typeof window.AionAndroid.gacAsyncRequest === 'function'
+    );
+  }
+
+  getNativeSessionStatus() {
+    if (
+      typeof window !== 'undefined' &&
+      window.AionAndroid &&
+      typeof window.AionAndroid.getGacSessionStatus === 'function'
+    ) {
+      try {
+        return JSON.parse(window.AionAndroid.getGacSessionStatus());
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  callNativeGac(action, payload = {}, timeoutMs = 25000) {
+    if (!this.isNativeGacSupported()) {
+      return Promise.resolve({ ok: false, error: 'ไม่ได้ทำงานบน Android AI Box APK' });
+    }
+    const reqId = `gac_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => {
+        if (this.pendingNativeRequests.has(reqId)) {
+          this.pendingNativeRequests.delete(reqId);
+          resolve({ ok: false, error: 'การเชื่อมต่อ GAC ใช้เวลานานเกินกำหนด (Timeout)' });
+        }
+      }, timeoutMs);
+      this.pendingNativeRequests.set(reqId, { resolve, timer });
+      try {
+        window.AionAndroid.gacAsyncRequest(reqId, action, JSON.stringify(payload || {}));
+      } catch (err) {
+        clearTimeout(timer);
+        this.pendingNativeRequests.delete(reqId);
+        resolve({ ok: false, error: err && err.message ? err.message : 'เรียก Native bridge ไม่สำเร็จ' });
+      }
+    });
+  }
+
   isAuthenticated() {
+    const ns = this.getNativeSessionStatus();
+    if (ns && ns.authenticated) return true;
     if (this.config.mode === 'gac_direct' && Boolean(this.config.accessToken)) return true;
+    if (this.config.mode === 'gac_native' && Boolean(this.config.gacAuthenticated)) return true;
     if (this.config.mode === 'proxy_bridge' && Boolean(this.config.gacAuthenticated || this.config.accessToken)) return true;
     return Boolean(this.config.gacAuthenticated && this.config.mode !== 'demo');
   }
@@ -223,8 +296,11 @@ export class GacCloudClient {
       endpoints: { ...this.config.endpoints, ...(newConfig.endpoints || {}) },
       fieldMap: { ...this.config.fieldMap, ...(newConfig.fieldMap || {}) },
     };
+    const ns = this.getNativeSessionStatus();
     merged.gacAuthenticated = Boolean(
+      (ns && ns.authenticated) ||
       (merged.mode === 'gac_direct' && merged.accessToken) ||
+      (merged.mode === 'gac_native' && Boolean(newConfig.gacAuthenticated || this.config.gacAuthenticated)) ||
       (merged.mode === 'proxy_bridge' && (merged.accessToken || newConfig.gacAuthenticated))
     );
     this.config = merged;
@@ -239,11 +315,259 @@ export class GacCloudClient {
     this.notify();
   }
 
-  // ==================== GAC Auth Adapter Layer (Phone+OTP / Password / Token) ====================
-  // Isolated builders so GAC Overseas TSP API changes only require updating these methods.
+  // ==================== GAC Auth Adapter Layer (Native Captcha+OTP / Token) ====================
 
   normalizePhoneDigits(rawPhone) {
     return String(rawPhone || '').replace(/[\s\-()]/g, '').trim();
+  }
+
+  generateMockSlidePuzzle(region = 'TH') {
+    const W = 310;
+    const H = 155;
+    const PW = 47;
+    const targetX = 110 + Math.floor(Math.random() * 100);
+    const slotY = 52;
+    const slotSize = 44;
+    this.mockPuzzleTargetX = targetX;
+
+    if (typeof document === 'undefined') {
+      return { ok: true, isMock: true, region, background: '', piece: '', width: W, height: H, pieceWidth: PW, maxX: W - PW };
+    }
+
+    const bgCanvas = document.createElement('canvas');
+    bgCanvas.width = W;
+    bgCanvas.height = H;
+    const ctx = bgCanvas.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#0c2334');
+    grad.addColorStop(0.55, '#0f5069');
+    grad.addColorStop(1, '#1d84a6');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Scenic EV cockpit stripes
+    ctx.fillStyle = 'rgba(255,255,255,0.08)';
+    for (let i = -40; i < W + 40; i += 36) {
+      ctx.beginPath();
+      ctx.moveTo(i, H);
+      ctx.lineTo(i + 28, H);
+      ctx.lineTo(i + 68, 0);
+      ctx.lineTo(i + 40, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.fillStyle = '#ff9d3b';
+    ctx.beginPath();
+    ctx.arc(62, 46, 20, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.85)';
+    ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(`GAC AION ${region} • PUZZLE CHECK`, 14, 138);
+
+    // Draw piece canvas from the exact target region before cutting the hole
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = PW;
+    pCanvas.height = H;
+    const pCtx = pCanvas.getContext('2d');
+    pCtx.drawImage(bgCanvas, targetX, 0, PW, H, 0, 0, PW, H);
+    pCtx.globalCompositeOperation = 'destination-in';
+    pCtx.fillStyle = '#000';
+    pCtx.beginPath();
+    pCtx.roundRect(1, slotY, slotSize, slotSize, 8);
+    pCtx.fill();
+    pCtx.globalCompositeOperation = 'source-over';
+    pCtx.strokeStyle = '#ffffff';
+    pCtx.lineWidth = 2;
+    pCtx.beginPath();
+    pCtx.roundRect(2, slotY + 1, slotSize - 2, slotSize - 2, 7);
+    pCtx.stroke();
+
+    // Dark cutout gap on background
+    ctx.fillStyle = 'rgba(8, 14, 20, 0.72)';
+    ctx.beginPath();
+    ctx.roundRect(targetX + 1, slotY, slotSize, slotSize, 8);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
+
+    const bgB64 = bgCanvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+    const pieceB64 = pCanvas.toDataURL('image/png').replace(/^data:image\/png;base64,/, '');
+    return {
+      ok: true,
+      isMock: true,
+      region,
+      mainHost: 'sg-app-api.gac-international.com',
+      iovHost: 'sea-public-iov-sdk-access.gac-international.com',
+      background: bgB64,
+      piece: pieceB64,
+      width: W,
+      height: H,
+      pieceWidth: PW,
+      maxX: W - PW,
+    };
+  }
+
+  async startGacCaptcha(region = 'TH') {
+    const reg = String(region || this.config.region || 'TH').toUpperCase();
+    this.pendingSmsRegion = reg;
+    if (this.isNativeGacSupported()) {
+      return await this.callNativeGac('startCaptcha', { region: reg });
+    }
+    return this.generateMockSlidePuzzle(reg);
+  }
+
+  async submitGacPuzzleAndRequestSms(region, phone, xOffset) {
+    const cleanPhone = this.normalizePhoneDigits(phone);
+    const reg = String(region || this.config.region || 'TH').toUpperCase();
+    if (!cleanPhone || cleanPhone.length < 8) {
+      return { ok: false, error: 'กรุณากรอกเบอร์มือถือที่ลงทะเบียนกับแอป AION (เช่น 0812345678)' };
+    }
+    this.pendingSmsRegion = reg;
+    this.pendingSmsPhone = cleanPhone;
+
+    if (this.isNativeGacSupported()) {
+      return await this.callNativeGac('requestSms', {
+        region: reg,
+        phone: cleanPhone,
+        x: Math.round(Number(xOffset) || 0),
+      });
+    }
+
+    // PC Preview validation: verify user actually aligned the puzzle piece within ±8 px
+    if (this.mockPuzzleTargetX !== null && Math.abs(Number(xOffset) - this.mockPuzzleTargetX) > 8) {
+      return {
+        ok: false,
+        retryPuzzle: true,
+        error: 'ตำแหน่งจิ๊กซอว์บนพรีวิวยังไม่ตรงช่อง — ระบบโหลดภาพใหม่ให้ลองเลื่อนอีกครั้งครับ',
+      };
+    }
+    this.pendingOtpSession = { sessionId: `mock_gac_${Date.now()}`, phone: cleanPhone, region: reg };
+    return {
+      ok: true,
+      isMock: true,
+      region: reg,
+      message: `พรีวิว PC: ตรวจสอบจิ๊กซอว์ผ่านแล้ว! กรอกรหัสทดสอบ 123456 เพื่อจำลองล็อกอิน GAC (${reg})`,
+    };
+  }
+
+  async completeGacSmsLogin(region, phone, otpCode, { forceMock = false } = {}) {
+    const cleanPhone = this.normalizePhoneDigits(phone || this.pendingSmsPhone);
+    const cleanCode = String(otpCode || '').trim();
+    const reg = String(region || this.pendingSmsRegion || this.config.region || 'TH').toUpperCase();
+
+    if (!forceMock && this.isNativeGacSupported()) {
+      if (!cleanPhone || cleanPhone.length < 8) {
+        return { ok: false, error: 'กรุณากรอกเบอร์มือถือให้ครบถ้วน' };
+      }
+      if (!cleanCode || cleanCode.length < 4) {
+        return { ok: false, error: 'กรุณากรอกรหัส OTP ที่ได้รับจาก SMS' };
+      }
+      const res = await this.callNativeGac('loginSms', {
+        region: reg,
+        phone: cleanPhone,
+        code: cleanCode,
+      });
+      if (res && res.ok) {
+        const vehicles = Array.isArray(res.vehicles) ? res.vehicles : [];
+        const pickedVin = res.vin || (vehicles[0] && vehicles[0].vin) || this.config.vin;
+        const firstVeh = vehicles.find((v) => v.vin === pickedVin) || vehicles[0] || null;
+        this.saveConfig({
+          mode: 'gac_native',
+          authMethod: 'otp',
+          region: reg,
+          phone: cleanPhone,
+          accountId: res.mobile || `+${this.config.countryCode || '66'} ${cleanPhone}`,
+          vin: pickedVin,
+          selectedPlate: (firstVeh && firstVeh.plate) || '',
+          vehicles,
+          gacAuthenticated: true,
+        });
+        if (firstVeh) {
+          this.extractVehicleIdentityFromApi({ data: { vehicle: firstVeh } });
+        }
+        await this.fetchVehicleStatus();
+      }
+      return res || { ok: false, error: 'ยืนยัน OTP ไม่สำเร็จ' };
+    }
+
+    // PC Preview fallback / explicit mock test
+    if (!forceMock && (!cleanPhone || cleanPhone.length < 8)) {
+      return { ok: false, error: 'กรุณากรอกเบอร์มือถือให้ครบถ้วน' };
+    }
+    const usePhone = cleanPhone || '0812345678';
+    const mockVehicles = [
+      {
+        vin: this.config.vin || 'LGWEE4A50R0088168',
+        plate: 'กข 8168 กทม',
+        model: 'AION V 602 Luxury',
+        color: 'Volcano Orange',
+        isDefault: true,
+      },
+    ];
+    this.pendingOtpSession = null;
+    this.saveConfig({
+      mode: 'gac_native',
+      authMethod: 'otp',
+      region: reg,
+      phone: usePhone,
+      accountId: `+66 ${usePhone}`,
+      vin: mockVehicles[0].vin,
+      selectedPlate: mockVehicles[0].plate,
+      vehicles: mockVehicles,
+      gacAuthenticated: true,
+    });
+    return {
+      ok: true,
+      isMock: true,
+      region: reg,
+      vin: mockVehicles[0].vin,
+      vehicles: mockVehicles,
+      message: `ยืนยัน OTP สำเร็จ (โหมดทดสอบ PC) สำหรับ ${usePhone} (${reg}) — เชื่อมต่อรถ AION V แล้ว`,
+    };
+  }
+
+  async fetchNativeVehicles() {
+    if (this.isNativeGacSupported()) {
+      const res = await this.callNativeGac('listVehicles', {});
+      if (res && res.ok && Array.isArray(res.vehicles)) {
+        this.saveConfig({ vehicles: res.vehicles });
+      }
+      return res;
+    }
+    return { ok: true, isMock: true, vehicles: this.config.vehicles || [] };
+  }
+
+  selectVehicle(vin) {
+    const cleanVin = String(vin || '').trim();
+    if (!cleanVin) return;
+    const list = Array.isArray(this.config.vehicles) ? this.config.vehicles : [];
+    const matched = list.find((v) => v.vin === cleanVin) || null;
+    this.saveConfig({
+      vin: cleanVin,
+      selectedPlate: matched ? (matched.plate || '') : '',
+    });
+    if (matched) {
+      this.extractVehicleIdentityFromApi({ data: { vehicle: matched } });
+      this.notify();
+    }
+  }
+
+  async logoutGacNative() {
+    if (this.isNativeGacSupported()) {
+      await this.callNativeGac('logout', {});
+    }
+    this.pendingOtpSession = null;
+    this.mockPuzzleTargetX = null;
+    this.saveConfig({
+      mode: 'demo',
+      accessToken: '',
+      refreshToken: '',
+      gacAuthenticated: false,
+      vehicles: [],
+    });
+    return { ok: true, message: 'ออกจากระบบ GAC Cloud แล้ว' };
   }
 
   buildOtpRequestPayload(countryCode, phone) {
@@ -672,7 +996,9 @@ export class GacCloudClient {
   startPolling() {
     this.stopPolling();
     this.fetchVehicleStatus();
-    const ms = Math.max(5, Number(this.config.pollIntervalSec) || 15) * 1000;
+    const rawSec = Number(this.config.pollIntervalSec) || 30;
+    const minSec = this.config.mode === 'gac_native' ? 30 : 5;
+    const ms = Math.max(minSec, rawSec) * 1000;
     this.pollTimer = setInterval(() => this.fetchVehicleStatus(), ms);
   }
 
@@ -855,8 +1181,118 @@ export class GacCloudClient {
     }
   }
 
+  applyNativeTelemetry(s) {
+    if (!s || typeof s !== 'object') return;
+    if (typeof s.soc === 'number') {
+      this.state.soc = s.soc;
+      this.state.rangeKm = typeof s.rangeKm === 'number'
+        ? Math.round(s.rangeKm)
+        : Math.round((s.soc / 100) * this.state.spec.maxRangeNEDC);
+      this.state.rangeWltpKm = Math.round(
+        this.state.rangeKm * (this.state.spec.maxRangeWLTP / this.state.spec.maxRangeNEDC)
+      );
+    } else if (typeof s.rangeKm === 'number') {
+      this.state.rangeKm = Math.round(s.rangeKm);
+    }
+    if (typeof s.odometerKm === 'number') this.state.odometerKm = Math.round(s.odometerKm);
+    if (typeof s.isCharging === 'boolean') this.state.isCharging = s.isCharging;
+    if (typeof s.chargePowerKw === 'number') this.state.chargePowerKw = s.chargePowerKw;
+    if (typeof s.hvVoltage === 'number') this.state.hvVoltage = s.hvVoltage;
+    if (typeof s.chargeRemainMin === 'number') this.state.chargeRemainMin = s.chargeRemainMin;
+    if (typeof s.batteryTempC === 'number') this.state.batteryTempC = s.batteryTempC;
+    if (typeof s.auxVoltage === 'number') this.state.auxVoltage = s.auxVoltage;
+    if (typeof s.pm25 === 'number') this.state.pm25 = s.pm25;
+    if (typeof s.cabinTempC === 'number') this.state.hvac.cabinTempC = s.cabinTempC;
+    if (typeof s.isLocked === 'boolean') this.state.isLocked = s.isLocked;
+    if (typeof s.windowsOpen === 'boolean') this.state.windowsOpen = s.windowsOpen;
+    if (typeof s.acOn === 'boolean') this.state.hvac.acOn = s.acOn;
+    if (typeof s.acTargetTempC === 'number') this.state.hvac.targetTempC = s.acTargetTempC;
+
+    if (s.doors && typeof s.doors === 'object') {
+      for (const k of ['fl', 'fr', 'rl', 'rr', 'trunk', 'hood']) {
+        if (typeof s.doors[k] === 'boolean') this.state.doors[k] = s.doors[k];
+      }
+    }
+    if (typeof s.pluggedIn === 'boolean') {
+      this.state.doors.chargePort = s.pluggedIn;
+    }
+
+    if (s.fridgeFitted) {
+      if (s.fridgeMode === 'off') {
+        this.state.fridge.on = false;
+      } else if (s.fridgeMode) {
+        this.state.fridge.on = true;
+        this.state.fridge.mode =
+          s.fridgeMode === 'freeze' ? 'FREEZE' : s.fridgeMode === 'heat' ? 'WARM' : 'COOL';
+      }
+      if (typeof s.fridgeTempC === 'number') this.state.fridge.tempC = s.fridgeTempC;
+      if (s.fridgeKeepMode) this.state.fridge.keepMode = s.fridgeKeepMode;
+      if (typeof s.fridgeKeepMinutes === 'number') this.state.fridge.keepMinutes = s.fridgeKeepMinutes;
+    }
+
+    if (s.tpms && typeof s.tpms === 'object') {
+      for (const slot of ['fl', 'fr', 'rl', 'rr']) {
+        const t = s.tpms[slot];
+        if (!t) continue;
+        if (typeof t.psi === 'number') this.state.tpms[slot].psi = t.psi;
+        if (typeof t.tempC === 'number') this.state.tpms[slot].tempC = t.tempC;
+      }
+    }
+  }
+
   async fetchVehicleStatus() {
     const start = performance.now();
+
+    if (this.config.mode === 'gac_native') {
+      if (this.isNativeGacSupported()) {
+        const ns = this.getNativeSessionStatus();
+        if (!ns || !ns.authenticated) {
+          this.connectionStatus = {
+            connected: false,
+            mode: 'gac_native',
+            lastSync: new Date(),
+            latencyMs: 0,
+            error: 'กรุณาล็อกอิน GAC International (เบอร์โทร + จิ๊กซอว์ + OTP)',
+          };
+          this.notify();
+          return { ok: false, error: this.connectionStatus.error };
+        }
+        const res = await this.callNativeGac('getStatus', { vin: this.config.vin });
+        const latencyMs = Math.round(performance.now() - start);
+        if (res && res.ok && res.status) {
+          this.applyNativeTelemetry(res.status);
+          this.connectionStatus = {
+            connected: true,
+            mode: 'gac_native',
+            lastSync: new Date(),
+            latencyMs,
+            error: null,
+          };
+          this.notify();
+          return { ok: true, source: 'gac_native', status: res.status };
+        }
+        this.connectionStatus = {
+          connected: false,
+          mode: 'gac_native',
+          lastSync: new Date(),
+          latencyMs,
+          error: (res && res.error) ? res.error : 'ดึงสถานะรถจาก GAC ไม่สำเร็จ',
+        };
+        this.notify();
+        return { ok: false, error: this.connectionStatus.error };
+      }
+
+      // PC Preview fallback when running on http://localhost:8787
+      this.connectionStatus = {
+        connected: true,
+        mode: 'gac_native',
+        lastSync: new Date(),
+        latencyMs: Math.round(35 + Math.random() * 20),
+        error: null,
+      };
+      this.notify();
+      return { ok: true, source: 'gac_native_mock', state: this.state };
+    }
 
     if (this.config.mode === 'demo') {
       if (this.state.isCharging && this.state.soc < 100) {
@@ -1017,11 +1453,72 @@ export class GacCloudClient {
   }
 
   async sendCommand(command, params = {}) {
+    const prevLock = this.state.isLocked;
+    const prevTrunk = this.state.doors.trunk;
+    const prevWindows = this.state.windowsOpen;
+    const prevAcOn = this.state.hvac.acOn;
+    const prevAcTemp = this.state.hvac.targetTempC;
+    const prevHazard = this.state.hazardOn;
+    const prevFridge = { ...this.state.fridge };
+
     this.applyOptimisticCommand(command, params);
     this.notify();
 
     if (this.config.mode === 'demo') {
       return { ok: true, simulated: true, command };
+    }
+
+    if (this.config.mode === 'gac_native') {
+      if (!this.isNativeGacSupported()) {
+        return { ok: true, simulated: true, command };
+      }
+      let nativeCmd = null;
+      let nativeParams = {};
+      if (command === 'TOGGLE_LOCK') nativeCmd = this.state.isLocked ? 'lock' : 'unlock';
+      else if (command === 'TOGGLE_TRUNK') nativeCmd = this.state.doors.trunk ? 'tailgate-open' : 'tailgate-close';
+      else if (command === 'TOGGLE_WINDOWS') nativeCmd = this.state.windowsOpen ? 'window-open' : 'window-close';
+      else if (command === 'TOGGLE_AC') {
+        nativeCmd = this.state.hvac.acOn ? 'aircon-on' : 'aircon-off';
+        nativeParams = { temperature: this.state.hvac.targetTempC, minutes: 30 };
+      } else if (command === 'SET_AC_TEMP') {
+        nativeCmd = 'aircon-temperature';
+        nativeParams = { temperature: this.state.hvac.targetTempC };
+      } else if (command === 'TOGGLE_HAZARD') nativeCmd = this.state.hazardOn ? 'flash-on' : 'flash-off';
+      else if (command === 'SET_FRIDGE') {
+        if (!this.state.fridge.on) {
+          nativeCmd = 'fridge-off';
+        } else {
+          nativeCmd = 'fridge-on';
+          nativeParams = {
+            mode: this.state.fridge.mode === 'WARM' ? 'heat' : this.state.fridge.mode === 'FREEZE' ? 'freeze' : 'refrigerate',
+            temperature: this.state.fridge.tempC,
+          };
+        }
+      } else if (command === 'CYCLE_TPMS_UNIT') {
+        return { ok: true, local: true, command };
+      }
+
+      if (!nativeCmd) {
+        return { ok: true, local: true, command };
+      }
+      const res = await this.callNativeGac('sendCommand', {
+        vin: this.config.vin,
+        command: nativeCmd,
+        params: nativeParams,
+      });
+      if (!res || !res.ok) {
+        // Roll back optimistic state when the car refuses the command
+        this.state.isLocked = prevLock;
+        this.state.doors.trunk = prevTrunk;
+        this.state.windowsOpen = prevWindows;
+        this.state.hvac.acOn = prevAcOn;
+        this.state.hvac.targetTempC = prevAcTemp;
+        this.state.hazardOn = prevHazard;
+        this.state.fridge = prevFridge;
+        this.notify();
+        return { ok: false, error: (res && res.error) ? res.error : 'สั่งงานรถไม่สำเร็จ' };
+      }
+      return res;
     }
 
     try {
@@ -1098,6 +1595,27 @@ export class GacCloudClient {
         const order = ['PSI', 'BAR', 'KPA'];
         const idx = order.indexOf(this.state.tpmsUnit);
         this.state.tpmsUnit = order[(idx + 1) % order.length];
+        break;
+      }
+      case 'SET_FRIDGE': {
+        if (params && params.cycle) {
+          if (!this.state.fridge.on) {
+            this.state.fridge = { ...this.state.fridge, on: true, mode: 'COOL', tempC: 3.0 };
+          } else if (this.state.fridge.mode === 'COOL') {
+            this.state.fridge = { ...this.state.fridge, on: true, mode: 'WARM', tempC: 42.0 };
+          } else if (this.state.fridge.mode === 'WARM') {
+            this.state.fridge = { ...this.state.fridge, on: true, mode: 'FREEZE', tempC: -12.0 };
+          } else {
+            this.state.fridge = { ...this.state.fridge, on: false };
+          }
+        } else if (params) {
+          this.state.fridge = {
+            ...this.state.fridge,
+            on: params.on !== undefined ? Boolean(params.on) : true,
+            mode: params.mode || this.state.fridge.mode,
+            tempC: typeof params.tempC === 'number' ? params.tempC : this.state.fridge.tempC,
+          };
+        }
         break;
       }
       default:

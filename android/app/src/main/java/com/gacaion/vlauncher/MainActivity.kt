@@ -51,6 +51,8 @@ import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.FutureTask
 import java.util.concurrent.TimeUnit
 
@@ -61,6 +63,11 @@ class MainActivity : Activity() {
 
     lateinit var networkMonitor: NetworkMonitor
         private set
+
+    lateinit var gacNativeClient: GacConnectNativeClient
+        private set
+
+    val gacExecutor: ExecutorService = Executors.newCachedThreadPool()
 
     private lateinit var rootLayout: FrameLayout
     private var bootOverlay: LinearLayout? = null
@@ -263,6 +270,8 @@ class MainActivity : Activity() {
                 }
             }
 
+            gacNativeClient = GacConnectNativeClient(this)
+
             networkMonitor = NetworkMonitor(
                 this,
                 onStatusChanged = { json -> dispatchToWeb("aion-network-changed", json) },
@@ -391,11 +400,14 @@ class MainActivity : Activity() {
         mainHandler.removeCallbacksAndMessages(null)
         MediaPlaybackListenerService.onMediaUpdateListener = null
         if (::networkMonitor.isInitialized) networkMonitor.stop()
+        try {
+            gacExecutor.shutdownNow()
+        } catch (_: Exception) {}
         super.onDestroy()
     }
 
     /** Pushes a JSON payload into the web UI as a window CustomEvent (must be called on the main thread). */
-    private fun dispatchToWeb(eventName: String, json: String) {
+    internal fun dispatchToWeb(eventName: String, json: String) {
         if (!::webView.isInitialized) return
         val js = "window.dispatchEvent(new CustomEvent('$eventName',{detail:JSON.parse(${JSONObject.quote(json)})}));"
         mainHandler.post {
@@ -634,6 +646,7 @@ class AionAndroidBridge(private val activity: MainActivity) {
             put("defaultHome", isDefaultHome)
             put("splitHelper", splitHelperGranted)
             put("mediaListener", mediaListenerGranted)
+            put("gacLogin", activity.gacNativeClient.isAuthenticated())
             put("androidSdkInt", Build.VERSION.SDK_INT)
         }.toString()
     }
@@ -1344,6 +1357,67 @@ class AionAndroidBridge(private val activity: MainActivity) {
                 else -> Settings.ACTION_SETTINGS
             }
             launchFirstWorkingIntent(listOf(Intent(action), Intent(Settings.ACTION_SETTINGS)))
+        }
+    }
+
+    // ==================== Native GAC International Protocol Bridge (wattferry/gac-connect) ====================
+
+    @JavascriptInterface
+    fun isGacNativeSupported(): Boolean = true
+
+    @JavascriptInterface
+    fun getGacSessionStatus(): String = activity.gacNativeClient.getSessionStatusJson()
+
+    @JavascriptInterface
+    fun gacAsyncRequest(requestId: String, action: String, payloadJson: String) {
+        activity.gacExecutor.execute {
+            val resultObj: JSONObject = try {
+                val req = if (payloadJson.isNotBlank()) JSONObject(payloadJson) else JSONObject()
+                when (action) {
+                    "startCaptcha" -> activity.gacNativeClient.startCaptcha(req.optString("region", "TH"))
+                    "requestSms" -> activity.gacNativeClient.requestSms(
+                        req.optString("region", "TH"),
+                        req.optString("phone", ""),
+                        req.optInt("x", 0)
+                    )
+                    "loginSms" -> activity.gacNativeClient.loginSms(
+                        req.optString("region", "TH"),
+                        req.optString("phone", ""),
+                        req.optString("code", "")
+                    )
+                    "listVehicles" -> activity.gacNativeClient.listVehicles()
+                    "getStatus" -> activity.gacNativeClient.getStatus(req.optString("vin", ""))
+                    "sendCommand" -> activity.gacNativeClient.sendCommand(
+                        req.optString("vin", ""),
+                        req.optString("command", ""),
+                        req.optJSONObject("params")
+                    )
+                    "logout" -> {
+                        activity.gacNativeClient.clearSession()
+                        JSONObject().apply {
+                            put("ok", true)
+                            put("message", "ออกจากระบบ GAC Cloud เรียบร้อยแล้ว")
+                        }
+                    }
+                    "sessionStatus" -> JSONObject(activity.gacNativeClient.getSessionStatusJson()).apply {
+                        put("ok", true)
+                    }
+                    else -> JSONObject().apply {
+                        put("ok", false)
+                        put("error", "Unknown native GAC action: $action")
+                    }
+                }
+            } catch (e: Exception) {
+                JSONObject().apply {
+                    put("ok", false)
+                    put("error", e.message ?: "Native GAC bridge error")
+                }
+            }
+            val envelope = JSONObject().apply {
+                put("requestId", requestId)
+                put("result", resultObj)
+            }
+            activity.dispatchToWeb("aion-gac-native-reply", envelope.toString())
         }
     }
 

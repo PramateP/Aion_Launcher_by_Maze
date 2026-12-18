@@ -367,14 +367,14 @@ export const AI_BOX_PERMISSION_STEPS = [
     androidPerm: 'GAC AION CLOUD AUTH (com.aionauto.www)',
     targetScreen: 'หน้าล็อกอินบัญชี GAC AION Cloud (เบอร์โทร + OTP หรือ Access Token)',
     whyNeeded:
-      'ใช้ซิงค์ข้อมูลรถ AION V ของคุณแบบเรียลไทม์ ทั้งแบตเตอรี่ (SoC), ระยะทางวิ่ง, ลมยาง TPMS 4 ล้อ, รุ่นและสีรถจริง',
+      'ใช้ซิงค์ข้อมูลรถ AION V ของคุณแบบเรียลไทม์ (SoC, ระยะทาง, ลมยาง TPMS, ตู้เย็น, ล็อกรถ, แอร์) ผ่านโปรโตคอล GAC International โดยตรงจากกล่อง AI Box',
     howToGrant:
-      'เลือกล็อกอินด้วยเบอร์มือถือ + OTP หรือนำ Access Token + VIN จากแอป AION มาบันทึกในหน้าตั้งค่า GAC Cloud',
+      'ล็อกอินบัญชี AION 3 ขั้นตอน: (1) เลือกประเทศ TH + กรอกเบอร์มือถือ (2) เลื่อนจิ๊กซอว์ Captcha (3) กรอกรหัส SMS OTP',
     wiSteps: [
       'กดปุ่ม "เข้าใจขั้นตอน — เปิดหน้าล็อกอิน GAC AION (WI-09)" เพื่อเปิดหน้าต่างล็อกอิน',
-      'ทางเลือกที่ 1 (เบอร์มือถือ + OTP): เลือกรหัส +66 กรอกเบอร์โทร กด "ขอรับรหัส OTP" แล้วกรอกรหัส OTP เพื่อยืนยัน',
-      'ทางเลือกที่ 2 (Access Token เดิม): สลับแท็บไปที่ "Access Token เดิม" วาง Token + เลขตัวถัง VIN 17 หลัก แล้วกดทดสอบยิง API',
-      'กดบันทึก (และกลับสู่คู่มือ WI) เพื่อเปลี่ยนสถานะ WI-09 เป็นสีเขียวครบทั้ง 9 ขั้นตอน',
+      'เลือกประเทศ 🇹🇭 TH (+66) แล้วกรอกเบอร์มือถือบัญชี AION จากนั้นกด "🧩 เริ่มยืนยันตัวตน (โหลดจิ๊กซอว์)"',
+      'ลากชิ้นจิ๊กซอว์ Captcha ให้ตรงช่อง แล้วกด "📨 ตรวจสอบจิ๊กซอว์และส่ง SMS OTP"',
+      'กรอกรหัส OTP ที่ได้รับทาง SMS แล้วกด "✅ ยืนยัน OTP และเชื่อมต่อรถ" เพื่อเปลี่ยนสถานะ WI-09 เป็นสีเขียว',
     ],
   },
 ];
@@ -392,10 +392,17 @@ export class AndroidBoxBridge {
 
   checkGacLoginStored() {
     try {
+      if (this.isNativeApk && typeof window.AionAndroid.getGacSessionStatus === 'function') {
+        const ns = JSON.parse(window.AionAndroid.getGacSessionStatus());
+        if (ns && ns.authenticated) return true;
+      }
+    } catch (_) {}
+    try {
       const raw = localStorage.getItem('aion_v_gac_config');
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.mode === 'gac_direct' && Boolean(parsed.accessToken)) return true;
+        if (parsed && parsed.mode === 'gac_native' && Boolean(parsed.gacAuthenticated)) return true;
         if (parsed && parsed.mode === 'proxy_bridge' && Boolean(parsed.gacAuthenticated || parsed.accessToken)) return true;
         if (parsed && Boolean(parsed.gacAuthenticated) && parsed.mode !== 'demo') return true;
       }
@@ -1096,7 +1103,7 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '1.1.0';
+    return '1.2.0';
   }
 
   // ==================== Custom 6-Slot Quick Apps Persistence ====================

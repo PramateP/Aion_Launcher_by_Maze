@@ -71,7 +71,7 @@
           <span id="last-sync-text">ซิงค์ล่าสุด เมื่อสักครู่</span>
         </button>
 
-        <span id="app-version-tag" class="version-badge" title="เวอร์ชัน AION V Cockpit Launcher">v1.1.0</span>
+        <span id="app-version-tag" class="version-badge" title="เวอร์ชัน AION V Cockpit Launcher">v1.2.0</span>
 
         <button id="btn-permissions-menu" class="perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
           <span class="perm-shield-icon">🛡️</span>
@@ -251,6 +251,11 @@
               <button class="floating-badge pos-top-right" id="badge-ac-status">
                 <span class="badge-icon">❄️</span>
                 <span id="badge-ac-text">แอร์เปิด 23.0°C</span>
+              </button>
+
+              <button class="floating-badge pos-top-right-sub" id="badge-fridge-status" title="แตะเพื่อสลับโหมดตู้เย็น AION V (แช่เย็น / อุ่น / แช่แข็ง / ปิด)">
+                <span class="badge-icon">🧊</span>
+                <span id="badge-fridge-text">ตู้เย็น แช่เย็น 3°C</span>
               </button>
 
               <button class="floating-badge pos-bottom-left" id="badge-chargeport-status">
@@ -628,25 +633,36 @@
             <button id="tab-btn-gac-token" type="button" class="gac-auth-tab">🔑 Access Token เดิม / VIN</button>
           </div>
 
-          <!-- TAB 1: PHONE + OTP LOGIN -->
+          <!-- TAB 1: NATIVE GAC INTERNATIONAL LOGIN (CAPTCHA + SMS OTP) -->
           <div id="gac-panel-otp" class="gac-login-card">
             <div class="gac-login-head">
               <div>
-                <strong>📱 ล็อกอินบัญชี GAC AION ด้วยเบอร์มือถือ + OTP</strong>
-                <span>กรอกเบอร์ที่ลงทะเบียนกับแอป AION (Thailand/Overseas) เพื่อขอและยืนยันรหัส OTP</span>
+                <strong>🔐 ล็อกอิน GAC / AION International (เข้ารหัส + จิ๊กซอว์ + SMS OTP)</strong>
+                <span id="gac-host-hint">เซิร์ฟเวอร์ไทย: sg-app-api.gac-international.com • sea-public-iov-sdk-access</span>
               </div>
-              <button id="btn-open-official-aion-app" type="button" class="mini-ghost-btn">📱 เปิดแอป AION บนกล่อง</button>
+              <div class="gac-head-btns">
+                <button id="btn-open-official-aion-app" type="button" class="mini-ghost-btn">📱 เปิดแอป AION</button>
+                <button id="btn-gac-logout" type="button" class="mini-ghost-btn danger hidden">🚪 ออกจากระบบ</button>
+              </div>
             </div>
 
+            <div id="gac-session-banner" class="gac-session-banner hidden">
+              <span id="gac-session-info">เชื่อมต่อบัญชี GAC Cloud อยู่แล้ว</span>
+            </div>
+
+            <!-- Step 1: Region + Mobile + Start Captcha -->
             <div class="gac-otp-grid">
               <div class="form-group">
-                <label for="cfg-otp-country">รหัสประเทศ</label>
-                <select id="cfg-otp-country">
-                  <option value="66">+66 (ไทย)</option>
-                  <option value="65">+65 (SG)</option>
-                  <option value="60">+60 (MY)</option>
-                  <option value="62">+62 (ID)</option>
-                  <option value="86">+86 (CN)</option>
+                <label for="cfg-gac-region">ประเทศ / โซนบัญชี</label>
+                <select id="cfg-gac-region">
+                  <option value="TH">🇹🇭 ไทย (+66 • TH)</option>
+                  <option value="SG">🇸🇬 สิงคโปร์ (+65 • SG)</option>
+                  <option value="MY">🇲🇾 มาเลเซีย (+60 • MY)</option>
+                  <option value="ID">🇮🇩 อินโดนีเซีย (+62 • ID)</option>
+                  <option value="PH">🇵🇭 ฟิลิปปินส์ (+63 • PH)</option>
+                  <option value="VN">🇻🇳 เวียดนาม (+84 • VN)</option>
+                  <option value="AU">🇦🇺 ออสเตรเลีย (+61 • AU)</option>
+                  <option value="NZ">🇳🇿 นิวซีแลนด์ (+64 • NZ)</option>
                 </select>
               </div>
               <div class="form-group">
@@ -655,30 +671,53 @@
               </div>
               <div class="form-group otp-req-wrap">
                 <label>&nbsp;</label>
-                <button id="btn-request-otp" type="button" class="secondary-action-btn">📨 ขอรับรหัส OTP</button>
+                <button id="btn-start-captcha" type="button" class="secondary-action-btn">🧩 โหลดจิ๊กซอว์ยืนยัน</button>
               </div>
             </div>
 
-            <div class="gac-otp-grid">
-              <div class="form-group">
-                <label for="cfg-otp-code">รหัส OTP (4-6 หลัก)</label>
-                <input id="cfg-otp-code" type="text" maxlength="8" placeholder="กรอก OTP (บน PC ทดสอบใช้ 123456)" />
+            <!-- Step 2: Interactive Slide Puzzle Captcha -->
+            <div id="gac-puzzle-stage" class="gac-puzzle-stage hidden">
+              <div class="gac-puzzle-canvas-wrap">
+                <img id="gac-puzzle-bg" class="gac-puzzle-bg" alt="GAC Captcha Puzzle" />
+                <img id="gac-puzzle-piece" class="gac-puzzle-piece" alt="Puzzle Piece" />
               </div>
-              <div class="form-group">
-                <label for="cfg-otp-send-ep">Send OTP Endpoint</label>
-                <input id="cfg-otp-send-ep" type="text" placeholder="/app/api/v1/auth/sms/send" />
-              </div>
-              <div class="form-group">
-                <label for="cfg-otp-verify-ep">Verify OTP Endpoint</label>
-                <input id="cfg-otp-verify-ep" type="text" placeholder="/app/api/v1/auth/login/sms" />
+              <div class="gac-puzzle-controls">
+                <div class="gac-puzzle-ctrl-head">
+                  <span>เลื่อนชิ้นจิ๊กซอว์ให้ตรงช่องว่างแล้วกดส่ง OTP</span>
+                  <strong id="gac-puzzle-x-label">X = 0 px</strong>
+                </div>
+                <div class="gac-puzzle-slider-row">
+                  <button id="btn-puzzle-left" type="button" class="nudge-btn" title="ขยับซ้าย 1px">◀</button>
+                  <input id="gac-puzzle-slider" type="range" min="0" max="263" step="1" value="0" />
+                  <button id="btn-puzzle-right" type="button" class="nudge-btn" title="ขยับขวา 1px">▶</button>
+                </div>
+                <div class="gac-puzzle-actions">
+                  <button id="btn-verify-puzzle-sms" type="button" class="primary-action-btn">📨 ตรวจสอบจิ๊กซอว์และส่ง SMS OTP</button>
+                  <button id="btn-puzzle-reload" type="button" class="secondary-action-btn" title="ขอภาพจิ๊กซอว์ใหม่">↻ โหลดใหม่</button>
+                </div>
               </div>
             </div>
 
-            <div class="gac-login-actions">
-              <button id="btn-verify-otp" type="button" class="primary-action-btn">✅ ยืนยัน OTP และล็อกอิน</button>
-              <button id="btn-gac-demo-otp" type="button" class="secondary-action-btn" title="จำลองยืนยัน OTP 123456 เพื่อทดสอบเชื่อมต่อและผ่านขั้นตอน WI-09">🧪 ทดสอบ OTP จำลอง (123456)</button>
+            <!-- Step 3: SMS OTP Verification -->
+            <div class="gac-otp-verify-row">
+              <div class="form-group">
+                <label for="cfg-otp-code">รหัส OTP จาก SMS (4–6 หลัก)</label>
+                <input id="cfg-otp-code" type="text" maxlength="8" placeholder="กรอกรหัส SMS OTP (บน PC ทดสอบใช้ 123456)" />
+              </div>
+              <button id="btn-verify-otp" type="button" class="primary-action-btn">✅ ยืนยัน OTP และเชื่อมต่อรถ</button>
+              <button id="btn-gac-demo-otp" type="button" class="secondary-action-btn" title="ทดสอบล็อกอินจำลองบน PC เพื่อผ่าน WI-09">🧪 ทดสอบจำลอง (PC)</button>
             </div>
-            <p class="otp-note">หมายเหตุ: หากเซิร์ฟเวอร์ GAC Overseas บังคับ Slider Captcha หรือลายเซ็นแอป ให้สลับไปแท็บ "🔑 Access Token เดิม" เพื่อนำ Token จาก Reqable มาวางใช้งานแทนได้ทันที</p>
+
+            <!-- Multi-vehicle selector shown after fetching vehicles -->
+            <div id="gac-vehicle-picker-row" class="gac-vehicle-picker-row hidden">
+              <div class="form-group" style="flex:1;">
+                <label for="cfg-gac-vehicle-select">เลือกรถที่ผูกกับบัญชี AION</label>
+                <select id="cfg-gac-vehicle-select"></select>
+              </div>
+              <button id="btn-refresh-vehicles" type="button" class="secondary-action-btn">🔄 ดึงรายชื่อรถใหม่</button>
+            </div>
+
+            <p class="otp-note">หมายเหตุ: ใน APK จริง ระบบจะเข้ารหัส RSA/AES และเซ็น HMAC-SHA256 กับเซิร์ฟเวอร์ GAC International โดยตรง เมื่อล็อกอินครั้งแรกแอป AION บนมือถืออาจเด้งออก 1 ครั้ง (ล็อกอินแอปมือถือกลับเข้าไปแล้วใช้งานคู่กันได้)</p>
             <div id="cfg-login-result" class="cfg-test-result hidden"></div>
           </div>
 
@@ -689,7 +728,8 @@
                 <label for="cfg-mode">โหมดการเชื่อมต่อข้อมูลรถ</label>
                 <select id="cfg-mode">
                   <option value="demo">โหมดจำลองเสมือนจริง (Demo / ทดสอบระบบครบทุกฟีเจอร์)</option>
-                  <option value="gac_direct">เชื่อมต่อ GAC AION Cloud API โดยตรง (ใช้ Access Token)</option>
+                  <option value="gac_native">เชื่อมต่อ GAC International จริง (Native เข้ารหัส + จิ๊กซอว์ + SMS OTP)</option>
+                  <option value="gac_direct">เชื่อมต่อด้วย Access Token เอง (Manual Endpoint / Reqable)</option>
                   <option value="proxy_bridge">เชื่อมต่อผ่าน Local Proxy / Home Assistant Webhook</option>
                 </select>
               </div>

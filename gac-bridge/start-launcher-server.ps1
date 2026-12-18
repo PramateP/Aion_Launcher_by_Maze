@@ -157,6 +157,7 @@ try {
         if (Test-Path $FullPath -PathType Leaf) {
             $Ext = [System.IO.Path]::GetExtension($FullPath).ToLower()
             $Res.ContentType = if ($MimeTypes.ContainsKey($Ext)) { $MimeTypes[$Ext] } else { "application/octet-stream" }
+            $Res.Headers.Add("Cache-Control", "no-store, no-cache, must-revalidate")
             $Bytes = [System.IO.File]::ReadAllBytes($FullPath)
             $Res.StatusCode = 200
             $Res.ContentLength64 = $Bytes.Length
