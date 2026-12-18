@@ -1198,10 +1198,6 @@ document.querySelectorAll('.stage-tab').forEach((tab) => {
   tab.addEventListener('click', () => switchCarView(tab.dataset.view));
 });
 
-document.getElementById('mini-tpms-glance').addEventListener('click', () => {
-  switchCarView('chassis');
-});
-
 // Floating Badges & Chassis Quick Tap
 document.getElementById('badge-lock-status').addEventListener('click', () => {
   gac.sendCommand('TOGGLE_LOCK');
@@ -1454,9 +1450,8 @@ function renderVehicleTelemetry(state, conn) {
   const cpCircle = document.querySelector('#svg-charge-port circle');
   cpCircle.setAttribute('fill', state.isCharging ? svgSuccessFill : state.doors.chargePort ? svgOpenStroke : svgChargeIdleFill);
 
-  // TPMS 4 Wheels (Full & Mini Glance)
+  // TPMS 4 Wheels (Inside Chassis & TPMS Tab)
   const unit = state.tpmsUnit;
-  document.getElementById('btn-tpms-unit').textContent = `หน่วยวัด: ${unit} (แตะเพื่อเปลี่ยน)`;
   document.querySelectorAll('.tpms-unit').forEach((u) => (u.textContent = unit));
 
   let anyLowTire = false;
@@ -1465,22 +1460,22 @@ function renderVehicleTelemetry(state, conn) {
     const formatted = gac.formatPressure(tire.psi);
     document.getElementById(`tpms-${pos}-val`).textContent = formatted;
     document.getElementById(`tpms-${pos}-temp`).textContent = `${tire.tempC}°C`;
-    document.getElementById(`mini-${pos}`).textContent = formatted;
 
     const low = tire.psi < 31.0;
     if (low) anyLowTire = true;
     document.getElementById(`tpms-card-${pos}`).classList.toggle('warn', low);
   }
-  const miniBadge = document.getElementById('mini-tpms-unit-badge');
-  miniBadge.textContent = anyLowTire ? `ลมยางอ่อน • ${unit}` : `ปกติ • ${unit}`;
+  document.getElementById('btn-tpms-unit').textContent = anyLowTire
+    ? `⚠ ลมยางอ่อน • ${unit} (แตะเปลี่ยน)`
+    : `หน่วยวัด: ${unit} (แตะเพื่อเปลี่ยน)`;
 }
 
 gac.subscribe(renderVehicleTelemetry);
 gac.startPolling();
 
 // ==================== GPS SPEEDOMETER, DRIVE SIMULATOR & TRIP A / TRIP B ====================
-const MAX_GAUGE_SPEED = 180; // km/h full 240-deg sweep (402px circumference arc)
-const ARC_MAX_LEN = 402;
+const MAX_GAUGE_SPEED = 180; // km/h full 240-deg sweep (r=48 -> 201px arc of 302px circumference)
+const ARC_MAX_LEN = 201;
 
 let tripData = androidBridge.loadTripData();
 let lastGpsFix = null;
@@ -1669,7 +1664,7 @@ function headingToCompass(deg) {
 function updateSpeedometerUI(kmh, heading = 0, powerKw = 0) {
   const clamped = Math.max(0, Math.min(MAX_GAUGE_SPEED, kmh));
   const arcLen = (clamped / MAX_GAUGE_SPEED) * ARC_MAX_LEN;
-  document.getElementById('speedo-arc').setAttribute('stroke-dasharray', `${arcLen.toFixed(1)} 603`);
+  document.getElementById('speedo-arc').setAttribute('stroke-dasharray', `${arcLen.toFixed(1)} 302`);
   document.getElementById('speed-value').textContent = Math.round(kmh);
   document.getElementById('compass-badge').textContent = headingToCompass(heading);
   document.getElementById('power-kw-val').textContent = powerKw.toFixed(1);
@@ -1680,10 +1675,219 @@ function updateSpeedometerUI(kmh, heading = 0, powerKw = 0) {
   renderTripUI();
 }
 
+// ==================== CENTER GOOGLE MAPS NAVIGATION CONTROLLER ====================
+const mapState = {
+  lat: 13.7563,
+  lng: 100.5018,
+  hasGps: false,
+  query: '',
+  routeMode: false,
+  fullscreen: false,
+};
+
+function buildGoogleMapsEmbedUrl() {
+  if (mapState.query && mapState.routeMode) {
+    return `https://maps.google.com/maps?saddr=${mapState.lat.toFixed(5)},${mapState.lng.toFixed(5)}&daddr=${encodeURIComponent(mapState.query)}&hl=th&output=embed`;
+  }
+  if (mapState.query) {
+    return `https://maps.google.com/maps?q=${encodeURIComponent(mapState.query)}&hl=th&z=15&output=embed`;
+  }
+  return `https://maps.google.com/maps?q=${mapState.lat.toFixed(5)},${mapState.lng.toFixed(5)}&hl=th&z=14&output=embed`;
+}
+
+function refreshCenterMapsView(reloadIframe = true) {
+  const iframe = document.getElementById('maps-embed-iframe');
+  const offlineBox = document.getElementById('maps-offline-fallback');
+  const offlineCoords = document.getElementById('maps-offline-coords');
+  const offlineDest = document.getElementById('maps-offline-dest');
+  const statusEl = document.getElementById('maps-nav-status');
+  const clearBtn = document.getElementById('btn-maps-clear');
+  const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+
+  if (clearBtn) {
+    clearBtn.classList.toggle('hidden', !mapState.query);
+  }
+
+  if (offlineBox) {
+    offlineBox.classList.toggle('hidden', isOnline);
+  }
+  if (offlineCoords) {
+    offlineCoords.textContent = `พิกัดรถล่าสุด: ${mapState.lat.toFixed(4)}° N, ${mapState.lng.toFixed(4)}° E`;
+  }
+  if (offlineDest) {
+    offlineDest.textContent = mapState.query
+      ? `จุดหมายที่เลือก: "${mapState.query}" (เปิดในแอป Google Maps ได้ทันที)`
+      : 'กำลังรอสัญญาณอินเทอร์เน็ตสำหรับแผนที่เว็บ';
+  }
+
+  if (statusEl) {
+    if (!isOnline) {
+      statusEl.textContent = mapState.query
+        ? `📡 ออฟไลน์ • จุดหมาย "${mapState.query}" (${mapState.lat.toFixed(4)}, ${mapState.lng.toFixed(4)})`
+        : `📡 ออฟไลน์ • พิกัดล่าสุด (${mapState.lat.toFixed(4)}, ${mapState.lng.toFixed(4)})`;
+    } else if (mapState.query && mapState.routeMode) {
+      statusEl.textContent = `🧭 เส้นทางนำทางไปยัง "${mapState.query}"`;
+    } else if (mapState.query) {
+      statusEl.textContent = `🔎 แสดงจุดหมายบนแผนที่: "${mapState.query}"`;
+    } else {
+      const srcLabel = mapState.hasGps ? 'พิกัด GPS รถปัจจุบัน' : 'พิกัดกรุงเทพฯ';
+      statusEl.textContent = `📍 พร้อมนำทาง • ${srcLabel} (${mapState.lat.toFixed(4)}, ${mapState.lng.toFixed(4)})`;
+    }
+  }
+
+  if (reloadIframe && iframe && isOnline) {
+    iframe.setAttribute('src', buildGoogleMapsEmbedUrl());
+  }
+}
+
+(function initCenterMapsController() {
+  const zoneEl = document.getElementById('maps-center-zone');
+  const formEl = document.getElementById('maps-search-form');
+  const inputEl = document.getElementById('maps-search-input');
+  const clearBtn = document.getElementById('btn-maps-clear');
+  const chipBtns = document.querySelectorAll('.maps-chip-btn');
+  const myLocBtn = document.getElementById('btn-maps-my-loc');
+  const routeBtn = document.getElementById('btn-maps-route-nav');
+  const expandBtn = document.getElementById('btn-maps-expand');
+  const embedNativeBtn = document.getElementById('btn-maps-embed-native');
+  const openAppBtn = document.getElementById('btn-maps-open-app');
+  const offlineOpenBtn = document.getElementById('btn-maps-offline-open');
+  const stageFrame = document.getElementById('maps-stage-frame');
+
+  function runMapSearch(rawQuery, route = false) {
+    const q = String(rawQuery || '').trim();
+    mapState.query = q;
+    mapState.routeMode = Boolean(route && q);
+    if (inputEl && inputEl.value !== q) inputEl.value = q;
+    chipBtns.forEach((b) => {
+      b.classList.toggle('active', Boolean(q) && b.dataset.mapQuery === q);
+    });
+    refreshCenterMapsView(true);
+  }
+
+  if (formEl) {
+    formEl.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const q = inputEl ? inputEl.value.trim() : '';
+      if (!q) {
+        runMapSearch('', false);
+        showToast('รีเซ็ตแผนที่กลับไปยังตำแหน่งปัจจุบันแล้ว');
+        return;
+      }
+      runMapSearch(q, false);
+      showToast(`ค้นหา "${q}" บนแผนที่ Google Maps แล้ว`);
+    });
+  }
+
+  if (clearBtn) {
+    clearBtn.addEventListener('click', () => {
+      runMapSearch('', false);
+      showToast('ล้างจุดหมายและกลับสู่พิกัดปัจจุบันแล้ว');
+    });
+  }
+
+  chipBtns.forEach((chip) => {
+    chip.addEventListener('click', () => {
+      const q = chip.dataset.mapQuery || '';
+      runMapSearch(q, false);
+      showToast(`ค้นหา "${q}" ใกล้ตำแหน่งรถแล้ว`);
+    });
+  });
+
+  if (myLocBtn) {
+    myLocBtn.addEventListener('click', () => {
+      runMapSearch('', false);
+      if ('geolocation' in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            mapState.lat = pos.coords.latitude;
+            mapState.lng = pos.coords.longitude;
+            mapState.hasGps = true;
+            refreshCenterMapsView(true);
+            showToast('ปรับแผนที่มาที่พิกัด GPS รถปัจจุบันแล้ว');
+          },
+          () => {
+            refreshCenterMapsView(true);
+            showToast('แสดงแผนที่ตำแหน่งอ้างอิงปัจจุบันแล้ว');
+          },
+          { timeout: 3500 }
+        );
+      } else {
+        refreshCenterMapsView(true);
+      }
+    });
+  }
+
+  if (routeBtn) {
+    routeBtn.addEventListener('click', () => {
+      const typed = inputEl ? inputEl.value.trim() : '';
+      const q = typed || mapState.query;
+      if (!q) {
+        if (inputEl) inputEl.focus();
+        showToast('กรุณาพิมพ์จุดหมายหรือเลือกหมวดด้านบนก่อนเริ่มนำทาง');
+        return;
+      }
+      runMapSearch(q, true);
+      if (androidBridge.isNativeApk) {
+        const res = androidBridge.launchMapsFullscreen({ query: q, startNavigation: true });
+        if (res && res.message) showToast(res.message);
+      } else {
+        showToast(`แสดงเส้นทางนำทางไปยัง "${q}" บนแผนที่แล้ว`);
+      }
+    });
+  }
+
+  if (expandBtn && zoneEl) {
+    expandBtn.addEventListener('click', () => {
+      mapState.fullscreen = !mapState.fullscreen;
+      zoneEl.classList.toggle('maps-fullscreen-mode', mapState.fullscreen);
+      expandBtn.textContent = mapState.fullscreen ? '✕ ย่อจอ' : '⛶ เต็มจอ';
+      expandBtn.title = mapState.fullscreen ? 'ย่อแผนที่กลับสู่เลย์เอาต์ 3 คอลัมน์' : 'ขยายแผนที่เต็มหน้าจอ';
+    });
+  }
+
+  if (embedNativeBtn && stageFrame) {
+    embedNativeBtn.addEventListener('click', () => {
+      const rect = stageFrame.getBoundingClientRect();
+      const q = (inputEl ? inputEl.value.trim() : '') || mapState.query;
+      const res = androidBridge.launchMapsInBounds(rect, {
+        query: q,
+        startNavigation: mapState.routeMode,
+      });
+      if (res && res.message) {
+        showToast(res.message);
+      }
+    });
+  }
+
+  const handleOpenApp = () => {
+    const q = (inputEl ? inputEl.value.trim() : '') || mapState.query;
+    const res = androidBridge.launchMapsFullscreen({
+      query: q,
+      startNavigation: Boolean(q && mapState.routeMode),
+    });
+    if (res && res.message) showToast(res.message);
+  };
+  if (openAppBtn) openAppBtn.addEventListener('click', handleOpenApp);
+  if (offlineOpenBtn) offlineOpenBtn.addEventListener('click', handleOpenApp);
+
+  window.addEventListener('online', () => refreshCenterMapsView(true));
+  window.addEventListener('offline', () => refreshCenterMapsView(false));
+  refreshCenterMapsView(false);
+})();
+
 // Start real GPS watcher (works automatically on Android AI Box!)
 if ('geolocation' in navigator) {
   navigator.geolocation.watchPosition(
     (pos) => {
+      mapState.lat = pos.coords.latitude;
+      mapState.lng = pos.coords.longitude;
+      if (!mapState.hasGps) {
+        mapState.hasGps = true;
+        refreshCenterMapsView(!mapState.query);
+      } else {
+        refreshCenterMapsView(false);
+      }
       if (speedState.simRunning) return;
       const mps = pos.coords.speed;
       const kmh = typeof mps === 'number' && mps > 0 ? mps * 3.6 : 0;

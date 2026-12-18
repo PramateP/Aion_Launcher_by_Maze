@@ -1,6 +1,9 @@
-# AION V Cockpit Launcher v1.2.0 (GAC Cloud Edition)
+# AION V Cockpit Launcher v1.3.0 (GAC Cloud Edition)
 
-Custom **Android AI Box Home Launcher** (Material Design 3 Light & Dark) ออกแบบเฉพาะสำหรับหน้าจอกลางแนวนอน **14.6 นิ้ว** ของรถยนต์ไฟฟ้า **GAC AION V** ในประเทศไทย (**RHD Locked — พวงมาลัยขวาถาวร**) เชื่อมต่อตรงกับเซิร์ฟเวอร์ **GAC / AION International** (อ้างอิงโปรโตคอลจาก `wattferry/gac-connect`) พร้อมฟีเจอร์หลักครบชุดสำหรับใช้งานจริงบนกล่อง Android AI Box:
+Custom **Android AI Box Home Launcher** (Material Design 3 Light & Dark) ออกแบบเฉพาะสำหรับหน้าจอกลางแนวนอน **14.6 นิ้ว** ของรถยนต์ไฟฟ้า **GAC AION V** ในประเทศไทย (**RHD Locked — เลย์เอาต์ 3 คอลัมน์ `24% | 48% | 28%`**) ซ้ายคุมเพลง/แอป • กลาง **Google Maps เต็มพื้นที่** • ขวา **มาตรวัดความเร็ว GPS + สถานะรถ/TPMS + แบตเตอรี่ + Trip A/B** เชื่อมต่อตรงกับ **GAC / AION International** (`wattferry/gac-connect` protocol):
+
+- **Center Full-Area Google Maps Navigation**: คอลัมน์กลางเป็นหน้าต่างนำทาง Google Maps พร้อมช่องค้นหา, ปุ่มหมวดหมู่ด่วน (สถานีชาร์จ EV / จุดพักรถ / คาเฟ่), ปุ่ม **⛶ เต็มจอ**, ปุ่ม **📌 ฝัง Maps** (ส่งพิกัดขอบเขต `ActivityOptions.setLaunchBounds` / Freeform บน Android AI Box พร้อม Fallback เปิดแอปเต็มจอเมื่อเฟิร์มแวร์ล็อก Multi-Window) และหน้าจอ Offline GPS Fallback
+- **Merged Right RHD Telemetry Column**: รวม **มาตรวัดความเร็ว GPS + kW** ด้านบนสุด, แท็บ **มุมมองรถจริง / โครงสร้าง & ลมยาง TPMS** (ตัดการ์ดลมยางซ้ำซ้อนออก), **แบตเตอรี่แบบกระชับ** และ **Trip A / Trip B** ด้านล่างสุด ใกล้มือคนขับฝั่งขวา
 
 - **Native GAC International Login (Captcha + SMS OTP)**: เข้ารหัส RSA+AES และเซ็น HMAC-SHA256 บน Kotlin โดยตรง รองรับหน้าจอ **เลื่อนจิ๊กซอว์ Captcha** + กรอก **SMS OTP** สำหรับบัญชีไทย (`TH • +66 • sg-app-api.gac-international.com`) พร้อม **ควบคุมตู้เย็น AION V** (แช่เย็น / อุ่น / แช่แข็ง / ปิด), ดึงแบตเตอรี่/ลมยาง TPMS/ประตู/แอร์ และสลับใช้ Access Token เดิมได้ด้วย
 - **9-Step AI Box Setup Wizard (`WI-01` – `WI-09`)**: มีขั้นตอนปลดล็อก **Restricted Settings** (`App Info -> ⋮ -> Allow restricted settings` สำหรับ Android 13+) ใน `WI-02` ก่อนขอ Accessibility / Overlay / Media Listener พร้อมปุ่มกระโดดตรงไปหน้าตั้งค่าระบบและขั้นตอน **GAC Login (`WI-09`)**
@@ -17,7 +20,7 @@ Custom **Android AI Box Home Launcher** (Material Design 3 Light & Dark) ออ�
 
 ## โครงสร้างโปรเจกต์
 
-- `web/` — หน้าจอ Cockpit HMI Material Design 3 (มุมมองรถ 3D + ลมยาง TPMS 4 ล้อ, แบตเตอรี่ Magazine Battery 2.0, **Trip A / Trip B + Trip Archive**, มาตรวัดความเร็ว GPS, สภาพอากาศสด, **Real Media Widget + Volume**, **Custom Quick Apps 6 ช่อง**, Split-Screen Presets และ App Drawer พร้อมเมนู Long-Press)
+- `web/` — หน้าจอ Cockpit HMI 3 คอลัมน์ (`24% | 48% | 28%`) Material Design 3: ซ้าย (Media + Split + Quick Apps), กลาง (**Interactive Google Maps + Fullscreen + Native Bounds**), ขวา (**GPS Speedo + มุมมองรถ 3D/TPMS + แบต + Trip A/B**)
 - `gac-bridge/start-launcher-server.ps1` — เซิร์ฟเวอร์จำลองบน Windows และตัวกลาง CORS Proxy สำหรับยิงทดสอบ API ไปยังคลาวด์ของ GAC (ทำงานได้ทันทีบน Windows โดยไม่ต้องลง Node.js หรือ Python)
 - `android/` — โปรเจกต์ Native Android Home Launcher (Kotlin + WebView Bridge `window.AionAndroid`) ลงทะเบียนเป็น `android.intent.category.HOME` สำหรับตั้งเป็นหน้าโฮมหลักของ CarlinKit / Ottocast AI Box
 - `.github/workflows/build-apk.yml` — ระบบ Build ไฟล์ `.apk` อัตโนมัติบนคลาวด์ของ GitHub Actions (ไม่ต้องติดตั้ง Android Studio ลงเครื่อง)
@@ -54,13 +57,13 @@ powershell -ExecutionPolicy Bypass -File .\gac-bridge\start-launcher-server.ps1 
 ## 3. วิธีแปลงเป็นไฟล์ `.apk` เพื่อติดตั้งลง Android AI Box (CarlinKit / Ottocast)
 
 ### วิธีที่ A: Build `.apk` ในคลิกเดียวบนเครื่องของคุณ (ไม่ต้องลง Android Studio)
-- หากคุณแก้ไขหน้าจอในโฟลเดอร์ `web/` แล้วต้องการสร้างไฟล์ `.apk` ใหม่ สามารถดับเบิลคลิกไฟล์ **`Build_APK.bat`** ได้ทันที ระบบจะคอมไพล์และอัปเดตไฟล์ `AION-V-Cockpit-Launcher-v1.2.0.apk` ให้อัตโนมัติ
+- หากคุณแก้ไขหน้าจอในโฟลเดอร์ `web/` แล้วต้องการสร้างไฟล์ `.apk` ใหม่ สามารถดับเบิลคลิกไฟล์ **`Build_APK.bat`** ได้ทันที ระบบจะคอมไพล์และอัปเดตไฟล์ `AION-V-Cockpit-Launcher-v1.3.0.apk` ให้อัตโนมัติ
 
 ### วิธีที่ B: Build `.apk` ฟรีบน GitHub Actions
 1. อัปโหลดโฟลเดอร์โปรเจกต์ `MazeLauncher` ทั้งหมดขึ้น GitHub Repository (แบบ Private ก็ได้)
 2. ไปที่แท็บ **Actions** บน GitHub -> เลือก Workflow **`Build AION V Android AI Box Launcher APK`** -> กด **Run workflow**
 3. รอประมาณ 2 นาที ดาวน์โหลดไฟล์ **`AION-V-Cockpit-Launcher-APK`** (ข้างในจะมี `app-debug.apk`)
-4. นำไฟล์ `AION-V-Cockpit-Launcher-v1.2.0.apk` (หรือ `app-debug.apk`) ใส่ Flash Drive หรือติดตั้งผ่าน ADB ลง **Android AI Box** บนรถ Aion V แล้วเปิดแอป
+4. นำไฟล์ `AION-V-Cockpit-Launcher-v1.3.0.apk` (หรือ `app-debug.apk`) ใส่ Flash Drive หรือติดตั้งผ่าน ADB ลง **Android AI Box** บนรถ Aion V แล้วเปิดแอป
 5. เมื่อเปิดแอปครั้งแรก หน้าต่าง **ตั้งค่าสิทธิ์กล่อง AI Box 9 ขั้นตอน (`WI-01` ถึง `WI-09`)** จะแสดงขึ้นมาให้อ่าน WI ก่อนกดตั้งค่า:
    - **`WI-01` (`ACCESS_FINE_LOCATION`)**: พิกัด GPS ความแม่นยำสูง สำหรับ Trip A/B, มาตรวัดความเร็ว และสภาพอากาศ
    - **`WI-02` (Restricted Settings Unlock — Android 13+)**: ปลดล็อกเมนู **Allow restricted settings** (`App Info -> ⋮`) เพื่อให้เปิด Accessibility, Overlay และ Notification Listener ได้

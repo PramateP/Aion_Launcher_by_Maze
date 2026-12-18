@@ -1103,7 +1103,73 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '1.2.0';
+    return '1.3.0';
+  }
+
+  // ==================== Google Maps Embedded Bounds & Fullscreen Launch ====================
+
+  isGoogleMapsInstalled() {
+    if (this.isNativeApk && typeof window.AionAndroid.isGoogleMapsInstalled === 'function') {
+      try {
+        return Boolean(window.AionAndroid.isGoogleMapsInstalled());
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  launchMapsInBounds(rect, { query = '', startNavigation = false } = {}) {
+    const cleanQuery = String(query || '').trim();
+    if (
+      this.isNativeApk &&
+      typeof window.AionAndroid.launchMapsInCenterBounds === 'function' &&
+      rect
+    ) {
+      try {
+        const raw = window.AionAndroid.launchMapsInCenterBounds(
+          Math.round(rect.left || 0),
+          Math.round(rect.top || 0),
+          Math.round(rect.right || 0),
+          Math.round(rect.bottom || 0),
+          Number(window.devicePixelRatio) || 1,
+          cleanQuery,
+          Boolean(startNavigation)
+        );
+        return JSON.parse(raw);
+      } catch (e) {
+        return { ok: false, mode: 'error', message: String(e) };
+      }
+    }
+    return {
+      ok: true,
+      mock: true,
+      mode: 'web_interactive',
+      message: 'โหมดพรีวิว PC: แสดงแผนที่ Interactive บนคอลัมน์กลาง (บนกล่อง AI Box จริงจะเปิด Google Maps ลงกรอบกลางนี้)',
+    };
+  }
+
+  launchMapsFullscreen({ query = '', startNavigation = false } = {}) {
+    const cleanQuery = String(query || '').trim();
+    if (this.isNativeApk && typeof window.AionAndroid.launchMapsFullscreen === 'function') {
+      try {
+        const raw = window.AionAndroid.launchMapsFullscreen(cleanQuery, Boolean(startNavigation));
+        return JSON.parse(raw);
+      } catch (e) {
+        return { ok: false, mode: 'error', message: String(e) };
+      }
+    }
+    const url = cleanQuery
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(cleanQuery)}`
+      : 'https://maps.google.com/';
+    try {
+      window.open(url, '_blank', 'noopener,noreferrer');
+    } catch (_) {}
+    return {
+      ok: true,
+      mock: true,
+      mode: 'web_new_tab',
+      url,
+      message: cleanQuery ? `เปิด Google Maps ค้นหา "${cleanQuery}" บนแท็บใหม่แล้ว` : 'เปิด Google Maps เต็มหน้าต่างบนแท็บใหม่แล้ว',
+    };
   }
 
   // ==================== Custom 6-Slot Quick Apps Persistence ====================

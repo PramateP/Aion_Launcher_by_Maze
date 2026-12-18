@@ -844,11 +844,11 @@ button, input, select {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: 340px minmax(460px, 1fr) 320px;
+  grid-template-columns: minmax(286px, 24fr) minmax(440px, 48fr) minmax(336px, 28fr);
   gap: 12px;
 }
 
-/* Fixed Thailand RHD layout: Media/Apps Left | Vehicle Center | Driver Speedo Right */
+/* Fixed Thailand RHD layout: Apps/Media Left (~24%) | Google Maps Center (~48%) | Telemetry Right (~28%) */
 .panel-card {
   background: var(--md-surface-low);
   border: 1px solid var(--md-outline-variant);
@@ -1352,10 +1352,509 @@ button, input, select {
   line-height: 1.15;
 }
 
-/* ==================== ZONE 2: CENTER AION V DIGITAL TWIN ==================== */
-.vehicle-center-zone {
+/* ==================== ZONE 2: CENTER GOOGLE MAPS NAVIGATION ==================== */
+.maps-center-zone {
+  gap: 8px;
+  padding: 12px;
+}
+
+.maps-center-zone.maps-fullscreen-mode {
+  position: fixed;
+  inset: 10px;
+  z-index: 95;
+  border-radius: var(--radius-xl);
+  box-shadow: var(--md-elevation-3);
+}
+
+.maps-toolbar-top {
+  display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  flex-wrap: nowrap;
+}
+
+.maps-search-form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.maps-search-form input[type="text"] {
+  flex: 1;
+  min-width: 0;
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-size: 0.78rem;
+  outline: none;
+}
+
+[data-theme="light"] .maps-search-form input[type="text"] {
+  background: var(--md-surface-low);
+}
+
+.maps-search-form input[type="text"]:focus {
+  border-color: var(--md-primary);
+}
+
+.maps-window-actions,
+.maps-footer-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.maps-tool-btn {
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-high);
+  color: var(--md-on-surface);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.16s ease, background-color 0.16s ease;
+}
+
+.maps-tool-btn:hover {
+  border-color: var(--md-primary);
+}
+
+.maps-tool-btn.primary {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  border-color: transparent;
+}
+
+.maps-tool-btn.primary-tonal {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-color: transparent;
+}
+
+.maps-tool-btn.icon-only {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+}
+
+.maps-quick-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.maps-quick-chips::-webkit-scrollbar {
+  display: none;
+}
+
+.maps-chip-btn {
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+  color: var(--md-on-surface-variant);
+  font-size: 0.7rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .maps-chip-btn {
+  background: var(--md-surface-low);
+}
+
+.maps-chip-btn:hover,
+.maps-chip-btn.active {
+  border-color: var(--md-primary);
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.maps-stage-frame {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-stage-bg);
+}
+
+.maps-embed-iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+.maps-offline-fallback {
+  position: absolute;
+  inset: 0;
+  background: var(--md-surface-low);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 10px;
+  padding: 20px;
+}
+
+.maps-offline-badge {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: var(--md-warning-container);
+  color: var(--md-on-warning-container);
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.maps-offline-fallback h3 {
+  font-size: 0.96rem;
+  color: var(--md-on-surface);
+}
+
+.maps-offline-fallback p {
+  font-family: var(--font-num);
+  font-size: 0.78rem;
+  color: var(--md-on-surface-variant);
+}
+
+.maps-nav-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 14px;
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+}
+
+[data-theme="light"] .maps-nav-footer {
+  background: var(--md-surface-low);
+}
+
+.maps-status-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.maps-live-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--md-success);
+  flex-shrink: 0;
+}
+
+.maps-nav-status {
+  font-size: 0.74rem;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ==================== ZONE 3: RIGHT RHD TELEMETRY & DRIVER HUD ==================== */
+.vehicle-telemetry-zone {
+  gap: 8px;
+  padding: 10px 12px;
+  justify-content: space-between;
+}
+
+.driver-speedo-compact {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  border-radius: 16px;
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  flex-shrink: 0;
+}
+
+[data-theme="light"] .driver-speedo-compact {
+  background: var(--md-surface-low);
+}
+
+.speedo-mini-ring {
+  position: relative;
+  width: 92px;
+  height: 86px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.speedo-svg-compact {
+  width: 92px;
+  height: 92px;
+}
+
+.speedo-mini-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding-top: 6px;
+}
+
+.speed-digits-compact {
+  font-family: var(--font-num);
+  font-size: 2.05rem;
+  font-weight: 700;
+  line-height: 0.95;
+  color: var(--md-on-surface);
+}
+
+.speed-unit-compact {
+  font-family: var(--font-num);
+  font-size: 0.56rem;
+  letter-spacing: 0.12em;
+  color: var(--md-on-surface-variant);
+}
+
+.speedo-right-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.speedo-meta-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.speedo-right-meta .compass-pill {
+  margin-bottom: 0;
+  font-size: 0.68rem;
+  padding: 2px 8px;
+}
+
+.power-output-pill.compact {
+  margin-top: 0;
+  align-self: flex-start;
+  font-size: 0.7rem;
+  padding: 2px 9px;
+}
+
+.gps-sub.compact {
+  font-size: 0.65rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vehicle-compact-stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vehicle-stage-header.compact {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.vehicle-stage-header.compact .title-with-logo {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vehicle-stage-header.compact .model-title-row {
+  gap: 6px;
+  margin-top: 0;
+}
+
+.vehicle-stage-header.compact .official-model-logo {
+  height: 14px;
+}
+
+.vehicle-stage-header.compact .car-model-title {
+  font-size: 0.94rem;
+}
+
+.vehicle-stage-header.compact .visual-source-chip {
+  font-size: 0.62rem;
+  padding: 1px 8px;
+  align-self: flex-start;
+}
+
+.vehicle-stage-header.compact .stage-tab {
+  padding: 4px 9px;
+  font-size: 0.68rem;
+}
+
+.vehicle-compact-stage .hero-car-frame {
+  padding: 12px 10px 46px;
+}
+
+.vehicle-compact-stage .hero-car-img {
+  max-height: 165px;
+}
+
+.vehicle-compact-stage .floating-badge {
+  padding: 4px 9px;
+  font-size: 0.65rem;
+  gap: 5px;
+}
+
+.vehicle-compact-stage .pos-top-left { top: 8px; left: 8px; }
+.vehicle-compact-stage .pos-top-right { top: 8px; right: 8px; }
+.vehicle-compact-stage .pos-top-right-sub { top: 38px; right: 8px; }
+.vehicle-compact-stage .pos-bottom-left { bottom: 38px; left: 8px; }
+.vehicle-compact-stage .pos-bottom-right { bottom: 38px; right: 8px; }
+
+.vehicle-compact-stage .car-visual-toolbar {
+  bottom: 6px;
+  gap: 6px;
+  padding: 3px 8px;
+  max-width: calc(100% - 16px);
+}
+
+.vehicle-compact-stage .angle-btn {
+  white-space: nowrap;
+  padding: 2px 7px;
+  font-size: 0.62rem;
+}
+
+.vehicle-compact-stage .color-swatches-bar {
+  gap: 4px;
+}
+
+.vehicle-compact-stage .color-dot-btn {
+  width: 14px;
+  height: 14px;
+}
+
+.vehicle-compact-stage .chassis-tpms-layout {
+  grid-template-columns: 92px minmax(88px, 1fr) 92px;
+  padding: 6px 8px;
+  gap: 6px;
+}
+
+.vehicle-compact-stage .tpms-card {
+  padding: 6px 8px;
+  border-radius: 12px;
+}
+
+.vehicle-compact-stage .tpms-pos {
+  font-size: 0.64rem;
+}
+
+.vehicle-compact-stage .tpms-val-row strong {
+  font-size: 1.12rem;
+}
+
+.vehicle-compact-stage .tpms-temp-row {
+  font-size: 0.64rem;
+}
+
+.vehicle-compact-stage .topdown-svg {
+  max-height: 175px;
+}
+
+.vehicle-compact-stage .tpms-unit-toggle {
+  font-size: 0.62rem;
+  padding: 2px 8px;
+}
+
+.battery-telemetry-bar.compact {
+  padding: 8px 11px;
+  border-radius: 16px;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.battery-telemetry-bar.compact .soc-number,
+.battery-telemetry-bar.compact .range-number {
+  font-size: 1.42rem;
+}
+
+.battery-telemetry-bar.compact .bat-label,
+.battery-telemetry-bar.compact .wltp-sub,
+.battery-telemetry-bar.compact .bat-sub-metrics {
+  font-size: 0.66rem;
+}
+
+.trip-computer-dock.compact-right {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.trip-cards-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.trip-computer-dock.compact-right .trip-card {
+  padding: 6px 8px;
+  border-radius: 13px;
+}
+
+.trip-computer-dock.compact-right .trip-badge {
+  font-size: 0.6rem;
+  padding: 1px 6px;
+}
+
+.trip-computer-dock.compact-right .trip-meta {
+  font-size: 0.6rem;
+}
+
+.trip-computer-dock.compact-right .trip-dist-value {
+  font-size: 1.08rem;
+}
+
+.trip-computer-dock.compact-right .trip-dist-unit {
+  font-size: 0.64rem;
+}
+
+.trip-computer-dock.compact-right .trip-mini-btn {
+  padding: 3px 6px;
+  font-size: 0.62rem;
+}
+
+.trip-history-btn.compact-bar {
+  min-width: 0;
+  width: 100%;
+  flex-direction: row;
+  justify-content: center;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 12px;
 }
 
 .vehicle-stage-header {
@@ -3627,6 +4126,20 @@ button, input, select {
 
 /* Responsive compact topbar & grid for Carlinkit 1280x720 DP / 1366px screens */
 @media (max-width: 1420px) {
+  .panel-card {
+    padding: 10px;
+  }
+  .media-card {
+    padding: 10px;
+  }
+  .media-btn {
+    width: 32px;
+    height: 32px;
+  }
+  .media-btn.play-primary {
+    width: 38px;
+    height: 38px;
+  }
   .hud-topbar {
     padding: 0 10px;
     gap: 6px;
@@ -3654,9 +4167,9 @@ button, input, select {
 
 @media (max-width: 1260px) {
   .cockpit-grid {
-    grid-template-columns: 295px minmax(380px, 1fr) 275px;
+    grid-template-columns: minmax(250px, 24fr) minmax(420px, 48fr) minmax(290px, 28fr);
   }
-  .speed-digits {
-    font-size: 2.9rem;
+  .speed-digits-compact {
+    font-size: 1.85rem;
   }
 }

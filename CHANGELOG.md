@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [1.3.0] - 2026-12-18
+
+### Added & Changed
+- **3-Column 14.6" RHD Cockpit Layout (`24% | 48% | 28%`)**:
+  - **Left Column (~24%)**: Retained Media Player (Spotify / YT Music + Volume), Split-Screen Presets, and 6-slot Quick Apps.
+  - **Center Column (~48% — Full-Area Google Maps)**: Added interactive Google Maps navigation workspace with destination search, quick POIs (`⚡ ชาร์จ EV`, `⛽ จุดพักรถ`, `☕ คาเฟ่`, `🏥 โรงพยาบาล`, `🏠 กลับบ้าน`), GPS recenter, turn-by-turn route preview, Fullscreen toggle (`⛶ เต็มจอ`), Offline GPS Radar fallback, and Android Native Bridge (`isGoogleMapsInstalled`, `launchMapsInCenterBounds`, `launchMapsFullscreen`) using Freeform/LaunchBounds with automatic fullscreen fallback when AI Box OEM ROMs lock Freeform mode.
+  - **Right Column (~28% — Driver RHD Telemetry Stack)**: Consolidated GPS Speedometer + kW power arc, tabbed **มุมมองรถจริง / โครงสร้าง & TPMS**, compact **Battery Card**, and **Trip A / Trip B + History** from top to bottom cleanly without overflow.
+- **Removed Redundant Cards**: Removed duplicate bottom-right `.mini-tpms-glance` 4-tire summary and redundant `.trip-stats-grid`.
+- **Versioning**: Bumped Android `versionCode` to `4` / `versionName` to `1.3.0` (`getAppVersion()`, `v1.3.0` UI badge, `Build_APK.bat`).
+
+---
+
 ## [1.2.0] - 2026-12-18
 
 ### Added

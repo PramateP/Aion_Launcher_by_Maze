@@ -999,6 +999,132 @@ class AionAndroidBridge(private val activity: MainActivity) {
         return Rect(0, 0, splitX, h) to Rect(splitX, 0, w, h)
     }
 
+    @JavascriptInterface
+    fun isGoogleMapsInstalled(): Boolean {
+        return try {
+            activity.packageManager.getLaunchIntentForPackage("com.google.android.apps.maps") != null
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun buildGoogleMapsIntent(query: String, startNavigation: Boolean): Intent? {
+        val pm = activity.packageManager
+        val q = query.trim()
+        val hasMaps = pm.getLaunchIntentForPackage("com.google.android.apps.maps") != null
+        if (q.isNotEmpty()) {
+            val uriStr = if (startNavigation) {
+                "google.navigation:q=${Uri.encode(q)}&mode=d"
+            } else {
+                "geo:0,0?q=${Uri.encode(q)}"
+            }
+            val mapIntent = Intent(Intent.ACTION_VIEW, Uri.parse(uriStr)).apply {
+                if (hasMaps) setPackage("com.google.android.apps.maps")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (mapIntent.resolveActivity(pm) != null) return mapIntent
+        }
+        val baseIntent = pm.getLaunchIntentForPackage("com.google.android.apps.maps")
+            ?: if (q.isNotEmpty()) {
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=${Uri.encode(q)}"))
+            } else null
+        baseIntent?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return baseIntent
+    }
+
+    @JavascriptInterface
+    fun launchMapsFullscreen(query: String, startNavigation: Boolean): String {
+        return try {
+            val intent = buildGoogleMapsIntent(query, startNavigation)
+                ?: return JSONObject().apply {
+                    put("ok", false)
+                    put("mode", "not_installed")
+                    put("message", "ไม่พบแอป Google Maps บนกล่อง AI Box")
+                }.toString()
+            activity.startActivity(intent)
+            JSONObject().apply {
+                put("ok", true)
+                put("mode", "fullscreen")
+                put("message", if (query.isNotBlank()) "เปิด Google Maps นำทางไป \"$query\" เต็มจอแล้ว" else "เปิดแอป Google Maps เต็มจอแล้ว")
+            }.toString()
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("ok", false)
+                put("mode", "error")
+                put("message", e.message ?: "ไม่สามารถเปิด Google Maps ได้")
+            }.toString()
+        }
+    }
+
+    @JavascriptInterface
+    fun launchMapsInCenterBounds(
+        leftCss: Int,
+        topCss: Int,
+        rightCss: Int,
+        bottomCss: Int,
+        dpr: Float,
+        query: String,
+        startNavigation: Boolean
+    ): String {
+        return try {
+            val intent = buildGoogleMapsIntent(query, startNavigation)
+                ?: return JSONObject().apply {
+                    put("ok", false)
+                    put("mode", "not_installed")
+                    put("message", "ไม่พบแอป Google Maps ในเครื่อง — ใช้แผนที่เว็บคอลัมน์กลางแทน")
+                }.toString()
+
+            val scale = dpr.coerceIn(0.5f, 4.0f)
+            val bounds = runOnUiSync(fallback = null as Rect?) {
+                val loc = IntArray(2)
+                activity.webView.getLocationOnScreen(loc)
+                val maxW = activity.webView.width.coerceAtLeast(100)
+                val maxH = activity.webView.height.coerceAtLeast(100)
+                val l = (loc[0] + (leftCss * scale).toInt()).coerceIn(0, loc[0] + maxW - 120)
+                val t = (loc[1] + (topCss * scale).toInt()).coerceIn(0, loc[1] + maxH - 120)
+                val r = (loc[0] + (rightCss * scale).toInt()).coerceIn(l + 120, loc[0] + maxW)
+                val b = (loc[1] + (bottomCss * scale).toInt()).coerceIn(t + 120, loc[1] + maxH)
+                Rect(l, t, r, b)
+            }
+
+            if (bounds != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                try {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+                    val opts = ActivityOptions.makeBasic()
+                    opts.setLaunchBounds(bounds)
+                    // Best-effort Freeform windowing mode (5); ROMs without freeform ignore silently
+                    try {
+                        val method = ActivityOptions::class.java.getMethod(
+                            "setLaunchWindowingMode",
+                            Int::class.javaPrimitiveType
+                        )
+                        method.invoke(opts, 5)
+                    } catch (_: Exception) {}
+                    activity.startActivity(intent, opts.toBundle())
+                    return JSONObject().apply {
+                        put("ok", true)
+                        put("mode", "freeform_bounds")
+                        put("bounds", "${bounds.left},${bounds.top},${bounds.right},${bounds.bottom}")
+                        put("message", "สั่งเปิด Google Maps ในกรอบกลางหน้าจอแล้ว (หากกล่องไม่รองรับ Freeform จะขยายเป็นหน้าต่างหลักอัตโนมัติ)")
+                    }.toString()
+                } catch (_: Exception) {}
+            }
+
+            activity.startActivity(intent)
+            JSONObject().apply {
+                put("ok", true)
+                put("mode", "fullscreen_fallback")
+                put("message", "เฟิร์มแวร์กล่องไม่รองรับ Freeform Window — เปิด Google Maps เต็มจอแทนให้แล้ว")
+            }.toString()
+        } catch (e: Exception) {
+            JSONObject().apply {
+                put("ok", false)
+                put("mode", "error")
+                put("message", e.message ?: "ไม่สามารถเปิด Google Maps ได้")
+            }.toString()
+        }
+    }
+
     private fun startActivityWithBounds(intent: Intent, bounds: Rect?) {
         if (bounds != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             try {
@@ -1192,7 +1318,7 @@ class AionAndroidBridge(private val activity: MainActivity) {
     }
 
     @JavascriptInterface
-    fun getAppVersion(): String = "1.1.0"
+    fun getAppVersion(): String = "1.3.0"
 
     @JavascriptInterface
     fun getQuickApps(): String = prefs.getString("quick_apps_v1", "") ?: ""
