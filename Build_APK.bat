@@ -35,7 +35,7 @@ if errorlevel 1 (
     exit /b 1
 )
 
-copy /y "%~dp0android\app\build\outputs\apk\release\app-release.apk" "%~dp0AION-V-Cockpit-Launcher-v1.3.0.apk" >nul
+copy /y "%~dp0android\app\build\outputs\apk\release\app-release.apk" "%~dp0AION-V-Cockpit-Launcher-v1.4.0.apk" >nul
 echo.
-echo [SUCCESS] Updated: "%~dp0AION-V-Cockpit-Launcher-v1.3.0.apk"
+echo [SUCCESS] Updated: "%~dp0AION-V-Cockpit-Launcher-v1.4.0.apk"
 pause

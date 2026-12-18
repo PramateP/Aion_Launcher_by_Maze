@@ -242,12 +242,12 @@ export const AI_BOX_PERMISSION_STEPS = [
     stepNum: 3,
     wiCode: 'WI-03',
     icon: '🪟',
-    title: 'สิทธิ์แสดงผลทับแอปอื่น & ปุ่มลอย Quick Assist',
+    title: 'สิทธิ์แสดงผลทับแอปอื่น (Overlay สำหรับ Multi-Window)',
     shortLabel: 'แสดงทับแอปอื่น (Overlay)',
     androidPerm: 'SYSTEM_ALERT_WINDOW',
     targetScreen: 'Settings > Special app access > Display over other apps',
     whyNeeded:
-      'ใช้สำหรับแสดงปุ่มลอย Floating Quick Assist (กด Home / Back ได้จากทุกหน้าจอแอป) และช่วยให้การแบ่ง 2 หน้าจอลื่นไหลไม่หลุด',
+      'ช่วยให้การเปิดหน้าต่างแผนที่ฝังกลางจอและโหมดแบ่ง 2 หน้าจอบนเฟิร์มแวร์กล่อง AI Box ทำงานได้เสถียรไม่ถูกบล็อก (ส่วนปุ่ม Home / Back ใช้ผ่าน Accessibility Shortcut ใน WI-04 ได้ทันที)',
     howToGrant:
       'ค้นหาชื่อแอป "AION V Launcher" ในรายการ แล้วเลื่อนสวิตช์เป็น ON (อนุญาต)',
     wiSteps: [
@@ -262,19 +262,19 @@ export const AI_BOX_PERMISSION_STEPS = [
     stepNum: 4,
     wiCode: 'WI-04',
     icon: '🧩',
-    title: 'บริการ Accessibility (ปุ่ม Back บนปุ่มลอย & แบ่ง 2 จอ)',
-    shortLabel: 'Accessibility (Back / Split)',
-    androidPerm: 'BIND_ACCESSIBILITY_SERVICE',
-    targetScreen: 'Settings > Accessibility > AION V Split-Screen Helper',
+    title: 'บริการ Accessibility Shortcut (ปุ่มทางลัด Home / Back & แบ่ง 2 จอ)',
+    shortLabel: 'ทางลัด Accessibility (Home/Back/Split)',
+    androidPerm: 'BIND_ACCESSIBILITY_SERVICE • flagRequestAccessibilityButton',
+    targetScreen: 'Settings > Accessibility > AION V Quick Assist & Split',
     whyNeeded:
-      'จำเป็นสำหรับปุ่ม Back (ย้อนกลับ) บนปุ่มลอย Floating Quick Assist และช่วยเปิดโหมด Split-Screen 2 หน้าจออัตโนมัติบนเฟิร์มแวร์ Carlinkit',
+      'รวมปุ่มลัดระบบของ Android สำหรับสั่ง Home / Back จากทุกหน้าจอแอป (ไม่พึ่งปุ่มลอยแยก) และช่วยเปิดโหมด Split-Screen 2 หน้าจออัตโนมัติบนกล่อง AI Box',
     howToGrant:
-      'ในหน้า Accessibility แตะ "AION V Split-Screen Helper" แล้วเปิดสวิตช์ Use service → กด Allow',
+      'แตะ "AION V Quick Assist & Split" → เปิดสวิตช์ "Use service" (Allow) → และเปิดสวิตช์ "Shortcut / ปุ่มทางลัด Accessibility"',
     wiSteps: [
-      'ปลดล็อก Restricted Settings (WI-02) ก่อน มิฉะนั้น Android 13+ จะแจ้งว่า Restricted setting',
-      'กดปุ่มด้านล่างเพื่อเข้าสู่หน้า Settings > Accessibility',
-      'เลื่อนหาหมวด Downloaded apps / Installed services → แตะ "AION V Split-Screen Helper" → เปิดสวิตช์ ON → กด Allow',
-      'กดย้อนกลับเพื่อตรวจสถานะสีเขียวและใช้งานปุ่ม Back บนปุ่มลอยได้ทันที',
+      'ปลดล็อก Restricted Settings (WI-02) ก่อน มิฉะนั้น Android 13+ จะล็อกสวิตช์นี้',
+      'กดปุ่มด้านล่างเพื่อเข้าสู่หน้า Settings > Accessibility > Downloaded apps / Installed services',
+      'แตะ "AION V Quick Assist & Split" → เปิดสวิตช์ Use service (กด Allow) และเปิดสวิตช์ "Shortcut" (ทางลัดปุ่มลอยของระบบ)',
+      'กดย้อนกลับเพื่อตรวจสถานะสีเขียว เมื่อแตะปุ่ม Accessibility ของระบบจะได้เมนู ◁ Back / ⌂ Home / ⊞ Split ทันที',
     ],
   },
   {
@@ -1103,7 +1103,40 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '1.3.0';
+    return '1.4.0';
+  }
+
+  // ==================== Vehicle Color Persistence ====================
+
+  loadVehicleColor() {
+    const LS_KEY = 'aion_v_vehicle_color_v1';
+    if (this.isNativeApk && typeof window.AionAndroid.getVehicleColor === 'function') {
+      try {
+        const nativeColor = String(window.AionAndroid.getVehicleColor() || '').trim();
+        if (nativeColor) {
+          try { localStorage.setItem(LS_KEY, nativeColor); } catch (_) {}
+          return nativeColor;
+        }
+      } catch (_) {}
+    }
+    try {
+      return String(localStorage.getItem(LS_KEY) || '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
+  saveVehicleColor(colorCode) {
+    const LS_KEY = 'aion_v_vehicle_color_v1';
+    const clean = String(colorCode || '').trim();
+    if (!clean) return false;
+    try { localStorage.setItem(LS_KEY, clean); } catch (_) {}
+    if (this.isNativeApk && typeof window.AionAndroid.saveVehicleColor === 'function') {
+      try {
+        window.AionAndroid.saveVehicleColor(clean);
+      } catch (_) {}
+    }
+    return true;
   }
 
   // ==================== Google Maps Embedded Bounds & Fullscreen Launch ====================
@@ -1287,7 +1320,26 @@ export class AndroidBoxBridge {
     return null;
   }
 
-  // ==================== Floating Quick Assist (Home / Back) ====================
+  // ==================== Accessibility Shortcut Quick Assist (Home / Back / Split) ====================
+
+  getAccessibilityShortcutStatus() {
+    if (this.isNativeApk && typeof window.AionAndroid.getAccessibilityShortcutStatus === 'function') {
+      try {
+        return JSON.parse(window.AionAndroid.getAccessibilityShortcutStatus());
+      } catch (_) {}
+    }
+    const enabled = this.isFloatingAssistEnabled();
+    return { serviceConnected: enabled, shortcutAvailable: enabled, enabled: enabled, mock: true };
+  }
+
+  triggerAccessibilityQuickMenu() {
+    if (this.isNativeApk && typeof window.AionAndroid.triggerAccessibilityQuickMenu === 'function') {
+      try {
+        return Boolean(window.AionAndroid.triggerAccessibilityQuickMenu());
+      } catch (_) {}
+    }
+    return false;
+  }
 
   isFloatingAssistEnabled() {
     if (this.isNativeApk && typeof window.AionAndroid.isFloatingAssistEnabled === 'function') {
@@ -1323,8 +1375,8 @@ export class AndroidBoxBridge {
       enabled: flag,
       mock: true,
       message: flag
-        ? 'เปิดปุ่มลอย Quick Assist (โหมดจำลองบน PC — ลากย้ายและกด Home / Back ได้)'
-        : 'ปิดปุ่มลอย Quick Assist แล้ว',
+        ? 'เปิดแผงทางลัด Accessibility (โหมดจำลองบน PC — ลากย้ายและกด Home / Back ได้)'
+        : 'ปิดแถบทางลัด Accessibility (Home / Back) แล้ว',
     };
   }
 

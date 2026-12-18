@@ -84,6 +84,7 @@ const WEATHER_MAP = {
   80: ['🌦️', 'ฝนฟ้าคะนองบางแห่ง'],
   95: ['⛈️', 'พายุฝนฟ้าคะนอง'],
 };
+let latestOutsideTempC = 32;
 
 async function refreshWeather(lat = 13.7563, lon = 100.5018, cityName = 'กรุงเทพฯ') {
   try {
@@ -93,11 +94,16 @@ async function refreshWeather(lat = 13.7563, lon = 100.5018, cityName = 'กร�
     const data = await res.json();
     if (data && data.current_weather) {
       const temp = Math.round(data.current_weather.temperature);
+      latestOutsideTempC = temp;
       const code = data.current_weather.weathercode;
       const [emoji] = WEATHER_MAP[code] || ['⛅', 'ปกติ'];
       document.getElementById('weather-icon').textContent = emoji;
       document.getElementById('weather-temp').textContent = `${temp}°C`;
       document.getElementById('weather-city').textContent = cityName;
+      const outEl = document.getElementById('hud-outside-temp');
+      if (outEl) {
+        outEl.textContent = `${temp}°C`;
+      }
     }
   } catch (_) {
     // Keep clean offline default if AI Box has no internet yet
@@ -181,11 +187,17 @@ document.getElementById('btn-theme-toggle').addEventListener('click', () => {
       if (res && res.message) {
         showToast(res.message);
       }
-      if (res && res.needsOverlayPermission) {
-        openPermissionsWizard();
+      if (res && res.needsAccessibility) {
+        openPermissionsWizard('splitHelper');
+      } else if (res && res.needsOverlayPermission) {
+        openPermissionsWizard('overlay');
       }
     });
   }
+
+  window.addEventListener('aion-accessibility-changed', () => {
+    syncFloatingAssistState();
+  });
 
   if (mockWrap && mockOrb && mockMenu) {
     let dragging = false;
@@ -241,7 +253,7 @@ document.getElementById('btn-theme-toggle').addEventListener('click', () => {
         androidBridge.performBackAction();
       } else {
         const closed = closeTopmostModalForMock();
-        showToast(closed ? 'Quick Assist Back: ปิดหน้าต่างล่าสุดแล้ว' : 'Quick Assist Back (GLOBAL_ACTION_BACK)');
+        showToast(closed ? 'Accessibility Back: ปิดหน้าต่างล่าสุดแล้ว' : 'Accessibility Shortcut: Back (GLOBAL_ACTION_BACK)');
       }
     });
   }
@@ -253,7 +265,7 @@ document.getElementById('btn-theme-toggle').addEventListener('click', () => {
         androidBridge.goHome();
       } else {
         document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
-        showToast('Quick Assist Home: กลับหน้าหลัก AION V Launcher');
+        showToast('Accessibility Shortcut: Home — กลับหน้าหลัก AION V Launcher');
       }
     });
   }
@@ -1263,15 +1275,49 @@ document.getElementById('btn-sync-now').addEventListener('click', async () => {
   }
 });
 
-// ==================== VEHICLE CAMERA ANGLE & OFFICIAL COLOR SWATCHES ====================
+// ==================== VEHICLE CAMERA ANGLE & AUTO-COLLAPSIBLE COLOR PICKER ====================
+const colorPickerTray = document.getElementById('car-color-picker-tray');
+const colorTriggerBtn = document.getElementById('btn-car-color-trigger');
+const colorTriggerDot = document.getElementById('car-color-trigger-dot');
+const closeColorTrayBtn = document.getElementById('btn-close-color-tray');
+
+function openColorPickerTray() {
+  if (!colorPickerTray) return;
+  const model = GAC_THAILAND_MODELS[gac.state.spec.modelId] || GAC_THAILAND_MODELS.AION_V_602;
+  if (model.series !== 'AION_V') return;
+  colorPickerTray.classList.remove('hidden');
+  if (colorTriggerBtn) colorTriggerBtn.classList.add('open');
+}
+
+function closeColorPickerTray() {
+  if (colorPickerTray) colorPickerTray.classList.add('hidden');
+  if (colorTriggerBtn) colorTriggerBtn.classList.remove('open');
+}
+
+function toggleColorPickerTray() {
+  if (!colorPickerTray) return;
+  if (colorPickerTray.classList.contains('hidden')) {
+    openColorPickerTray();
+  } else {
+    closeColorPickerTray();
+  }
+}
+
 function renderColorSwatchesBar(state) {
   const bar = document.getElementById('color-swatches-bar');
   const model = GAC_THAILAND_MODELS[state.spec.modelId] || GAC_THAILAND_MODELS.AION_V_602;
   if (model.series !== 'AION_V') {
-    bar.classList.add('hidden');
+    if (bar) bar.classList.add('hidden');
+    if (colorTriggerBtn) colorTriggerBtn.classList.add('hidden');
+    closeColorPickerTray();
     return;
   }
-  bar.classList.remove('hidden');
+  if (bar) bar.classList.remove('hidden');
+  if (colorTriggerBtn) colorTriggerBtn.classList.remove('hidden');
+  const activeColor = AION_V_COLORS[state.spec.colorCode];
+  if (colorTriggerDot && activeColor) {
+    colorTriggerDot.style.background = activeColor.swatch;
+  }
   bar.innerHTML = '';
 
   Object.values(AION_V_COLORS).forEach((c) => {
@@ -1279,14 +1325,57 @@ function renderColorSwatchesBar(state) {
     dot.className = `color-dot-btn${state.spec.colorCode === c.code ? ' active' : ''}`;
     dot.style.background = c.swatch;
     dot.title = c.nameTh;
-    dot.addEventListener('click', () => {
+    dot.addEventListener('click', (e) => {
+      e.stopPropagation();
       gac.state.spec.apiImageUrl34 = '';
       gac.state.spec.apiImageUrlSide = '';
       gac.applyLocalModelAndColor(gac.state.spec.modelId, c.code, false);
+      androidBridge.saveVehicleColor(c.code);
       gac.notify();
-      showToast(`เปลี่ยนสีตัวถังรถ AION V: ${c.nameTh}`);
+      closeColorPickerTray();
+      showToast(`เปลี่ยนสีตัวถังรถ AION V: ${c.nameTh} (บันทึกและพับแถบสีแล้ว)`);
     });
     bar.appendChild(dot);
+  });
+}
+
+if (colorTriggerBtn) {
+  colorTriggerBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    toggleColorPickerTray();
+  });
+}
+
+if (closeColorTrayBtn) {
+  closeColorTrayBtn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    closeColorPickerTray();
+  });
+}
+
+const heroCarFrame = document.querySelector('.hero-car-frame');
+const heroCarImgEl = document.getElementById('hero-car-img');
+if (heroCarImgEl) {
+  attachLongPress(heroCarImgEl, () => {
+    openColorPickerTray();
+    showToast('กดค้างที่รูปรถ: เปิดเมนูเลือกสีตัวถัง (พับเก็บอัตโนมัติหลังเลือก)');
+  });
+  heroCarImgEl.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    toggleColorPickerTray();
+  });
+}
+if (heroCarFrame) {
+  document.addEventListener('click', (e) => {
+    if (
+      colorPickerTray &&
+      !colorPickerTray.classList.contains('hidden') &&
+      !e.target.closest('#car-color-picker-tray') &&
+      !e.target.closest('#btn-car-color-trigger')
+    ) {
+      closeColorPickerTray();
+    }
   });
 }
 
@@ -1360,9 +1449,17 @@ function renderVehicleTelemetry(state, conn) {
     document.getElementById('last-sync-text').textContent = `ซิงค์ ${t} (${conn.latencyMs}ms)`;
   }
 
-  // Topbar vehicle stats
+  // Right-column Odometer + Cabin / Outside temperature strip
   document.getElementById('hud-odometer').textContent = `${state.odometerKm.toLocaleString()} km`;
   document.getElementById('hud-cabin-temp').textContent = `${state.hvac.cabinTempC.toFixed(1)}°C`;
+  const outsideEl = document.getElementById('hud-outside-temp');
+  if (outsideEl) {
+    if (state.hvac && typeof state.hvac.outsideTempC === 'number') {
+      outsideEl.textContent = `${state.hvac.outsideTempC.toFixed(1)}°C`;
+    } else if (typeof latestOutsideTempC === 'number') {
+      outsideEl.textContent = `${latestOutsideTempC}°C`;
+    }
+  }
 
   // Battery & Charging
   document.getElementById('bat-soc-val').textContent = Math.round(state.soc);
@@ -1468,6 +1565,11 @@ function renderVehicleTelemetry(state, conn) {
   document.getElementById('btn-tpms-unit').textContent = anyLowTire
     ? `⚠ ลมยางอ่อน • ${unit} (แตะเปลี่ยน)`
     : `หน่วยวัด: ${unit} (แตะเพื่อเปลี่ยน)`;
+}
+
+const persistedVehicleColor = androidBridge.loadVehicleColor();
+if (persistedVehicleColor && AION_V_COLORS[persistedVehicleColor]) {
+  gac.applyLocalModelAndColor(gac.state.spec.modelId, persistedVehicleColor, false);
 }
 
 gac.subscribe(renderVehicleTelemetry);
@@ -2402,7 +2504,11 @@ document.getElementById('btn-sim-api-payload').addEventListener('click', () => {
 document.getElementById('btn-save-gac').addEventListener('click', async () => {
   gac.state.spec.apiImageUrl34 = '';
   gac.state.spec.apiImageUrlSide = '';
-  gac.saveConfig(readSettingsForm());
+  const nextCfg = readSettingsForm();
+  if (nextCfg.selectedColorCode) {
+    androidBridge.saveVehicleColor(nextCfg.selectedColorCode);
+  }
+  gac.saveConfig(nextCfg);
   showToast('บันทึกการตั้งค่าและอัปเดตรุ่น/สีรถเรียบร้อยแล้ว');
   await closeGacSettingsModalAndReturnIfNeeded();
 });
@@ -2566,10 +2672,19 @@ function renderPermissionsUI() {
   }
 }
 
-async function openPermissionsWizard() {
+async function openPermissionsWizard(preferredStepKey) {
   showPermJumpFeedback('');
   await androidBridge.refreshPermissionsStatus();
-  selectFirstPendingStep();
+  if (preferredStepKey) {
+    const idx = AI_BOX_PERMISSION_STEPS.findIndex((s) => s.key === preferredStepKey);
+    if (idx >= 0) {
+      activePermStepIdx = idx;
+    } else {
+      selectFirstPendingStep();
+    }
+  } else {
+    selectFirstPendingStep();
+  }
   renderPermissionsUI();
   permModal.classList.remove('hidden');
 }

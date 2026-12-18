@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [1.4.0] - 2026-12-18
+
+### Added & Changed
+- **Right-Column Odometer & Temperatures (`web/`)**:
+  - ย้าย **เลขไมล์สะสม (`#hud-odometer`)** และ **อุณหภูมิห้องโดยสาร (`#hud-cabin-temp`)** ออกจากแถบด้านบน และเพิ่ม **อุณหภูมิภายนอก (`#hud-outside-temp`)** มารวมไว้เป็นแถบ 3 ช่อง (`.right-odo-temp-strip`) ใต้มาตรวัดความเร็ว GPS ในคอลัมน์ขวา (`.vehicle-telemetry-zone`)
+  - ปรับระยะห่างและขนาดองค์ประกอบในคอลัมน์ขวาให้กระชับ อ่านง่าย ไม่มีข้อความล้นบนจอ 14.6 นิ้ว (`1280×800` และ `1600×900`)
+- **Auto-Collapsible Car Color Picker + Long-Press Car (`web/` + `android/`)**:
+  - ซ่อนแถบเลือกสีรถอัตโนมัติใน `#car-color-picker-tray` หลังผู้ใช้เลือกสีเสร็จ เพื่อให้พื้นที่แสดงตัวรถและ TPMS กว้างและสะอาดขึ้น
+  - รองรับการ **กดค้าง (หรือคลิกขวาบน PC)** ที่รูปรถ (`#hero-car-img`) รวมถึงปุ่มลัด `#btn-car-color-trigger` เพื่อเปิดเมนูเลือกสีรถขึ้นมาใหม่ได้ทุกเมื่อ พร้อมบันทึกสีถาวรทั้ง `localStorage` และ Android `SharedPreferences` (`getVehicleColor` / `saveVehicleColor`)
+- **Unified Accessibility Shortcut Home / Back / Split (`android/` + `web/`)**:
+  - รวมฟีเจอร์ปุ่มลอยพิเศษเข้ากับ **ปุ่มทางลัดของระบบ (`AccessibilityButtonController` + `flagRequestAccessibilityButton`)** บน `SplitScreenAccessibilityService` (`AION V Quick Assist & Split`) โดยเปิดแผงเมนูผ่าน `WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY` (ไม่ต้องพึ่งสิทธิ์ Display over other apps แยกสำหรับปุ่มทางลัด)
+  - กดสั่ง **Back** (`GLOBAL_ACTION_BACK`), **Home** (`GLOBAL_ACTION_HOME` + `Intent.ACTION_MAIN` / `CATEGORY_HOME` Fallback) และ **Split** (`GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN`) ได้จริงจากทุกแอป และอัปเดตคำแนะนำใน Setup Wizard **`WI-03`** / **`WI-04`** พร้อมคงปุ่มพรีวิวบน PC (`http://localhost:8787`)
+- **Versioning**:
+  - อัปเดต `android/app/build.gradle.kts` เป็น `versionCode = 5`, `versionName = "1.4.0"`, UI badge `v1.4.0`, และไฟล์ `AION-V-Cockpit-Launcher-v1.4.0.apk`
+
+---
+
 ## [1.3.0] - 2026-12-18
 
 ### Added & Changed

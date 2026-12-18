@@ -75,11 +75,11 @@
             </intent-filter>
         </activity>
 
-        <!-- Optional Split-Screen Helper & Global Back Accessibility Service -->
+        <!-- Accessibility Shortcut (Home / Back) & Split-Screen Helper Service -->
         <service
             android:name=".SplitScreenAccessibilityService"
             android:exported="false"
-            android:label="AION V Split-Screen Helper"
+            android:label="AION V Quick Assist &amp; Split"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

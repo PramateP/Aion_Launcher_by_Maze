@@ -284,14 +284,10 @@ class MainActivity : Activity() {
             MediaPlaybackListenerService.onMediaUpdateListener = { json ->
                 dispatchToWeb("aion-media-changed", json)
             }
-            val appPrefs = getSharedPreferences("aion_v_launcher_prefs", Context.MODE_PRIVATE)
-            if (appPrefs.getBoolean("floating_assist_enabled", false) &&
-                (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this))
-            ) {
-                try {
-                    startService(Intent(this, FloatingQuickAssistService::class.java))
-                } catch (_: Exception) {}
-            }
+            // Legacy separate FloatingQuickAssistService is superseded by SplitScreenAccessibilityService shortcut
+            try {
+                stopService(Intent(this, FloatingQuickAssistService::class.java))
+            } catch (_: Exception) {}
 
             // Watchdog 1: if web JS hasn't reported ready within 4s, switch to file:///android_asset fallback
             mainHandler.postDelayed({
@@ -420,18 +416,14 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         enableImmersiveCockpitMode()
-        // Returning from Wi-Fi / Mobile Data settings: push a fresh network snapshot
+        // Returning from Wi-Fi / Mobile Data / Accessibility settings: push fresh status
         if (::networkMonitor.isInitialized) networkMonitor.refreshSoon()
-        // Auto-start Floating Quick Assist if enabled and overlay permission granted
-        val appPrefs = getSharedPreferences("aion_v_launcher_prefs", Context.MODE_PRIVATE)
-        if (appPrefs.getBoolean("floating_assist_enabled", false) &&
-            !FloatingQuickAssistService.isRunning &&
-            (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this))
-        ) {
-            try {
-                startService(Intent(this, FloatingQuickAssistService::class.java))
-            } catch (_: Exception) {}
-        }
+        val a11yStatus = JSONObject().apply {
+            val connected = SplitScreenAccessibilityService.instance != null
+            put("serviceConnected", connected)
+            put("shortcutAvailable", connected && SplitScreenAccessibilityService.isShortcutAvailable)
+        }.toString()
+        dispatchToWeb("aion-accessibility-changed", a11yStatus)
         // Push fresh MediaSession snapshot & notify Web UI whenever returning from Android Settings
         if (::webView.isInitialized) {
             dispatchToWeb("aion-media-changed", MediaPlaybackListenerService.getStatusJson(this))
@@ -1318,7 +1310,20 @@ class AionAndroidBridge(private val activity: MainActivity) {
     }
 
     @JavascriptInterface
-    fun getAppVersion(): String = "1.3.0"
+    fun getAppVersion(): String = "1.4.0"
+
+    @JavascriptInterface
+    fun getVehicleColor(): String = prefs.getString("vehicle_color_code", "") ?: ""
+
+    @JavascriptInterface
+    fun saveVehicleColor(colorCode: String): Boolean {
+        return try {
+            prefs.edit().putString("vehicle_color_code", colorCode.trim()).apply()
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
 
     @JavascriptInterface
     fun getQuickApps(): String = prefs.getString("quick_apps_v1", "") ?: ""
@@ -1357,56 +1362,84 @@ class AionAndroidBridge(private val activity: MainActivity) {
         }
     }
 
-    // ==================== Floating Quick Assist (Home & Back) ====================
+    // ==================== Accessibility Shortcut Quick Assist (Home / Back / Split) ====================
 
     @JavascriptInterface
-    fun isFloatingAssistRunning(): Boolean = FloatingQuickAssistService.isRunning
+    fun isFloatingAssistRunning(): Boolean = SplitScreenAccessibilityService.instance != null
 
     @JavascriptInterface
-    fun isFloatingAssistEnabled(): Boolean = prefs.getBoolean("floating_assist_enabled", false)
+    fun isFloatingAssistEnabled(): Boolean {
+        val serviceConnected = SplitScreenAccessibilityService.instance != null
+        return serviceConnected && prefs.getBoolean("floating_assist_enabled", true)
+    }
+
+    @JavascriptInterface
+    fun getAccessibilityShortcutStatus(): String {
+        val serviceConnected = SplitScreenAccessibilityService.instance != null
+        val shortcutAvailable = serviceConnected && SplitScreenAccessibilityService.isShortcutAvailable
+        val enabled = serviceConnected && prefs.getBoolean("floating_assist_enabled", true)
+        return JSONObject().apply {
+            put("serviceConnected", serviceConnected)
+            put("shortcutAvailable", shortcutAvailable)
+            put("enabled", enabled)
+        }.toString()
+    }
+
+    @JavascriptInterface
+    fun triggerAccessibilityQuickMenu(): Boolean {
+        return SplitScreenAccessibilityService.instance?.toggleQuickAssistMenu() == true
+    }
 
     @JavascriptInterface
     fun setFloatingAssistEnabled(enabled: Boolean): String {
         return runOnUiSync(fallback = "{\"ok\":false,\"message\":\"UI error\"}") {
+            try {
+                activity.stopService(Intent(activity, FloatingQuickAssistService::class.java))
+            } catch (_: Exception) {}
+
+            val service = SplitScreenAccessibilityService.instance
             if (!enabled) {
                 prefs.edit().putBoolean("floating_assist_enabled", false).apply()
-                try {
-                    activity.stopService(Intent(activity, FloatingQuickAssistService::class.java))
-                } catch (_: Exception) {}
+                service?.hideQuickAssistMenu()
                 JSONObject().apply {
                     put("ok", true)
                     put("enabled", false)
                     put("running", false)
-                    put("message", "ปิดปุ่มลอย Quick Assist แล้ว")
+                    put("shortcutAvailable", false)
+                    put("message", "ปิดแถบทางลัด Accessibility (Home / Back) แล้ว")
+                }.toString()
+            } else if (service == null) {
+                launchFirstWorkingIntent(
+                    listOf(
+                        Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS),
+                        Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}"))
+                    )
+                )
+                JSONObject().apply {
+                    put("ok", false)
+                    put("enabled", false)
+                    put("needsAccessibility", true)
+                    put("shortcutAvailable", false)
+                    put("message", "กรุณาเปิดบริการ 'AION V Quick Assist & Split' และเปิดสวิตช์ทางลัด (Shortcut) ในหน้า Accessibility")
                 }.toString()
             } else {
-                val hasOverlay = Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(activity)
-                if (!hasOverlay) {
-                    launchFirstWorkingIntent(
-                        listOf(
-                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${activity.packageName}")),
-                            Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION),
-                            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}"))
-                        )
+                prefs.edit().putBoolean("floating_assist_enabled", true).apply()
+                service.toggleQuickAssistMenu()
+                val shortcutReady = SplitScreenAccessibilityService.isShortcutAvailable
+                JSONObject().apply {
+                    put("ok", true)
+                    put("enabled", true)
+                    put("running", true)
+                    put("shortcutAvailable", shortcutReady)
+                    put(
+                        "message",
+                        if (shortcutReady) {
+                            "เปิดปุ่มทางลัด Accessibility (Home / Back / Split) แล้ว"
+                        } else {
+                            "เปิดแผง Home / Back แล้ว — แนะนำเปิดสวิตช์ Shortcut ในหน้า Accessibility เพื่อแสดงปุ่มลอยระบบทุกหน้าจอ"
+                        }
                     )
-                    JSONObject().apply {
-                        put("ok", false)
-                        put("enabled", false)
-                        put("needsOverlay", true)
-                        put("message", "กรุณาอนุญาต Display over other apps ก่อนเปิดปุ่มลอย Quick Assist")
-                    }.toString()
-                } else {
-                    prefs.edit().putBoolean("floating_assist_enabled", true).apply()
-                    try {
-                        activity.startService(Intent(activity, FloatingQuickAssistService::class.java))
-                    } catch (_: Exception) {}
-                    JSONObject().apply {
-                        put("ok", true)
-                        put("enabled", true)
-                        put("running", true)
-                        put("message", "เปิดปุ่มลอย Quick Assist (Home / Back) แล้ว")
-                    }.toString()
-                }
+                }.toString()
             }
         }
     }
@@ -1418,6 +1451,8 @@ class AionAndroidBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun goHome(): Boolean {
+        val helperOk = SplitScreenAccessibilityService.instance?.performHomeAction() == true
+        if (helperOk) return true
         return runOnUiSync(fallback = false) {
             launchFirstWorkingIntent(
                 listOf(

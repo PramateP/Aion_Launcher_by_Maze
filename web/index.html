@@ -71,23 +71,12 @@
           <span id="last-sync-text">ซิงค์ล่าสุด เมื่อสักครู่</span>
         </button>
 
-        <span id="app-version-tag" class="version-badge" title="เวอร์ชัน AION V Cockpit Launcher">v1.3.0</span>
+        <span id="app-version-tag" class="version-badge" title="เวอร์ชัน AION V Cockpit Launcher">v1.4.0</span>
 
         <button id="btn-permissions-menu" class="perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
           <span class="perm-shield-icon">🛡️</span>
           <span id="perm-pill-text">สิทธิ์ AI Box 0/9</span>
         </button>
-      </div>
-
-      <div class="topbar-center">
-        <div class="hud-mini-stat">
-          <span class="stat-caption">เลขไมล์สะสม</span>
-          <strong id="hud-odometer">4,286 km</strong>
-        </div>
-        <div class="hud-mini-stat">
-          <span class="stat-caption">อุณหภูมิห้องโดยสาร</span>
-          <strong id="hud-cabin-temp">24.5°C</strong>
-        </div>
       </div>
 
       <div class="topbar-right">
@@ -116,9 +105,9 @@
           <div id="hud-date" class="clock-date">อา. 13 ธ.ค.</div>
         </div>
 
-        <button id="btn-floating-assist-toggle" class="floating-assist-btn" title="เปิด/ปิดปุ่มลอย Floating Quick Assist (Home / Back)">
-          <span aria-hidden="true">✦</span>
-          <span id="floating-assist-label">ปุ่มลอย</span>
+        <button id="btn-floating-assist-toggle" class="floating-assist-btn" title="ปุ่มทางลัด Accessibility Shortcut (Home / Back / Split)">
+          <span aria-hidden="true">♿</span>
+          <span id="floating-assist-label">ทางลัด</span>
         </button>
 
         <button id="btn-theme-toggle" class="theme-toggle-btn" title="สลับโหมดสี สว่าง (Light) / มืด (Dark)">
@@ -305,6 +294,22 @@
           </div>
         </div>
 
+        <!-- 1.5. Odometer & Cabin/Outside Temperature Strip -->
+        <div class="right-odo-temp-strip">
+          <div class="odo-temp-cell">
+            <span class="odo-temp-label">เลขไมล์สะสม</span>
+            <strong id="hud-odometer" class="odo-temp-val">4,286 km</strong>
+          </div>
+          <div class="odo-temp-cell">
+            <span class="odo-temp-label">ห้องโดยสาร</span>
+            <strong id="hud-cabin-temp" class="odo-temp-val">24.5°C</strong>
+          </div>
+          <div class="odo-temp-cell">
+            <span class="odo-temp-label">ภายนอก</span>
+            <strong id="hud-outside-temp" class="odo-temp-val">32°C</strong>
+          </div>
+        </div>
+
         <!-- 2. Tabbed Vehicle Visual & TPMS Stage -->
         <div class="vehicle-compact-stage">
           <div class="vehicle-stage-header compact">
@@ -352,12 +357,23 @@
                   <span id="badge-charge-text">พอร์ตชาร์จปิด</span>
                 </button>
 
+                <div id="car-color-picker-tray" class="car-color-picker-tray hidden" role="dialog" aria-label="เลือกสีตัวถังรถ AION V">
+                  <div class="color-tray-head">
+                    <span>🎨 เลือกสีตัวถัง (พับเก็บอัตโนมัติ)</span>
+                    <button id="btn-close-color-tray" type="button" class="color-tray-close-btn" title="พับแถบสี">✕</button>
+                  </div>
+                  <div id="color-swatches-bar" class="color-swatches-bar" title="แตะเลือกสีเพื่อบันทึกถาวร"></div>
+                </div>
+
                 <div class="car-visual-toolbar">
                   <div class="angle-toggle-group">
                     <button id="btn-angle-34" class="angle-btn active" title="มุมเฉียงหน้า 3/4">3/4</button>
                     <button id="btn-angle-side" class="angle-btn" title="มุมด้านข้างตัวรถ">ด้านข้าง</button>
                   </div>
-                  <div id="color-swatches-bar" class="color-swatches-bar" title="สีตัวถังตามข้อมูลรถ / แตะเพื่อเปลี่ยนสี"></div>
+                  <button id="btn-car-color-trigger" type="button" class="car-color-trigger-btn" title="เปลี่ยนสีรถ (หรือกดค้างที่รูปรถ)">
+                    <span id="car-color-trigger-dot" class="car-color-trigger-dot"></span>
+                    <span>สีรถ</span>
+                  </button>
                 </div>
 
                 <button class="floating-badge pos-bottom-right" id="badge-trunk-status">
@@ -1146,9 +1162,9 @@
       </div>
     </div>
 
-    <!-- ==================== MOCK FLOATING QUICK ASSIST (PC PREVIEW) ==================== -->
+    <!-- ==================== MOCK ACCESSIBILITY SHORTCUT ASSIST (PC PREVIEW) ==================== -->
     <div id="mock-floating-assist" class="mock-floating-assist hidden">
-      <button id="mock-assist-orb" class="mock-assist-orb" title="ลากย้าย หรือแตะเพื่อเปิดเมนู Home / Back">✦</button>
+      <button id="mock-assist-orb" class="mock-assist-orb" title="ทางลัด Accessibility Shortcut: ลากย้าย หรือแตะเพื่อเปิดเมนู Home / Back">♿</button>
       <div id="mock-assist-menu" class="mock-assist-menu hidden">
         <button id="mock-assist-back" class="mock-assist-act">◁ Back</button>
         <button id="mock-assist-home" class="mock-assist-act primary">⌂ Home</button>

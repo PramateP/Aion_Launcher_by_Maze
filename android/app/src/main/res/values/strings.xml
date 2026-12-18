@@ -1,4 +1,4 @@
 <resources>
     <string name="app_name">AION V Launcher</string>
-    <string name="split_service_desc">ช่วยจัดวางแอป 2 หน้าจอคู่กัน (Split-Screen) อัตโนมัติบนหน้าจอ 14.6 นิ้วของ AION V</string>
+    <string name="split_service_desc">ทางลัด Accessibility สำหรับกด Home / Back จากทุกหน้าจอ และช่วยจัดวางแอป 2 หน้าจอคู่กันอัตโนมัติบนหน้าจอ 14.6 นิ้วของ AION V</string>
 </resources>
