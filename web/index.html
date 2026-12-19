@@ -56,33 +56,11 @@
     <!-- ==================== TOP HUD STATUS BAR ==================== -->
     <header class="hud-topbar">
       <div class="topbar-left">
-        <button id="btn-gac-settings" class="gac-status-pill" title="ตั้งค่าการเชื่อมต่อบัญชี GAC AION">
-          <span id="gac-dot" class="status-dot online"></span>
-          <span class="brand-tag">GAC AION</span>
-          <span id="gac-mode-label" class="sync-label">เชื่อมข้อมูลจำลอง (Demo)</span>
-          <span class="pill-divider">|</span>
-          <span id="vehicle-plate" class="plate-label">AION V 602</span>
-        </button>
+        <div class="clock-widget topbar-clock">
+          <div id="hud-time" class="clock-time">19:35</div>
+          <div id="hud-date" class="clock-date">ส. 19 ธ.ค.</div>
+        </div>
 
-        <button id="btn-sync-now" class="icon-pill-btn" title="ซิงค์สถานะรถกับ GAC Cloud ทันที">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 12a9 9 0 0 0-15.3-6.4L3 8M3 3v5h5M3 12a9 9 0 0 0 15.3 6.4L21 16M21 21v-5h-5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span id="last-sync-text">ซิงค์ล่าสุด เมื่อสักครู่</span>
-        </button>
-
-        <button id="btn-app-updater" type="button" class="version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
-          <span id="app-version-tag">v1.6.0</span>
-          <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
-        </button>
-
-        <button id="btn-permissions-menu" class="perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
-          <span class="perm-shield-icon">🛡️</span>
-          <span id="perm-pill-text">สิทธิ์ AI Box 0/9</span>
-        </button>
-      </div>
-
-      <div class="topbar-right">
         <button id="btn-network-menu" class="net-hud-pill online" title="สถานะเครือข่าย &amp; สลับ Wi-Fi / Cellular">
           <span id="net-hud-dot" class="net-hud-dot"></span>
           <span id="net-hud-icon" class="net-hud-icon"></span>
@@ -95,18 +73,42 @@
           </div>
         </button>
 
-        <div id="weather-pill" class="weather-widget" title="แตะเพื่ออัปเดตสภาพอากาศจากพิกัด GPS">
+        <button id="btn-gac-settings" class="gac-status-pill" title="เข้าสู่ระบบ GAC AION (เบอร์โทร + Snap Captcha + OTP)">
+          <span id="gac-dot" class="status-dot online"></span>
+          <span class="brand-tag">GAC</span>
+          <span id="gac-mode-label" class="sync-label">Demo</span>
+          <span class="pill-divider">|</span>
+          <span id="vehicle-plate" class="plate-label">AION V</span>
+        </button>
+
+        <button id="btn-permissions-menu" class="perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
+          <span class="perm-shield-icon">🛡️</span>
+          <span id="perm-pill-text">WI 0/9</span>
+        </button>
+
+        <button id="btn-app-updater" type="button" class="version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
+          <span id="app-version-tag">v2.0.0</span>
+          <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <div id="weather-pill" class="weather-widget weather-rich" title="แตะเพื่ออัปเดตสภาพอากาศสดจากพิกัด GPS">
           <span id="weather-icon" class="weather-emoji">⛅</span>
           <div class="weather-meta">
             <strong id="weather-temp">32°C</strong>
             <span id="weather-city">กรุงเทพฯ</span>
           </div>
+          <span class="weather-extra" id="weather-rain">💧 ฝน 20%</span>
+          <span class="weather-extra" id="weather-tomorrow">พรุ่งนี้ 25–34°C</span>
         </div>
 
-        <div class="clock-widget">
-          <div id="hud-time" class="clock-time">19:35</div>
-          <div id="hud-date" class="clock-date">อา. 13 ธ.ค.</div>
-        </div>
+        <button id="btn-sync-now" class="icon-pill-btn hidden-compact" title="ซิงค์สถานะรถทันที">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 12a9 9 0 0 0-15.3-6.4L3 8M3 3v5h5M3 12a9 9 0 0 0 15.3 6.4L21 16M21 21v-5h-5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <span id="last-sync-text">เมื่อสักครู่</span>
+        </button>
 
         <button id="btn-floating-assist-toggle" class="floating-assist-btn" title="ปุ่มทางลัด Accessibility Shortcut (Home / Back / Split)">
           <span aria-hidden="true">♿</span>
@@ -126,8 +128,29 @@
       </div>
     </header>
 
-    <!-- ==================== MAIN 3-ZONE COCKPIT ==================== -->
-    <main class="cockpit-grid">
+    <!-- ==================== MAIN BODY: VERTICAL QUICK RAIL + 3-COLUMN COCKPIT ==================== -->
+    <div class="cockpit-body">
+      <aside class="quick-rail" aria-label="แถบทางลัดแนวตั้ง">
+        <button id="rail-btn-home" type="button" class="rail-btn active" title="หน้าแรก (Home)">
+          <span class="rail-ico">⌂</span>
+          <span>หน้าแรก</span>
+        </button>
+        <button id="rail-btn-apps" type="button" class="rail-btn" title="แอปทั้งหมด (App Drawer)">
+          <span class="rail-ico">⊞</span>
+          <span>แอป</span>
+        </button>
+        <button id="rail-btn-add-app" type="button" class="rail-btn" title="เพิ่มแอปด่วน (+)">
+          <span class="rail-ico">＋</span>
+          <span>เพิ่มแอป</span>
+        </button>
+        <div class="rail-spacer"></div>
+        <button id="rail-btn-a11y" type="button" class="rail-btn" title="ทางลัด Accessibility (Home / Back)">
+          <span class="rail-ico">♿</span>
+          <span>ทางลัด</span>
+        </button>
+      </aside>
+
+      <main class="cockpit-grid">
       <!-- ZONE 1: APP LAUNCHER, SPLIT-SCREEN & MEDIA WIDGET -->
       <section class="panel-card apps-media-zone">
         <!-- Media Player Card -->
@@ -142,7 +165,10 @@
             <div class="media-info">
               <div class="media-source-row">
                 <span id="media-source-badge" class="source-badge">SPOTIFY • AI BOX</span>
-                <button id="btn-cycle-source" class="mini-ghost-btn">สลับแหล่งเสียง</button>
+                <div class="media-head-actions">
+                  <button id="btn-cycle-source" class="mini-ghost-btn">สลับแหล่งเสียง</button>
+                  <button id="btn-media-expand" class="mini-ghost-btn" title="เปิดแอปสื่อเต็มจอ">↗ ขยาย</button>
+                </div>
               </div>
               <h3 id="media-title" class="media-title">Midnight City Cruise</h3>
               <p id="media-artist" class="media-artist">Synthwave EV Drive • ADiGO Spatial Audio</p>
@@ -221,11 +247,10 @@
         </div>
 
         <div class="maps-quick-chips" role="toolbar" aria-label="ค้นหาด่วน">
-          <button type="button" class="maps-chip-btn" data-map-query="EV charging station">⚡ ชาร์จ EV</button>
-          <button type="button" class="maps-chip-btn" data-map-query="ปั๊มน้ำมัน จุดพักรถ">⛽ จุดพักรถ</button>
-          <button type="button" class="maps-chip-btn" data-map-query="Cafe Amazon">☕ คาเฟ่</button>
-          <button type="button" class="maps-chip-btn" data-map-query="โรงพยาบาล">🏥 โรงพยาบาล</button>
-          <button type="button" class="maps-chip-btn" data-map-query="บ้าน">🏠 กลับบ้าน</button>
+          <button type="button" class="maps-chip-btn" id="btn-map-home" data-shortcut="home">🏠 บ้าน</button>
+          <button type="button" class="maps-chip-btn" id="btn-map-work" data-shortcut="work">🏢 ที่ทำงาน</button>
+          <button type="button" class="maps-chip-btn" data-map-query="EV charging station">⚡ สถานีชาร์จใกล้ฉัน</button>
+          <button type="button" class="maps-chip-btn" id="btn-open-hw-config" title="ตั้งค่าพิกัดบ้านและที่ทำงาน">✎ ตั้งค่า</button>
         </div>
 
         <div class="maps-stage-frame" id="maps-stage-frame">
@@ -574,9 +599,14 @@
             <span class="trip-hist-label">ประวัติ Trip A/B ที่บันทึกไว้</span>
             <span id="trip-history-count" class="trip-hist-count">0</span>
           </button>
+          <div class="right-sync-footer">
+            <span id="right-last-sync-text">อัปเดตข้อมูลรถล่าสุด: Demo</span>
+            <span id="hud-12v-chip" class="mini-12v-chip">12V: 12.6V • 14.2 kWh/100</span>
+          </div>
         </div>
       </section>
     </main>
+    </div><!-- /.cockpit-body -->
 
     <!-- ==================== ALL APPS DRAWER MODAL ==================== -->
     <div id="app-drawer-modal" class="modal-backdrop hidden">
@@ -643,8 +673,7 @@
 
         <div class="settings-body">
           <div class="gac-auth-tabs" role="tablist">
-            <button id="tab-btn-gac-otp" type="button" class="gac-auth-tab active">📱 เบอร์มือถือ + OTP</button>
-            <button id="tab-btn-gac-token" type="button" class="gac-auth-tab">🔑 Access Token เดิม / VIN</button>
+            <button id="tab-btn-gac-otp" type="button" class="gac-auth-tab active">📱 เบอร์โทร + Snap Captcha + OTP (วิธีหลักเท่านั้น)</button>
           </div>
 
           <!-- TAB 1: NATIVE GAC INTERNATIONAL LOGIN (CAPTCHA + SMS OTP) -->
@@ -731,109 +760,10 @@
               <button id="btn-refresh-vehicles" type="button" class="secondary-action-btn">🔄 ดึงรายชื่อรถใหม่</button>
             </div>
 
-            <p class="otp-note">หมายเหตุ: ใน APK จริง ระบบจะเข้ารหัส RSA/AES และเซ็น HMAC-SHA256 กับเซิร์ฟเวอร์ GAC International โดยตรง เมื่อล็อกอินครั้งแรกแอป AION บนมือถืออาจเด้งออก 1 ครั้ง (ล็อกอินแอปมือถือกลับเข้าไปแล้วใช้งานคู่กันได้)</p>
+            <p class="otp-note">หมายเหตุ: รื้อระบบ Token/Webhook เดิมออกทั้งหมดแล้ว ใช้เฉพาะการยืนยันตัวตนด้วย <strong>เบอร์มือถือ + Snap Captcha + SMS OTP</strong> เข้ารหัส RSA/AES และเซ็น HMAC-SHA256 กับเซิร์ฟเวอร์ GAC International โดยตรง</p>
             <div id="cfg-login-result" class="cfg-test-result hidden"></div>
           </div>
-
-          <!-- TAB 2: EXISTING ACCESS TOKEN & VIN CONFIG -->
-          <div id="gac-panel-token" class="gac-token-panel hidden">
-            <div class="form-row-2col">
-              <div class="form-group">
-                <label for="cfg-mode">โหมดการเชื่อมต่อข้อมูลรถ</label>
-                <select id="cfg-mode">
-                  <option value="demo">โหมดจำลองเสมือนจริง (Demo / ทดสอบระบบครบทุกฟีเจอร์)</option>
-                  <option value="gac_native">เชื่อมต่อ GAC International จริง (Native เข้ารหัส + จิ๊กซอว์ + SMS OTP)</option>
-                  <option value="gac_direct">เชื่อมต่อด้วย Access Token เอง (Manual Endpoint / Reqable)</option>
-                  <option value="proxy_bridge">เชื่อมต่อผ่าน Local Proxy / Home Assistant Webhook</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-vin">หมายเลขตัวถังรถยนต์ (VIN 17 หลัก)</label>
-                <input id="cfg-vin" type="text" placeholder="เช่น LGWEE4A50R0088168" />
-              </div>
-            </div>
-
-            <div class="form-row-2col">
-              <div class="form-group">
-                <label for="cfg-model">รุ่นรถยนต์ (อัปเดตอัตโนมัติเมื่อซิงค์ GAC API หรือเลือกเอง)</label>
-                <select id="cfg-model">
-                  <option value="AION_V_602">GAC AION V 602 Luxury (75.3 kWh • 602 km)</option>
-                  <option value="AION_V_500">GAC AION V 500 Premium (64.5 kWh • 500 km)</option>
-                  <option value="AION_Y_PLUS">GAC AION Y Plus 490 Premium (63.2 kWh)</option>
-                  <option value="AION_UT">GAC AION UT Hatchback (60.0 kWh)</option>
-                  <option value="HYPTEC_HT">GAC HYPTEC HT 620 Luxury (83.3 kWh)</option>
-                </select>
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-color">สีตัวถัง (ซิงค์ตาม colorCode ใน API หรือเลือกเอง)</label>
-                <select id="cfg-color">
-                  <option value="VOLCANO_ORANGE">สีส้ม Volcano Orange</option>
-                  <option value="ICELAND_GREY">สีเทาอมฟ้า Iceland Grey</option>
-                  <option value="SAHARA_SAND">สีน้ำตาลทราย Sahara Sand</option>
-                  <option value="AURORA_SILVER">สีเงิน Aurora Silver</option>
-                  <option value="ALPINE_WHITE">สีขาว Alpine White</option>
-                  <option value="ONYX_BLACK">สีดำ Onyx Black</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="form-row-2col">
-              <div class="form-group">
-                <label for="cfg-baseurl">GAC Overseas / Thailand API Base URL</label>
-                <input id="cfg-baseurl" type="text" placeholder="https://api-overseas.aionauto.com" />
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-list-ep">Vehicle Profile & Image Endpoint (`/vehicle/list`)</label>
-                <input id="cfg-list-ep" type="text" placeholder="/app/api/v1/vehicle/list" />
-              </div>
-            </div>
-
-            <div class="form-row-2col">
-              <div class="form-group">
-                <label for="cfg-status-ep">Vehicle Telemetry Endpoint (`/vehicle/status`)</label>
-                <input id="cfg-status-ep" type="text" placeholder="/app/api/v1/vehicle/status" />
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-token">Access Token / Bearer Token (`com.aionauto.www`)</label>
-                <input id="cfg-token" type="password" placeholder="วาง Bearer Token ที่ดึงจาก Reqable / HTTP Toolkit..." />
-              </div>
-            </div>
-
-            <div class="form-row-2col">
-              <div class="form-group checkbox-group">
-                <label class="checkbox-label">
-                  <input id="cfg-use-proxy" type="checkbox" />
-                  <span>ส่งผ่าน Local CORS Proxy (`http://localhost:8787/proxy`) กรณีทดสอบบนเบราว์เซอร์ PC</span>
-                </label>
-              </div>
-
-              <div class="form-group">
-                <label for="cfg-poll">ความถี่ในการอัปเดตสถานะรถ (วินาที)</label>
-                <input id="cfg-poll" type="number" min="5" max="300" value="15" />
-              </div>
-            </div>
-
-            <div class="guide-callout">
-              <strong>วิธีเชื่อมกับรถ AION V ของคุณเองด้วย Token:</strong>
-              <ol>
-                <li>เปิดแอป <strong>Reqable</strong> หรือ <strong>HTTP Toolkit</strong> บนมือถือที่ล็อกอินแอป <strong>AION</strong> (<code>com.aionauto.www</code>)</li>
-                <li>รีเฟรชหน้าสถานะรถ 1 ครั้ง แล้วคัดลอกค่า <code>Base URL</code>, <code>Authorization / token</code> และ <code>VIN</code> มาวางในหน้านี้</li>
-                <li>เมื่อรันเป็น APK บน Android AI Box ตัวแอปจะยิง HTTPS ตรงหาเซิร์ฟเวอร์ GAC โดยไม่ติด CORS!</li>
-              </ol>
-            </div>
-          </div>
-
           <div id="cfg-test-result" class="cfg-test-result hidden"></div>
-        </div>
-
-        <div class="modal-footer">
-          <button id="btn-sim-api-payload" class="secondary-action-btn" title="ทดสอบส่ง JSON จำลองจาก GAC API เพื่อดูการเปลี่ยนรุ่นและรูปรถอัตโนมัติ">🧪 ทดสอบรับค่ารุ่นรถจาก API</button>
-          <button id="btn-test-gac" class="secondary-action-btn">⚡ ทดสอบยิง API ตอนนี้</button>
-          <button id="btn-save-gac" class="primary-action-btn">💾 บันทึกและเชื่อมต่อรถ</button>
         </div>
       </div>
     </div>
@@ -1278,6 +1208,31 @@
               <button id="btn-save-updater-cfg" type="button" class="secondary-action-btn">💾 บันทึกตั้งค่า Git</button>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== HOME / WORK LOCATION SETUP MODAL ==================== -->
+    <div id="home-work-modal" class="modal-backdrop hidden">
+      <div class="modal-window action-sheet-window">
+        <div class="modal-header">
+          <div>
+            <h2>ตั้งค่าพิกัด บ้าน / ที่ทำงาน</h2>
+            <p class="modal-sub">บันทึกชื่อสถานที่หรือพิกัด Lat,Lng สำหรับปุ่มนำทางด่วนบนการ์ด Google Maps</p>
+          </div>
+          <button id="btn-close-hw-modal" type="button" class="close-modal-btn">✕ ปิด</button>
+        </div>
+        <div class="form-group">
+          <label for="input-hw-home">🏠 บ้าน (Home)</label>
+          <input id="input-hw-home" type="text" placeholder="เช่น 13.7563,100.5018 หรือ ชื่อหมู่บ้าน" />
+        </div>
+        <div class="form-group">
+          <label for="input-hw-work">🏢 ที่ทำงาน (Work)</label>
+          <input id="input-hw-work" type="text" placeholder="เช่น สีลม กรุงเทพฯ หรือ พิกัด Lat,Lng" />
+        </div>
+        <div class="modal-footer">
+          <button id="btn-hw-use-gps" type="button" class="secondary-action-btn">📍 ใส่พิกัด GPS ปัจจุบันลงช่องบ้าน</button>
+          <button id="btn-hw-save" type="button" class="primary-action-btn">💾 บันทึกพิกัด</button>
         </div>
       </div>
     </div>

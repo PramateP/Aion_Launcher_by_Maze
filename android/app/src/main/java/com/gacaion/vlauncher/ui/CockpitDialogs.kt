@@ -1,0 +1,1005 @@
+package com.gacaion.vlauncher.ui
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.gacaion.vlauncher.CockpitController
+import com.gacaion.vlauncher.model.*
+import java.util.Locale
+import kotlin.math.roundToInt
+
+@Composable
+fun CockpitDialogsHost(controller: CockpitController) {
+    val activeDialog by controller.activeDialog.collectAsState()
+    val appActionTarget by controller.appActionTarget.collectAsState()
+
+    when (activeDialog) {
+        ActiveDialog.APP_DRAWER -> AppDrawerDialog(controller)
+        ActiveDialog.QUICK_APP_PICKER -> QuickAppPickerDialog(controller)
+        ActiveDialog.SPLIT_MANAGER -> SplitPresetManagerDialog(controller)
+        ActiveDialog.HOME_WORK_CONFIG -> HomeWorkConfigDialog(controller)
+        ActiveDialog.TRIP_HISTORY -> TripHistoryDialog(controller)
+        ActiveDialog.NETWORK_SWITCHER -> NetworkSwitcherDialog(controller)
+        ActiveDialog.GAC_LOGIN -> GacSnapCaptchaLoginDialog(controller)
+        ActiveDialog.SETUP_WIZARD -> SetupWizardDialog(controller)
+        ActiveDialog.GIT_UPDATER -> GitUpdaterDialog(controller)
+        ActiveDialog.NONE -> Unit
+    }
+
+    if (appActionTarget != null) {
+        AppActionDialog(
+            app = appActionTarget!!,
+            onDismiss = { controller.setAppActionTarget(null) },
+            onOpen = {
+                controller.launchApp(appActionTarget!!.packageName)
+                controller.setAppActionTarget(null)
+                controller.closeDialogs()
+            },
+            onAddToQuick = {
+                controller.assignQuickAppToSlot(appActionTarget!!.packageName)
+                controller.setAppActionTarget(null)
+            },
+            onUninstall = {
+                controller.uninstallApp(appActionTarget!!.packageName)
+                controller.setAppActionTarget(null)
+            }
+        )
+    }
+}
+
+@Composable
+private fun CockpitDialogShell(
+    title: String,
+    subtitle: String? = null,
+    widthFraction: Float = 0.84f,
+    maxHeightDp: Int = 620,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val p = LocalCockpitPalette.current
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(widthFraction)
+                .heightIn(max = maxHeightDp.dp),
+            shape = RoundedCornerShape(22.dp),
+            color = p.surface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                        if (!subtitle.isNullOrBlank()) {
+                            Text(subtitle, fontSize = 11.5.sp, color = p.textSecondary)
+                        }
+                    }
+                    IconButton(
+                        onClick = onDismiss,
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(CircleShape)
+                            .background(p.surfaceHigh)
+                    ) {
+                        Icon(Icons.Rounded.Close, contentDescription = "ปิด", tint = p.textPrimary)
+                    }
+                }
+                content()
+            }
+        }
+    }
+}
+
+// ==================== 1. APP DRAWER (Long-press -> Add to Quick Apps / Uninstall) ====================
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun AppDrawerDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val apps by controller.installedApps.collectAsState()
+    var search by remember { mutableStateOf("") }
+    val filtered = remember(apps, search) {
+        if (search.isBlank()) apps
+        else apps.filter {
+            it.label.contains(search, true) || it.packageName.contains(search, true)
+        }
+    }
+
+    CockpitDialogShell(
+        title = "แอปทั้งหมดบนกล่อง AI Box (${filtered.size})",
+        subtitle = "แตะเพื่อเปิดแอป • กดค้างที่ไอคอนเพื่อเพิ่มในแอปด่วน หรือถอนการติดตั้ง (Uninstall)",
+        widthFraction = 0.86f,
+        onDismiss = controller::closeDialogs
+    ) {
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it },
+            placeholder = { Text("ค้นหาแอปหรือ package...") },
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Rounded.Search, null) },
+            modifier = Modifier.fillMaxWidth()
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 108.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 420.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            items(filtered, key = { it.packageName }) { app ->
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(p.surfaceHigh)
+                        .combinedClickable(
+                            onClick = {
+                                controller.launchApp(app.packageName)
+                                controller.closeDialogs()
+                            },
+                            onLongClick = { controller.setAppActionTarget(app) }
+                        )
+                        .padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (app.icon != null) {
+                        Image(
+                            bitmap = app.icon,
+                            contentDescription = app.label,
+                            modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+                        )
+                    } else {
+                        Icon(Icons.Rounded.Apps, null, tint = p.primary, modifier = Modifier.size(44.dp))
+                    }
+                    Text(
+                        app.label,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = p.textPrimary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppActionDialog(
+    app: InstalledAppInfo,
+    onDismiss: () -> Unit,
+    onOpen: () -> Unit,
+    onAddToQuick: () -> Unit,
+    onUninstall: () -> Unit
+) {
+    val p = LocalCockpitPalette.current
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = p.surface,
+            border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
+        ) {
+            Column(
+                modifier = Modifier.padding(18.dp).widthIn(min = 320.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (app.icon != null) {
+                        Image(app.icon, app.label, modifier = Modifier.size(44.dp).clip(RoundedCornerShape(10.dp)))
+                    }
+                    Column {
+                        Text(app.label, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                        Text(app.packageName, fontSize = 10.5.sp, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                }
+                Button(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
+                    Text("▶ เปิดใช้งานแอป")
+                }
+                FilledTonalButton(onClick = onAddToQuick, modifier = Modifier.fillMaxWidth()) {
+                    Text("＋ เพิ่มในแอปด่วน (Quick Apps)")
+                }
+                OutlinedButton(
+                    onClick = onUninstall,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = p.error)
+                ) {
+                    Text("🗑 ถอนการติดตั้ง (Uninstall)")
+                }
+            }
+        }
+    }
+}
+
+// ==================== 2. QUICK APP PICKER ====================
+@Composable
+private fun QuickAppPickerDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val apps by controller.installedApps.collectAsState()
+    val slotIdx by controller.pickingQuickSlotIndex.collectAsState()
+    var search by remember { mutableStateOf("") }
+    val filtered = remember(apps, search) {
+        if (search.isBlank()) apps
+        else apps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) }
+    }
+
+    CockpitDialogShell(
+        title = "เลือกแอปสำหรับช่องด่วน #${(slotIdx ?: 0) + 1}",
+        subtitle = "แตะแอปเพื่อวางลงช่อง + และบันทึกถาวร",
+        widthFraction = 0.80f,
+        onDismiss = controller::closeDialogs
+    ) {
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it },
+            placeholder = { Text("ค้นหาแอป...") },
+            singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        LazyVerticalGrid(
+            columns = GridCells.Adaptive(minSize = 110.dp),
+            modifier = Modifier.fillMaxWidth().heightIn(max = 380.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(filtered, key = { it.packageName }) { app ->
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(p.surfaceHigh)
+                        .clickable { controller.assignQuickAppToSlot(app.packageName, slotIdx) }
+                        .padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (app.icon != null) {
+                        Image(app.icon, app.label, modifier = Modifier.size(38.dp).clip(RoundedCornerShape(8.dp)))
+                    }
+                    Text(app.label, fontSize = 11.sp, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
+    }
+}
+
+// ==================== 3. SPLIT-SCREEN PRESET MANAGER ====================
+@Composable
+private fun SplitPresetManagerDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val presets by controller.splitPresets.collectAsState()
+    val apps by controller.installedApps.collectAsState()
+
+    var editingId by remember { mutableStateOf(presets.firstOrNull()?.id ?: "new_${System.currentTimeMillis()}") }
+    var label by remember { mutableStateOf(presets.firstOrNull()?.label ?: "") }
+    var leftPkg by remember { mutableStateOf(presets.firstOrNull()?.leftPkg ?: "com.google.android.apps.maps") }
+    var rightPkg by remember { mutableStateOf(presets.firstOrNull()?.rightPkg ?: "com.spotify.music") }
+    var leftPct by remember { mutableStateOf(presets.firstOrNull()?.leftPercent ?: 50) }
+
+    CockpitDialogShell(
+        title = "จัดการ Split-Screen Presets",
+        subtitle = "เลือกจับคู่ 2 แอป สลับซ้าย-ขวา และกำหนดสัดส่วน 50/50, 60/40 หรือ 40/60",
+        widthFraction = 0.86f,
+        onDismiss = controller::closeDialogs
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Saved presets list
+            Column(
+                modifier = Modifier.weight(0.45f),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("รายการบันทึก (${presets.size})", fontWeight = FontWeight.Bold, color = p.textPrimary, fontSize = 13.sp)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        TextButton(onClick = {
+                            editingId = "preset_${System.currentTimeMillis()}"
+                            label = ""
+                            leftPct = 50
+                        }) { Text("+ ใหม่") }
+                        TextButton(onClick = { controller.resetSplitPresets() }) { Text("คืนค่าเริ่มต้น") }
+                    }
+                }
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(presets, key = { it.id }) { item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (item.id == editingId) p.primaryContainer else p.surfaceHigh)
+                                .clickable {
+                                    editingId = item.id
+                                    label = item.label
+                                    leftPkg = item.leftPkg
+                                    rightPkg = item.rightPkg
+                                    leftPct = item.leftPercent
+                                }
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(item.label, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                                Text("${item.leftName} + ${item.rightName} • ${item.ratioLabel}", fontSize = 10.sp, color = p.textSecondary)
+                            }
+                            IconButton(onClick = { controller.deleteSplitPreset(item.id) }, modifier = Modifier.size(28.dp)) {
+                                Icon(Icons.Rounded.Delete, null, tint = p.error, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Editor form
+            Column(
+                modifier = Modifier
+                    .weight(0.55f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedTextField(
+                    value = label,
+                    onValueChange = { label = it },
+                    label = { Text("ชื่อปุ่ม Preset") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                AppDropdownPicker("แอปฝั่งซ้าย", leftPkg, apps) { leftPkg = it }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                    FilledTonalButton(onClick = {
+                        val tmp = leftPkg
+                        leftPkg = rightPkg
+                        rightPkg = tmp
+                        leftPct = 100 - leftPct
+                    }) {
+                        Icon(Icons.Rounded.SwapHoriz, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text("สลับซ้าย ↔ ขวา")
+                    }
+                }
+                AppDropdownPicker("แอปฝั่งขวา (ใกล้มือคนขับ RHD)", rightPkg, apps) { rightPkg = it }
+
+                Text("สัดส่วนหน้าจอ", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(40, 50, 60).forEach { pct ->
+                        FilterChip(
+                            selected = leftPct == pct,
+                            onClick = { leftPct = pct },
+                            label = { Text("$pct/${100 - pct}") }
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            val lName = apps.firstOrNull { it.packageName == leftPkg }?.label ?: leftPkg.substringAfterLast('.')
+                            val rName = apps.firstOrNull { it.packageName == rightPkg }?.label ?: rightPkg.substringAfterLast('.')
+                            val item = SplitPresetItem(
+                                id = editingId,
+                                label = label.trim().ifEmpty { "$lName + $rName" },
+                                leftPkg = leftPkg,
+                                rightPkg = rightPkg,
+                                leftName = lName,
+                                rightName = rName,
+                                leftPercent = leftPct
+                            )
+                            controller.upsertSplitPreset(item)
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("💾 บันทึก Preset") }
+                    FilledTonalButton(
+                        onClick = {
+                            val lName = apps.firstOrNull { it.packageName == leftPkg }?.label ?: leftPkg
+                            val rName = apps.firstOrNull { it.packageName == rightPkg }?.label ?: rightPkg
+                            controller.launchSplitPreset(
+                                SplitPresetItem(editingId, label, leftPkg, rightPkg, lName, rName, leftPct)
+                            )
+                        }
+                    ) { Text("▶ ทดสอบเปิด") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppDropdownPicker(
+    label: String,
+    selectedPkg: String,
+    apps: List<InstalledAppInfo>,
+    onSelect: (String) -> Unit
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedName = apps.firstOrNull { it.packageName == selectedPkg }?.label ?: selectedPkg
+    Box(modifier = Modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = selectedName,
+            onValueChange = {},
+            readOnly = true,
+            label = { Text(label) },
+            trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null) },
+            modifier = Modifier.fillMaxWidth().clickable { expanded = true }
+        )
+        Box(modifier = Modifier.matchParentSize().clickable { expanded = true })
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            apps.forEach { app ->
+                DropdownMenuItem(
+                    text = { Text(app.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    onClick = {
+                        onSelect(app.packageName)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+// ==================== 4. HOME / WORK LOCATION CONFIG ====================
+@Composable
+private fun HomeWorkConfigDialog(controller: CockpitController) {
+    val maps by controller.maps.collectAsState()
+    var home by remember { mutableStateOf(maps.homeDestination) }
+    var work by remember { mutableStateOf(maps.workDestination) }
+    val gpsCoord = String.format(Locale.US, "%.5f,%.5f", maps.lat, maps.lng)
+
+    CockpitDialogShell(
+        title = "ตั้งค่าพิกัด บ้าน / ที่ทำงาน",
+        subtitle = "ระบุชื่อสถานที่, ที่อยู่ หรือพิกัด Lat,Lng สำหรับปุ่มนำทางด่วนบนการ์ด Google Maps",
+        widthFraction = 0.62f,
+        onDismiss = controller::closeDialogs
+    ) {
+        OutlinedTextField(
+            value = home,
+            onValueChange = { home = it },
+            label = { Text("🏠 บ้าน (Home)") },
+            placeholder = { Text("เช่น 13.7563,100.5018 หรือ ชื่อหมู่บ้าน") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            trailingIcon = {
+                TextButton(onClick = { home = gpsCoord }) { Text("ใช้ GPS นี้") }
+            }
+        )
+        OutlinedTextField(
+            value = work,
+            onValueChange = { work = it },
+            label = { Text("🏢 ที่ทำงาน (Work)") },
+            placeholder = { Text("เช่น สีลม, กรุงเทพฯ หรือ พิกัด Lat,Lng") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            trailingIcon = {
+                TextButton(onClick = { work = gpsCoord }) { Text("ใช้ GPS นี้") }
+            }
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            TextButton(onClick = controller::closeDialogs) { Text("ยกเลิก") }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = {
+                controller.saveHomeWorkLocations(home, work)
+                controller.closeDialogs()
+            }) { Text("💾 บันทึกพิกัดถาวร") }
+        }
+    }
+}
+
+// ==================== 5. TRIP A / B HISTORY ====================
+@Composable
+private fun TripHistoryDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val history by controller.tripHistory.collectAsState()
+
+    CockpitDialogShell(
+        title = "ประวัติการเดินทาง Trip A / Trip B (${history.size})",
+        subtitle = "ข้อมูลที่กดบันทึกเก็บไว้ถาวรบนเครื่อง",
+        widthFraction = 0.70f,
+        onDismiss = controller::closeDialogs
+    ) {
+        if (history.isEmpty()) {
+            Text("ยังไม่มีประวัติทริปที่บันทึกไว้", color = p.textMuted, modifier = Modifier.padding(vertical = 24.dp))
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                items(history, key = { it.id }) { e ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(p.surfaceHigh)
+                            .padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column {
+                            Text(
+                                "${e.slotName} • ${String.format(Locale.US, "%.1f", e.distanceKm)} กม.",
+                                fontWeight = FontWeight.Bold,
+                                color = p.textPrimary
+                            )
+                            Text(
+                                "อัตราสิ้นเปลือง ${String.format(Locale.US, "%.1f", e.consumptionKwh100)} kWh/100 กม. • เวลา ${e.durationSec / 60} นาที",
+                                fontSize = 11.sp,
+                                color = p.textSecondary
+                            )
+                        }
+                        Text(e.savedAt, fontSize = 11.sp, color = p.textMuted)
+                    }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                OutlinedButton(onClick = { controller.clearTripHistory() }) {
+                    Text("ล้างประวัติทั้งหมด")
+                }
+            }
+        }
+    }
+}
+
+// ==================== 6. NETWORK STATUS & SWITCHER ====================
+@Composable
+private fun NetworkSwitcherDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val net by controller.network.collectAsState()
+
+    CockpitDialogShell(
+        title = "สถานะเครือข่าย & สลับการเชื่อมต่อ",
+        subtitle = "สลับเส้นทางข้อมูลของ Launcher ระหว่าง Wi-Fi กับ 4G/5G (Android 10+ เปิดหน้าตั้งค่าระบบเมื่อจำเป็น)",
+        widthFraction = 0.72f,
+        onDismiss = controller::closeDialogs
+    ) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            InfoBox(Modifier.weight(1f), "ชนิดการเชื่อมต่อ", net.transport.uppercase(), p)
+            InfoBox(Modifier.weight(1f), "ชื่อเครือข่าย / ซิม", net.networkName.ifBlank { if (net.online) "เชื่อมต่อแล้ว" else "ออฟไลน์" }, p)
+            InfoBox(Modifier.weight(1f), "สัญญาณ", if (net.signalLevel >= 0) "${net.signalLevel}/4" else "—", p)
+            InfoBox(Modifier.weight(1f), "เส้นทางข้อมูล", net.boundTransport.uppercase(), p)
+        }
+        if (net.switchMessage.isNotBlank()) {
+            Text(net.switchMessage, fontSize = 11.5.sp, color = p.primary)
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            listOf("auto" to "อัตโนมัติ", "wifi" to "Wi-Fi", "cellular" to "Cellular 4G/5G").forEach { (mode, label) ->
+                val active = net.preferredMode == mode
+                Button(
+                    onClick = { controller.requestNetworkMode(mode) },
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (active) p.primary else p.surfaceHigh,
+                        contentColor = if (active) p.onPrimary else p.textPrimary
+                    )
+                ) { Text(label) }
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilledTonalButton(onClick = { controller.openNetworkSettings("WIFI_PANEL") }, modifier = Modifier.weight(1f)) {
+                Text("ตั้งค่า Wi-Fi")
+            }
+            FilledTonalButton(onClick = { controller.openNetworkSettings("MOBILE_DATA") }, modifier = Modifier.weight(1f)) {
+                Text("ตั้งค่าซิม / Data")
+            }
+            FilledTonalButton(onClick = { controller.openNetworkSettings("INTERNET_PANEL") }, modifier = Modifier.weight(1f)) {
+                Text("แผงอินเทอร์เน็ต")
+            }
+        }
+    }
+}
+
+@Composable
+private fun InfoBox(modifier: Modifier, label: String, value: String, p: CockpitPalette) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(p.surfaceHigh)
+            .padding(10.dp)
+    ) {
+        Text(label, fontSize = 9.5.sp, color = p.textMuted)
+        Text(value, fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+// ==================== 7. GAC AION LOGIN (PHONE + SNAP CAPTCHA + OTP ONLY) ====================
+@Composable
+private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val st by controller.gacAuth.collectAsState()
+
+    CockpitDialogShell(
+        title = "เข้าสู่ระบบ GAC AION Cloud",
+        subtitle = "ยืนยันตัวตนด้วยเบอร์มือถือ + Snap Captcha (เลื่อนจิ๊กซอว์) + SMS OTP เท่านั้น",
+        widthFraction = 0.72f,
+        maxHeightDp = 640,
+        onDismiss = controller::closeDialogs
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            if (st.authenticated) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = p.successContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("✅ เชื่อมต่อบัญชี GAC Cloud แล้ว (${st.region})", fontWeight = FontWeight.Bold, color = p.success)
+                            Text("VIN: ${st.activeVin.ifBlank { "—" }}", fontSize = 11.sp, color = p.textPrimary)
+                        }
+                        OutlinedButton(onClick = { controller.logoutGac() }) {
+                            Text("ออกจากระบบ")
+                        }
+                    }
+                }
+                if (st.vehicles.isNotEmpty()) {
+                    Text("เลือกรถที่ผูกกับบัญชี:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                    st.vehicles.forEach { v ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (v.vin == st.activeVin) p.primaryContainer else p.surfaceHigh)
+                                .clickable { controller.selectGacVehicle(v.vin) }
+                                .padding(10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("${v.model} ${if (v.plate.isNotBlank()) "(${v.plate})" else ""}", fontWeight = FontWeight.SemiBold, color = p.textPrimary)
+                            Text(v.vin, fontSize = 11.sp, color = p.textSecondary)
+                        }
+                    }
+                }
+            }
+
+            // Step 1: Region + Mobile + Load Snap Captcha
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                var regMenu by remember { mutableStateOf(false) }
+                Box {
+                    OutlinedButton(onClick = { regMenu = true }) {
+                        Text("${st.region} (${st.telCode})")
+                    }
+                    DropdownMenu(expanded = regMenu, onDismissRequest = { regMenu = false }) {
+                        listOf("TH", "SG", "MY", "ID", "PH", "VN", "AU", "NZ").forEach { r ->
+                            DropdownMenuItem(text = { Text(r) }, onClick = {
+                                controller.updateGacRegion(r)
+                                regMenu = false
+                            })
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = st.phone,
+                    onValueChange = controller::updateGacPhone,
+                    label = { Text("เบอร์มือถือบัญชี AION") },
+                    placeholder = { Text("เช่น 0812345678") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = { controller.startGacCaptcha() },
+                    enabled = !st.captchaLoading && !st.busy
+                ) {
+                    Text(if (st.captchaLoading) "กำลังโหลด..." else "🧩 โหลด Captcha")
+                }
+            }
+
+            // Step 2: Interactive Snap Block-Puzzle Captcha
+            if (st.captchaBackground != null) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(p.surfaceHigh)
+                        .padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .width(310.dp)
+                            .height(155.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .pointerInput(Unit) {
+                                detectHorizontalDragGestures { _, dragAmount ->
+                                    controller.updateCaptchaSlider(st.captchaSliderX + dragAmount.roundToInt())
+                                }
+                            }
+                    ) {
+                        Image(
+                            bitmap = st.captchaBackground!!,
+                            contentDescription = "Snap Captcha Background",
+                            contentScale = ContentScale.FillBounds,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        if (st.captchaPiece != null) {
+                            Image(
+                                bitmap = st.captchaPiece!!,
+                                contentDescription = "Puzzle Piece",
+                                contentScale = ContentScale.FillHeight,
+                                modifier = Modifier
+                                    .height(155.dp)
+                                    .offset { IntOffset(st.captchaSliderX.dp.roundToPx(), 0) }
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.width(340.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        IconButton(onClick = { controller.updateCaptchaSlider(st.captchaSliderX - 1) }) {
+                            Icon(Icons.Rounded.ChevronLeft, null)
+                        }
+                        Slider(
+                            value = st.captchaSliderX.toFloat(),
+                            onValueChange = { controller.updateCaptchaSlider(it.roundToInt()) },
+                            valueRange = 0f..263f,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(onClick = { controller.updateCaptchaSlider(st.captchaSliderX + 1) }) {
+                            Icon(Icons.Rounded.ChevronRight, null)
+                        }
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { controller.submitGacCaptchaAndSendOtp() },
+                            enabled = !st.busy
+                        ) { Text("📨 ยืนยัน Captcha & ส่ง SMS OTP") }
+                        OutlinedButton(onClick = { controller.startGacCaptcha() }) { Text("↻ ภาพใหม่") }
+                    }
+                }
+            }
+
+            // Step 3: OTP Code Verification
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = st.otpCode,
+                    onValueChange = controller::updateGacOtp,
+                    label = { Text("รหัส OTP จาก SMS") },
+                    placeholder = { Text("4–6 หลัก") },
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(
+                    onClick = { controller.verifyGacOtpAndLogin() },
+                    enabled = !st.busy
+                ) { Text("✅ ยืนยัน OTP") }
+            }
+
+            if (st.statusMessage.isNotBlank()) {
+                Text(
+                    st.statusMessage,
+                    fontSize = 12.sp,
+                    color = if (st.isError) p.error else p.primary
+                )
+            }
+        }
+    }
+}
+
+// ==================== 8. SETUP WIZARD (Restricted Settings + Accessibility Shortcut) ====================
+@Composable
+private fun SetupWizardDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val steps by controller.wizardSteps.collectAsState()
+    var selectedId by remember { mutableStateOf(steps.firstOrNull { !it.granted }?.id ?: "location") }
+    val activeStep = steps.firstOrNull { it.id == selectedId } ?: steps.firstOrNull()
+
+    CockpitDialogShell(
+        title = "ตั้งค่าสิทธิ์กล่อง Android AI Box (9 ขั้นตอน)",
+        subtitle = "รวมปลดล็อก Restricted Settings (Android 13+) และ Accessibility Shortcut (Home / Back)",
+        widthFraction = 0.86f,
+        onDismiss = controller::closeDialogs
+    ) {
+        if (activeStep != null) {
+            Row(modifier = Modifier.fillMaxWidth().heightIn(max = 420.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                LazyColumn(modifier = Modifier.weight(0.42f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(steps, key = { it.id }) { s ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(if (s.id == activeStep.id) p.primaryContainer else p.surfaceHigh)
+                                .clickable { selectedId = s.id }
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("${s.code} • ${s.shortLabel}", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                                Text(if (s.granted) "อนุญาตแล้ว" else "รอดำเนินการ", fontSize = 10.sp, color = if (s.granted) p.success else p.warning)
+                            }
+                            Icon(
+                                if (s.granted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
+                                null,
+                                tint = if (s.granted) p.success else p.textMuted
+                            )
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .weight(0.58f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(p.surfaceHigh)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("${activeStep.code} — ${activeStep.title}", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                    Text("เหตุผลที่ต้องใช้:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    Text(activeStep.why, fontSize = 12.5.sp, color = p.textSecondary)
+                    Text("วิธีตั้งค่า:", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    Text(activeStep.howTo, fontSize = 12.5.sp, color = p.textPrimary)
+                    Spacer(Modifier.weight(1f))
+                    Button(
+                        onClick = { controller.triggerWizardStep(activeStep.id) },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("เปิดหน้าตั้งค่าขั้นตอนนี้") }
+                }
+            }
+        }
+    }
+}
+
+// ==================== 9. GIT APP UPDATER ====================
+@Composable
+private fun GitUpdaterDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val u by controller.updater.collectAsState()
+    var owner by remember(u.owner) { mutableStateOf(u.owner) }
+    var repo by remember(u.repo) { mutableStateOf(u.repo) }
+    var branch by remember(u.branch) { mutableStateOf(u.branch) }
+    var token by remember(u.token) { mutableStateOf(u.token) }
+    var interval by remember(u.autoCheckIntervalMin) { mutableStateOf(u.autoCheckIntervalMin) }
+
+    CockpitDialogShell(
+        title = "Git App Updater (OTA)",
+        subtitle = "เช็กเวอร์ชันล่าสุดจาก GitHub Releases / version.json และติดตั้ง APK ผ่าน FileProvider",
+        widthFraction = 0.80f,
+        maxHeightDp = 640,
+        onDismiss = controller::closeDialogs
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                InfoBox(Modifier.weight(1f), "เวอร์ชันปัจจุบันในเครื่อง", "v${u.currentVersion}", p)
+                InfoBox(
+                    Modifier.weight(1f),
+                    "เวอร์ชันล่าสุดบน Git",
+                    if (u.latestVersion.isNotBlank()) "v${u.latestVersion}" else "—",
+                    p
+                )
+            }
+
+            if (!u.canInstallPackages) {
+                Surface(shape = RoundedCornerShape(12.dp), color = p.warningContainer, modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.padding(10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("ต้องอนุญาตสิทธิ์ Install unknown apps ก่อนติดตั้ง APK", fontSize = 11.5.sp, color = p.warning, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { controller.openUnknownSourcesSettings() }) { Text("เปิดตั้งค่า") }
+                    }
+                }
+            }
+
+            Surface(shape = RoundedCornerShape(12.dp), color = p.surfaceHigh, modifier = Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(u.message, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.primary)
+                    if (u.releaseNotes.isNotBlank()) {
+                        Text(u.releaseNotes, fontSize = 11.5.sp, color = p.textSecondary)
+                    }
+                }
+            }
+
+            if (u.downloading || u.downloadPercent > 0) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    LinearProgressIndicator(
+                        progress = { (u.downloadPercent / 100f).coerceIn(0f, 1f) },
+                        modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(99.dp))
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("${u.downloadPercent}%", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                        if (u.downloading) {
+                            TextButton(onClick = { controller.cancelGitApkDownload() }) { Text("ยกเลิก") }
+                        }
+                    }
+                }
+            }
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { controller.checkGitUpdate(false) },
+                    enabled = u.status != "checking" && !u.downloading
+                ) { Text("🔄 เช็กอัปเดต") }
+                FilledTonalButton(
+                    onClick = { controller.startGitApkDownload() },
+                    enabled = (u.apkDownloadUrl.isNotBlank() || u.apkApiAssetUrl.isNotBlank()) && !u.downloading
+                ) { Text("⬇️ ดาวน์โหลด & ติดตั้ง") }
+                if (u.hasDownloadedApk) {
+                    FilledTonalButton(onClick = { controller.installPendingApk() }) { Text("📦 ติดตั้งไฟล์ที่โหลด") }
+                }
+                OutlinedButton(onClick = {
+                    val url = u.htmlUrl.ifBlank { "https://github.com/$owner/$repo/releases" }
+                    controller.openExternalUrl(url)
+                }) { Text("เปิด Git") }
+                TextButton(onClick = { controller.triggerMockGitUpdate() }) { Text("🧪 Mock") }
+            }
+
+            HorizontalDivider(color = p.outline)
+
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(value = owner, onValueChange = { owner = it }, label = { Text("Owner") }, singleLine = true, modifier = Modifier.weight(1f))
+                OutlinedTextField(value = repo, onValueChange = { repo = it }, label = { Text("Repo") }, singleLine = true, modifier = Modifier.weight(1.3f))
+                OutlinedTextField(value = branch, onValueChange = { branch = it }, label = { Text("Branch") }, singleLine = true, modifier = Modifier.weight(0.7f))
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = token,
+                    onValueChange = { token = it },
+                    label = { Text("GitHub Token (Private Repo)") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.weight(1f)
+                )
+                Button(onClick = { controller.saveUpdaterConfig(owner, repo, branch, token, interval) }) {
+                    Text("💾 บันทึกตั้งค่า")
+                }
+            }
+        }
+    }
+}

@@ -1,8 +1,11 @@
 package com.gacaion.vlauncher
 
+import android.app.Notification
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaMetadata
 import android.media.session.MediaController
@@ -10,6 +13,7 @@ import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
 import android.util.Base64
 import android.util.Log
 import android.view.KeyEvent
@@ -38,10 +42,42 @@ class MediaPlaybackListenerService : NotificationListenerService() {
         var onMediaUpdateListener: ((String) -> Unit)? = null
 
         @Volatile
+        var onMapsNavUpdateListener: ((String) -> Unit)? = null
+
+        @Volatile
+        var activeMapsNavJson: String = "{\"active\":false}"
+            private set
+
+        @Volatile
+        var latestArtworkBitmap: Bitmap? = null
+            private set
+
+        @Volatile
+        var activePackageName: String = ""
+            private set
+
+        @Volatile
         private var cachedArtworkKey: String = ""
 
         @Volatile
         private var cachedArtworkBase64: String = ""
+
+        fun openActiveMediaApp(context: Context, fallbackPkg: String = "com.spotify.music"): Boolean {
+            return try {
+                val targetPkg = activePackageName.takeIf { it.isNotBlank() } ?: fallbackPkg
+                val pm = context.packageManager
+                val intent = pm.getLaunchIntentForPackage(targetPkg)
+                    ?: pm.getLaunchIntentForPackage("com.spotify.music")
+                    ?: pm.getLaunchIntentForPackage("com.google.android.apps.youtube.music")
+                    ?: pm.getLaunchIntentForPackage("com.google.android.youtube")
+                    ?: return false
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
 
         fun isListenerEnabled(context: Context): Boolean {
             return try {
@@ -194,9 +230,58 @@ class MediaPlaybackListenerService : NotificationListenerService() {
             val component = ComponentName(this, MediaPlaybackListenerService::class.java)
             msm?.addOnActiveSessionsChangedListener(sessionsListener, component)
             refreshActiveSessions()
+            scanActiveMapsNotifications()
         } catch (e: Exception) {
             Log.e(TAG, "Failed to bind MediaSessionManager", e)
         }
+    }
+
+    override fun onNotificationPosted(sbn: StatusBarNotification?) {
+        if (sbn == null) return
+        if (sbn.packageName == "com.google.android.apps.maps") {
+            updateMapsNavFromNotification(sbn)
+        }
+    }
+
+    override fun onNotificationRemoved(sbn: StatusBarNotification?) {
+        if (sbn == null) return
+        if (sbn.packageName == "com.google.android.apps.maps" && sbn.isOngoing) {
+            scanActiveMapsNotifications()
+        }
+    }
+
+    private fun scanActiveMapsNotifications() {
+        try {
+            val active = activeNotifications ?: emptyArray()
+            val mapsNotif = active.firstOrNull {
+                it.packageName == "com.google.android.apps.maps" && it.isOngoing
+            }
+            if (mapsNotif != null) {
+                updateMapsNavFromNotification(mapsNotif)
+            } else {
+                activeMapsNavJson = JSONObject().apply { put("active", false) }.toString()
+                onMapsNavUpdateListener?.invoke(activeMapsNavJson)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun updateMapsNavFromNotification(sbn: StatusBarNotification) {
+        try {
+            if (!sbn.isOngoing) return
+            val extras = sbn.notification?.extras ?: return
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim().orEmpty()
+            val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString()?.trim().orEmpty()
+            val subText = extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString()?.trim().orEmpty()
+            val isActive = title.isNotBlank() || text.isNotBlank()
+            activeMapsNavJson = JSONObject().apply {
+                put("active", isActive)
+                put("title", title)
+                put("text", text)
+                put("eta", subText)
+                put("updatedAt", System.currentTimeMillis())
+            }.toString()
+            onMapsNavUpdateListener?.invoke(activeMapsNavJson)
+        } catch (_: Exception) {}
     }
 
     override fun onListenerDisconnected() {
@@ -331,6 +416,8 @@ class MediaPlaybackListenerService : NotificationListenerService() {
         val isPlaying = pb?.state == PlaybackState.STATE_PLAYING
         val artBmp = meta?.getBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART)
             ?: meta?.getBitmap(MediaMetadata.METADATA_KEY_ART)
+        activePackageName = pkg
+        latestArtworkBitmap = artBmp
         val artB64 = bitmapToBase64(artBmp, "$pkg|$title|$artist")
 
         return JSONObject().apply {

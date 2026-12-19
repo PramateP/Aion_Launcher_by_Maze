@@ -51,7 +51,7 @@
         android:label="AION V Launcher"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
-        android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
+        android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
             android:name=".MainActivity"
@@ -100,11 +100,6 @@
                 <action android:name="android.service.notification.NotificationListenerService" />
             </intent-filter>
         </service>
-
-        <!-- Draggable Floating Quick Assist (Home & Back) Overlay Service -->
-        <service
-            android:name=".FloatingQuickAssistService"
-            android:exported="false" />
 
         <!-- FileProvider for OTA APK installation via Intent.ACTION_VIEW -->
         <provider

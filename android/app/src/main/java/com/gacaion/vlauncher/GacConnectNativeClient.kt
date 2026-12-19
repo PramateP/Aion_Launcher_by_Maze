@@ -238,6 +238,69 @@ class GacConnectNativeClient(private val context: Context) {
         return cipher.doFinal(ciphertext)
     }
 
+    private fun aesEcbEncrypt(key: ByteArray, plaintext: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/ECB/PKCS5Padding")
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
+        return cipher.doFinal(plaintext)
+    }
+
+    private fun aesEcbDecrypt(key: ByteArray, ciphertext: ByteArray): ByteArray {
+        val cipher = Cipher.getInstance("AES/ECB/PKCS5Padding")
+        cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"))
+        return cipher.doFinal(ciphertext)
+    }
+
+    /**
+     * Encrypts anji-plus captcha payload (`pointJson` / `captchaTicket`) across
+     * GAC's `@DS@` CBC format, wrapped captchaKey envelope, or standard AES-ECB.
+     */
+    private fun encryptCaptchaValue(secretKey: String, plaintext: String): String {
+        val plainBytes = plaintext.toByteArray(Charsets.UTF_8)
+        val trimmed = secretKey.trim()
+
+        // Case 1: direct key@DS@iv format
+        if (trimmed.contains(ENV_SEP)) {
+            val sepIdx = trimmed.indexOf(ENV_SEP)
+            val cKey = trimmed.substring(0, sepIdx).toByteArray(Charsets.UTF_8)
+            val cIv = trimmed.substring(sepIdx + ENV_SEP.length).toByteArray(Charsets.UTF_8)
+            return Base64.encodeToString(aesCbcEncrypt(cKey, cIv, plainBytes), Base64.NO_WRAP)
+        }
+
+        // Case 2: secretKey wrapped by material captchaKey via AES-ECB
+        val matCaptchaKey = try { loadMaterial().captchaKey } catch (_: Exception) { ByteArray(0) }
+        if (trimmed.isNotEmpty() && matCaptchaKey.size in setOf(16, 24, 32)) {
+            try {
+                val decoded = Base64.decode(trimmed, Base64.DEFAULT)
+                val unwrapped = String(aesEcbDecrypt(matCaptchaKey, decoded), Charsets.UTF_8).trim()
+                if (unwrapped.contains(ENV_SEP)) {
+                    val sepIdx = unwrapped.indexOf(ENV_SEP)
+                    val cKey = unwrapped.substring(0, sepIdx).toByteArray(Charsets.UTF_8)
+                    val cIv = unwrapped.substring(sepIdx + ENV_SEP.length).toByteArray(Charsets.UTF_8)
+                    return Base64.encodeToString(aesCbcEncrypt(cKey, cIv, plainBytes), Base64.NO_WRAP)
+                }
+                val unwrappedBytes = unwrapped.toByteArray(Charsets.UTF_8)
+                if (unwrappedBytes.size in setOf(16, 24, 32)) {
+                    return Base64.encodeToString(aesEcbEncrypt(unwrappedBytes, plainBytes), Base64.NO_WRAP)
+                }
+            } catch (_: Exception) {
+                // Not wrapped with captchaKey; try direct AES-ECB below
+            }
+        }
+
+        // Case 3: standard anji-plus raw 16/24/32 byte AES-ECB key
+        val rawKeyBytes = trimmed.toByteArray(Charsets.UTF_8)
+        if (rawKeyBytes.size in setOf(16, 24, 32)) {
+            return Base64.encodeToString(aesEcbEncrypt(rawKeyBytes, plainBytes), Base64.NO_WRAP)
+        }
+
+        // Case 4: blank secretKey -> fall back to bundled material captchaKey (AES-ECB)
+        if (trimmed.isEmpty() && matCaptchaKey.size in setOf(16, 24, 32)) {
+            return Base64.encodeToString(aesEcbEncrypt(matCaptchaKey, plainBytes), Base64.NO_WRAP)
+        }
+
+        throw IllegalStateException("Captcha secretKey รูปแบบไม่รองรับ (length=${rawKeyBytes.size})")
+    }
+
     private fun rsaEncrypt(publicKey: RSAPublicKey, plaintext: ByteArray): ByteArray {
         val cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding")
         cipher.init(Cipher.ENCRYPT_MODE, publicKey)
@@ -484,7 +547,21 @@ class GacConnectNativeClient(private val context: Context) {
     fun clearSession() {
         pendingCaptcha = null
         verifyCodeTicket = null
-        sessionPrefs.edit().remove(KEY_SESSION_JSON).commit()
+        sessionPrefs.edit()
+            .remove(KEY_SESSION_JSON)
+            .remove("pending_verify_ticket")
+            .remove("pending_verify_region")
+            .remove("pending_verify_mobile")
+            .remove("pending_verify_saved_ms")
+            .commit()
+    }
+
+    fun selectVin(vin: String) {
+        val clean = vin.trim()
+        if (clean.isBlank()) return
+        val s = loadSessionObj()
+        s.put("vin", clean)
+        saveSessionObj(s)
     }
 
     fun isAuthenticated(): Boolean {
@@ -533,12 +610,14 @@ class GacConnectNativeClient(private val context: Context) {
             throw IllegalArgumentException("กรุณากรอกเบอร์มือถือเป็นตัวเลขเท่านั้น เช่น 0812345678")
         }
         var digits = compact
+        val prefix = countryTel.removePrefix("+")
         if (compact.startsWith("+") || compact.startsWith("00")) {
             digits = if (compact.startsWith("+")) compact.substring(1) else compact.substring(2)
-            val prefix = countryTel.removePrefix("+")
             if (!digits.startsWith(prefix)) {
                 throw IllegalArgumentException("รหัสประเทศในเบอร์โทรไม่ตรงกับภูมิภาค ($countryTel)")
             }
+            digits = digits.substring(prefix.length)
+        } else if (digits.startsWith(prefix) && digits.length > 9) {
             digits = digits.substring(prefix.length)
         }
         digits = digits.trimStart('0')
@@ -603,21 +682,9 @@ class GacConnectNativeClient(private val context: Context) {
             val mobile = localMobile(mobileRaw, cfg.tel)
             val clampedX = xOffset.coerceIn(0, 263)
 
-            val sepIdx = cap.secretKey.indexOf(ENV_SEP)
-            if (sepIdx <= 0) {
-                throw IllegalStateException("Captcha secretKey รูปแบบไม่ถูกต้อง")
-            }
-            val cKey = cap.secretKey.substring(0, sepIdx).toByteArray(Charsets.UTF_8)
-            val cIv = cap.secretKey.substring(sepIdx + ENV_SEP.length).toByteArray(Charsets.UTF_8)
             val pointJsonPlain = "{\"x\":$clampedX,\"y\":5}"
-            val pointEnc = Base64.encodeToString(
-                aesCbcEncrypt(cKey, cIv, pointJsonPlain.toByteArray(Charsets.UTF_8)),
-                Base64.NO_WRAP
-            )
-            val ticketEnc = Base64.encodeToString(
-                aesCbcEncrypt(cKey, cIv, "${cap.token}---$pointJsonPlain".toByteArray(Charsets.UTF_8)),
-                Base64.NO_WRAP
-            )
+            val pointEnc = encryptCaptchaValue(cap.secretKey, pointJsonPlain)
+            val ticketEnc = encryptCaptchaValue(cap.secretKey, "${cap.token}---$pointJsonPlain")
 
             // Step A: Verify puzzle position
             val checkResp = mainCall(
@@ -662,6 +729,12 @@ class GacConnectNativeClient(private val context: Context) {
                 }
             }
             verifyCodeTicket = vTicket
+            sessionPrefs.edit()
+                .putString("pending_verify_ticket", vTicket)
+                .putString("pending_verify_region", cfg.code)
+                .putString("pending_verify_mobile", mobile)
+                .putLong("pending_verify_saved_ms", System.currentTimeMillis())
+                .apply()
             JSONObject().apply {
                 put("ok", true)
                 put("region", cfg.code)
@@ -678,7 +751,11 @@ class GacConnectNativeClient(private val context: Context) {
 
     fun loginSms(regionCode: String, mobileRaw: String, codeRaw: String): JSONObject {
         return try {
-            val ticket = verifyCodeTicket
+            val savedTicketMs = sessionPrefs.getLong("pending_verify_saved_ms", 0L)
+            val persistedTicket = if (System.currentTimeMillis() - savedTicketMs < 15 * 60 * 1000L) {
+                sessionPrefs.getString("pending_verify_ticket", null)?.takeIf { it.isNotBlank() }
+            } else null
+            val ticket = verifyCodeTicket ?: persistedTicket
                 ?: return JSONObject().apply {
                     put("ok", false)
                     put("error", "กรุณายืนยันจิ๊กซอว์และขอรับรหัส SMS OTP ก่อน")
@@ -772,6 +849,12 @@ class GacConnectNativeClient(private val context: Context) {
             saveSessionObj(session)
             verifyCodeTicket = null
             pendingCaptcha = null
+            sessionPrefs.edit()
+                .remove("pending_verify_ticket")
+                .remove("pending_verify_region")
+                .remove("pending_verify_mobile")
+                .remove("pending_verify_saved_ms")
+                .apply()
 
             JSONObject().apply {
                 put("ok", true)
@@ -911,12 +994,13 @@ class GacConnectNativeClient(private val context: Context) {
         }
         val d = resp.optJSONObject("data") ?: JSONObject()
         val list = JSONArray()
-        for (bucket in listOf("bindVehicles", "authorizedVehicles")) {
+        val seenVins = HashSet<String>()
+        for (bucket in listOf("bindVehicles", "authorizedVehicles", "vehicleList", "list")) {
             val arr = d.optJSONArray(bucket) ?: continue
             for (i in 0 until arr.length()) {
                 val rec = arr.optJSONObject(i) ?: continue
                 val vin = rec.optString("vin", rec.optString("vinCode", "")).trim()
-                if (vin.isBlank()) continue
+                if (vin.isBlank() || !seenVins.add(vin)) continue
                 list.put(JSONObject().apply {
                     put("vin", vin)
                     put("plate", rec.optString("plateNo", ""))
@@ -1056,6 +1140,11 @@ class GacConnectNativeClient(private val context: Context) {
             val socPct = if (rawSoc != null && rawSoc in 0.0..1.0) Math.round(rawSoc * 1000.0) / 10.0 else null
             val rangeKm = if (validFlag(drv, "remainVoyageCourseFlag")) optFiniteDouble(drv, "remainVoyageCourse") else null
             val odometerKm = optFiniteDouble(drv, "totalVoyageCourse")?.takeIf { it > 0.0 }
+            val consumptionKwh100 = (
+                optFiniteDouble(drv, "averageEnergyConsumption")
+                    ?: optFiniteDouble(drv, "avgPowerConsumption")
+                    ?: optFiniteDouble(drv, "energyConsumption")
+                )?.takeIf { it in 5.0..60.0 }
 
             val chgStatus = if (chg.has("chargingStatus") && !chg.isNull("chargingStatus")) chg.optInt("chargingStatus", -1) else -1
             val isCharging = when (chgStatus) {
@@ -1184,6 +1273,7 @@ class GacConnectNativeClient(private val context: Context) {
                 if (socPct != null) put("soc", socPct)
                 if (rangeKm != null) put("rangeKm", Math.round(rangeKm))
                 if (odometerKm != null) put("odometerKm", Math.round(odometerKm))
+                if (consumptionKwh100 != null) put("consumptionKwh100", Math.round(consumptionKwh100 * 10.0) / 10.0)
                 if (isCharging != null) put("isCharging", isCharging)
                 if (pluggedIn != null) put("pluggedIn", pluggedIn)
                 if (powerKw != null) put("chargePowerKw", powerKw)

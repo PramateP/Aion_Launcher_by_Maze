@@ -88,18 +88,27 @@ let latestOutsideTempC = 32;
 
 async function refreshWeather(lat = 13.7563, lon = 100.5018, cityName = 'กรุงเทพฯ') {
   try {
-    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true`;
+    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code,precipitation_probability&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=auto&forecast_days=2`;
     const res = await fetch(url);
     if (!res.ok) return;
     const data = await res.json();
-    if (data && data.current_weather) {
-      const temp = Math.round(data.current_weather.temperature);
+    const cur = data && data.current;
+    const daily = data && data.daily;
+    if (cur) {
+      const temp = Math.round(cur.temperature_2m);
       latestOutsideTempC = temp;
-      const code = data.current_weather.weathercode;
+      const code = cur.weather_code;
+      const rain = cur.precipitation_probability !== undefined ? cur.precipitation_probability : ((daily && daily.precipitation_probability_max && daily.precipitation_probability_max[0]) || 0);
+      const tMin = daily && daily.temperature_2m_min && daily.temperature_2m_min.length > 1 ? Math.round(daily.temperature_2m_min[1]) : temp - 6;
+      const tMax = daily && daily.temperature_2m_max && daily.temperature_2m_max.length > 1 ? Math.round(daily.temperature_2m_max[1]) : temp + 1;
       const [emoji] = WEATHER_MAP[code] || ['⛅', 'ปกติ'];
       document.getElementById('weather-icon').textContent = emoji;
       document.getElementById('weather-temp').textContent = `${temp}°C`;
       document.getElementById('weather-city').textContent = cityName;
+      const rainEl = document.getElementById('weather-rain');
+      if (rainEl) rainEl.textContent = `💧 ฝน ${rain}%`;
+      const tomEl = document.getElementById('weather-tomorrow');
+      if (tomEl) tomEl.textContent = `พรุ่งนี้ ${tMin}–${tMax}°C`;
       const outEl = document.getElementById('hud-outside-temp');
       if (outEl) {
         outEl.textContent = `${temp}°C`;
@@ -1446,7 +1455,15 @@ function renderVehicleTelemetry(state, conn) {
 
   if (conn.lastSync) {
     const t = conn.lastSync.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-    document.getElementById('last-sync-text').textContent = `ซิงค์ ${t} (${conn.latencyMs}ms)`;
+    const lsync = document.getElementById('last-sync-text');
+    if (lsync) lsync.textContent = `ซิงค์ ${t} (${conn.latencyMs}ms)`;
+    const rsync = document.getElementById('right-last-sync-text');
+    if (rsync) rsync.textContent = `อัปเดตข้อมูลรถล่าสุด: ${t} • ${conn.mode === 'demo' ? 'Demo' : 'GAC Cloud'}`;
+  }
+  const chip12v = document.getElementById('hud-12v-chip');
+  if (chip12v) {
+    const v12 = typeof state.auxVoltage === 'number' ? state.auxVoltage.toFixed(1) : '12.6';
+    chip12v.textContent = `12V: ${v12}V • 14.2 kWh/100`;
   }
 
   // Right-column Odometer + Cabin / Outside temperature strip
@@ -2087,9 +2104,8 @@ function switchGacAuthTab(tabName) {
 document.getElementById('tab-btn-gac-otp').addEventListener('click', () => {
   switchGacAuthTab('otp');
 });
-document.getElementById('tab-btn-gac-token').addEventListener('click', () => {
-  switchGacAuthTab('token');
-});
+const _tabBtnToken = document.getElementById('tab-btn-gac-token');
+if (_tabBtnToken) _tabBtnToken.addEventListener('click', () => switchGacAuthTab('token'));
 
 function updatePuzzleSliderPosition(xVal) {
   const clamped = Math.max(0, Math.min(263, Math.round(Number(xVal) || 0)));
@@ -2195,17 +2211,20 @@ function populateSettingsForm() {
     }
   }
 
-  document.getElementById('cfg-mode').value = c.mode;
-  document.getElementById('cfg-vin').value = gac.state.spec.vin || c.vin;
-  document.getElementById('cfg-model').value = gac.state.spec.modelId || c.selectedModelId || 'AION_V_602';
-  document.getElementById('cfg-color').value = gac.state.spec.colorCode || c.selectedColorCode || 'VOLCANO_ORANGE';
-  document.getElementById('cfg-baseurl').value = c.baseUrl;
-  document.getElementById('cfg-list-ep').value = c.endpoints.vehicleList || '/app/api/v1/vehicle/list';
-  document.getElementById('cfg-status-ep').value = c.endpoints.vehicleStatus;
-  document.getElementById('cfg-token').value = c.accessToken;
-  document.getElementById('cfg-use-proxy').checked = Boolean(c.useLocalProxy);
-  document.getElementById('cfg-poll').value = c.pollIntervalSec;
-  document.getElementById('cfg-test-result').classList.add('hidden');
+  const _setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+  _setVal('cfg-mode', c.mode);
+  _setVal('cfg-vin', gac.state.spec.vin || c.vin);
+  _setVal('cfg-model', gac.state.spec.modelId || c.selectedModelId || 'AION_V_602');
+  _setVal('cfg-color', gac.state.spec.colorCode || c.selectedColorCode || 'VOLCANO_ORANGE');
+  _setVal('cfg-baseurl', c.baseUrl);
+  _setVal('cfg-list-ep', c.endpoints.vehicleList || '/app/api/v1/vehicle/list');
+  _setVal('cfg-status-ep', c.endpoints.vehicleStatus);
+  _setVal('cfg-token', c.accessToken);
+  const _useProxy = document.getElementById('cfg-use-proxy');
+  if (_useProxy) _useProxy.checked = Boolean(c.useLocalProxy);
+  _setVal('cfg-poll', c.pollIntervalSec);
+  const _testRes = document.getElementById('cfg-test-result');
+  if (_testRes) _testRes.classList.add('hidden');
 }
 
 function openGacSettingsModal(fromWi = false) {
@@ -2415,7 +2434,8 @@ document.getElementById('btn-refresh-vehicles').addEventListener('click', async 
   }
 });
 
-document.getElementById('btn-test-gac').addEventListener('click', async () => {
+const _btnTestGac = document.getElementById('btn-test-gac');
+if (_btnTestGac) _btnTestGac.addEventListener('click', async () => {
   const resBox = document.getElementById('cfg-test-result');
   gac.saveConfig(readSettingsForm());
   resBox.classList.remove('hidden', 'error');
@@ -2485,7 +2505,8 @@ const SAMPLE_GAC_API_PAYLOADS = [
   },
 ];
 
-document.getElementById('btn-sim-api-payload').addEventListener('click', () => {
+const _btnSimPayload = document.getElementById('btn-sim-api-payload');
+if (_btnSimPayload) _btnSimPayload.addEventListener('click', () => {
   const sample = SAMPLE_GAC_API_PAYLOADS[simPayloadIdx % SAMPLE_GAC_API_PAYLOADS.length];
   simPayloadIdx += 1;
   gac.state.spec.apiImageUrl34 = '';
@@ -2501,7 +2522,8 @@ document.getElementById('btn-sim-api-payload').addEventListener('click', () => {
   showToast(`ซิงค์รุ่นรถจาก API: ${sample.data.vehicle.modelName}`);
 });
 
-document.getElementById('btn-save-gac').addEventListener('click', async () => {
+const _btnSaveGac = document.getElementById('btn-save-gac');
+if (_btnSaveGac) _btnSaveGac.addEventListener('click', async () => {
   gac.state.spec.apiImageUrl34 = '';
   gac.state.spec.apiImageUrlSide = '';
   const nextCfg = readSettingsForm();
@@ -3250,3 +3272,73 @@ window.addEventListener('aion-updater-status', () => {
 
 refreshUpdaterEnvironmentUI();
 scheduleGitAutoCheck();
+
+// ==================== v2.0.0 QUICK RAIL, MEDIA EXPAND & HOME/WORK SHORTCUTS ====================
+document.getElementById('rail-btn-home')?.addEventListener('click', () => {
+  document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
+  showToast('กลับสู่หน้าแรก AION V Cockpit');
+});
+document.getElementById('rail-btn-apps')?.addEventListener('click', () => {
+  document.getElementById('app-drawer-modal')?.classList.remove('hidden');
+});
+document.getElementById('rail-btn-add-app')?.addEventListener('click', () => {
+  document.getElementById('quick-app-picker-modal')?.classList.remove('hidden');
+});
+document.getElementById('rail-btn-a11y')?.addEventListener('click', () => {
+  document.getElementById('btn-floating-assist-toggle')?.click();
+});
+document.getElementById('btn-media-expand')?.addEventListener('click', () => {
+  const pkg = mediaState && mediaState.packageName ? mediaState.packageName : 'com.spotify.music';
+  androidBridge.launchApp({ name: 'Media App', packageName: pkg }, showToast);
+});
+
+const hwModal = document.getElementById('home-work-modal');
+const loadHwLocations = () => {
+  try {
+    return JSON.parse(localStorage.getItem('aion_v_hw_locations') || '{}');
+  } catch (_) {
+    return {};
+  }
+};
+const openHwModal = () => {
+  const hw = loadHwLocations();
+  const hIn = document.getElementById('input-hw-home');
+  const wIn = document.getElementById('input-hw-work');
+  if (hIn) hIn.value = hw.home || '';
+  if (wIn) wIn.value = hw.work || '';
+  hwModal?.classList.remove('hidden');
+};
+document.getElementById('btn-open-hw-config')?.addEventListener('click', openHwModal);
+document.getElementById('btn-close-hw-modal')?.addEventListener('click', () => hwModal?.classList.add('hidden'));
+document.getElementById('btn-hw-use-gps')?.addEventListener('click', () => {
+  const hIn = document.getElementById('input-hw-home');
+  if (hIn) hIn.value = `${mapState.lat.toFixed(5)},${mapState.lng.toFixed(5)}`;
+  showToast('ใส่พิกัด GPS ปัจจุบันลงช่องบ้านแล้ว');
+});
+document.getElementById('btn-hw-save')?.addEventListener('click', () => {
+  const home = (document.getElementById('input-hw-home')?.value || '').trim();
+  const work = (document.getElementById('input-hw-work')?.value || '').trim();
+  localStorage.setItem('aion_v_hw_locations', JSON.stringify({ home, work }));
+  hwModal?.classList.add('hidden');
+  showToast('บันทึกพิกัดบ้าน / ที่ทำงานแล้ว');
+});
+document.getElementById('btn-map-home')?.addEventListener('click', () => {
+  const hw = loadHwLocations();
+  if (!hw.home) {
+    openHwModal();
+    showToast('กรุณาตั้งค่าพิกัดบ้านก่อนใช้งานปุ่มนำทางด่วน');
+    return;
+  }
+  const res = androidBridge.launchMapsFullscreen({ query: hw.home, startNavigation: true });
+  if (res && res.message) showToast(res.message);
+});
+document.getElementById('btn-map-work')?.addEventListener('click', () => {
+  const hw = loadHwLocations();
+  if (!hw.work) {
+    openHwModal();
+    showToast('กรุณาตั้งค่าพิกัดที่ทำงานก่อนใช้งานปุ่มนำทางด่วน');
+    return;
+  }
+  const res = androidBridge.launchMapsFullscreen({ query: hw.work, startNavigation: true });
+  if (res && res.message) showToast(res.message);
+});

@@ -4618,3 +4618,115 @@ button, input, select {
     display: none;
   }
 }
+
+/* ==================== v2.0.0 VERTICAL QUICK RAIL & 3-COLUMN BALANCE ==================== */
+.cockpit-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  gap: 10px;
+  padding-bottom: 18px; /* Reserve bottom safe margin for vehicle HVAC bar */
+}
+
+.cockpit-body > .cockpit-grid {
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: 34fr 33fr 33fr;
+}
+
+.quick-rail {
+  width: 62px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 5px;
+  background: var(--md-surface-low);
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 20px;
+  box-shadow: var(--md-elevation-1);
+}
+
+.rail-btn {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 8px 2px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--md-on-surface-variant);
+  font-size: 0.64rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+
+.rail-btn .rail-ico {
+  font-size: 1.15rem;
+  line-height: 1.1;
+}
+
+.rail-btn:hover {
+  background: var(--md-surface-high);
+  color: var(--md-on-surface);
+}
+
+.rail-btn.active {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.rail-spacer {
+  flex: 1;
+}
+
+.topbar-clock {
+  padding-right: 6px;
+}
+
+.weather-rich {
+  gap: 8px;
+}
+
+.weather-extra {
+  font-size: 0.71rem;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+  padding-left: 6px;
+  border-left: 1px solid var(--md-outline-variant);
+  white-space: nowrap;
+}
+
+.media-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.right-sync-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 0.68rem;
+  color: var(--md-outline);
+  padding: 2px 4px 0;
+}
+
+.mini-12v-chip {
+  font-family: var(--font-num);
+  font-weight: 700;
+  color: var(--md-primary);
+  white-space: nowrap;
+}
+
+@media (max-width: 1380px) {
+  .hidden-compact {
+    display: none;
+  }
+}

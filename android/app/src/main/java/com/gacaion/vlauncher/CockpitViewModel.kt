@@ -1,0 +1,1822 @@
+package com.gacaion.vlauncher
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.app.Activity
+import android.app.ActivityOptions
+import android.app.NotificationManager
+import android.app.role.RoleManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Rect
+import android.graphics.drawable.Drawable
+import android.location.Location
+import android.location.LocationListener
+import android.location.LocationManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.PowerManager
+import android.provider.Settings
+import android.util.Base64
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.gacaion.vlauncher.model.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.text.SimpleDateFormat
+import java.util.*
+import kotlin.math.*
+
+/**
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.0.0).
+ */
+class CockpitController(
+    private val activity: Activity,
+    val gacClient: GacConnectNativeClient,
+    val networkMonitor: NetworkMonitor,
+    val gitUpdater: GitAppUpdater
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val prefs = activity.getSharedPreferences("aion_v_launcher_prefs", Context.MODE_PRIVATE)
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    private val _darkTheme = MutableStateFlow((prefs.getString("theme_mode", "dark") ?: "dark") != "light")
+    val darkTheme: StateFlow<Boolean> = _darkTheme.asStateFlow()
+
+    private val _bottomSafePaddingDp = MutableStateFlow(prefs.getInt("bottom_safe_dp", 28).coerceIn(12, 56))
+    val bottomSafePaddingDp: StateFlow<Int> = _bottomSafePaddingDp.asStateFlow()
+
+    private val _activeDialog = MutableStateFlow(ActiveDialog.NONE)
+    val activeDialog: StateFlow<ActiveDialog> = _activeDialog.asStateFlow()
+
+    private val _toastMessage = MutableStateFlow<String?>(null)
+    val toastMessage: StateFlow<String?> = _toastMessage.asStateFlow()
+
+    private val _clockTime = MutableStateFlow("00:00")
+    val clockTime: StateFlow<String> = _clockTime.asStateFlow()
+
+    private val _clockDate = MutableStateFlow("")
+    val clockDate: StateFlow<String> = _clockDate.asStateFlow()
+
+    private val _weather = MutableStateFlow(WeatherState())
+    val weather: StateFlow<WeatherState> = _weather.asStateFlow()
+
+    private val _installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
+    val installedApps: StateFlow<List<InstalledAppInfo>> = _installedApps.asStateFlow()
+
+    private val _quickAppSlots = MutableStateFlow<List<String>>(loadQuickAppSlots())
+    val quickAppSlots: StateFlow<List<String>> = _quickAppSlots.asStateFlow()
+
+    private val _pickingQuickSlotIndex = MutableStateFlow<Int?>(null)
+    val pickingQuickSlotIndex: StateFlow<Int?> = _pickingQuickSlotIndex.asStateFlow()
+
+    private val _splitPresets = MutableStateFlow<List<SplitPresetItem>>(loadSplitPresets())
+    val splitPresets: StateFlow<List<SplitPresetItem>> = _splitPresets.asStateFlow()
+
+    private val _media = MutableStateFlow(MediaState())
+    val media: StateFlow<MediaState> = _media.asStateFlow()
+
+    private val _maps = MutableStateFlow(loadInitialMapsState())
+    val maps: StateFlow<MapsNavState> = _maps.asStateFlow()
+
+    private val _vehicle = MutableStateFlow(
+        VehicleState(
+            colorCode = prefs.getString("vehicle_color_code", "VOLCANO_ORANGE") ?: "VOLCANO_ORANGE",
+            isCloudConnected = gacClient.isAuthenticated(),
+            modeLabel = if (gacClient.isAuthenticated()) "GAC Cloud" else "Demo"
+        )
+    )
+    val vehicle: StateFlow<VehicleState> = _vehicle.asStateFlow()
+
+    private val _tripA = MutableStateFlow(loadTripSlot("A", 18.4, 1140L, 64))
+    val tripA: StateFlow<TripSlot> = _tripA.asStateFlow()
+
+    private val _tripB = MutableStateFlow(loadTripSlot("B", 142.8, 7620L, 108))
+    val tripB: StateFlow<TripSlot> = _tripB.asStateFlow()
+
+    private val _tripHistory = MutableStateFlow<List<SavedTripEntry>>(loadTripHistory())
+    val tripHistory: StateFlow<List<SavedTripEntry>> = _tripHistory.asStateFlow()
+
+    private val _network = MutableStateFlow(NetworkUiState())
+    val network: StateFlow<NetworkUiState> = _network.asStateFlow()
+
+    private val _wizardSteps = MutableStateFlow<List<WizardStepStatus>>(emptyList())
+    val wizardSteps: StateFlow<List<WizardStepStatus>> = _wizardSteps.asStateFlow()
+
+    private val _gacAuth = MutableStateFlow(loadInitialGacAuth())
+    val gacAuth: StateFlow<GacAuthUiState> = _gacAuth.asStateFlow()
+
+    private val _updater = MutableStateFlow(loadInitialUpdaterState())
+    val updater: StateFlow<GitUpdaterUiState> = _updater.asStateFlow()
+
+    private val _vehicleBitmaps = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
+    val vehicleBitmaps: StateFlow<Map<String, ImageBitmap>> = _vehicleBitmaps.asStateFlow()
+
+    private val _appActionTarget = MutableStateFlow<InstalledAppInfo?>(null)
+    val appActionTarget: StateFlow<InstalledAppInfo?> = _appActionTarget.asStateFlow()
+
+    private var lastGpsLocation: Location? = null
+    private var locationListener: LocationListener? = null
+    private var toastJob: Job? = null
+    private var mockDriveJob: Job? = null
+    private var packageReceiverRegistered = false
+    private var autoCheckJob: Job? = null
+    private var mockCaptchaTargetX: Int = 148
+    private var lastSplitLeftPct: Int = 60
+
+    private val packageReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            loadInstalledAppsAsync()
+            refreshMapsInstalled()
+        }
+    }
+
+    fun start() {
+        loadVehicleBitmapsAsync()
+        loadInstalledAppsAsync()
+        refreshMapsInstalled()
+        registerPackageReceiver()
+        refreshWizardStatus()
+        refreshMediaSnapshot()
+        refreshNetworkFromJson(networkMonitor.getStatusJson())
+        refreshUpdaterStatus()
+        startClockLoop()
+        startMediaProgressTicker()
+        startLocationUpdatesIfAllowed()
+        fetchWeatherAsync(_maps.value.lat, _maps.value.lng)
+        startGacPollingLoop()
+        scheduleGitAutoCheck()
+    }
+
+    fun onResume() {
+        networkMonitor.refreshSoon()
+        refreshWizardStatus()
+        refreshMediaSnapshot()
+        refreshUpdaterStatus()
+        refreshMapsInstalled()
+        startLocationUpdatesIfAllowed()
+    }
+
+    fun destroy() {
+        mockDriveJob?.cancel()
+        autoCheckJob?.cancel()
+        toastJob?.cancel()
+        scope.cancel()
+        stopLocationUpdates()
+        if (packageReceiverRegistered) {
+            try {
+                activity.unregisterReceiver(packageReceiver)
+            } catch (_: Exception) {}
+            packageReceiverRegistered = false
+        }
+    }
+
+    // ==================== Toast & Global UI ====================
+
+    fun showToast(msg: String) {
+        _toastMessage.value = msg
+        toastJob?.cancel()
+        toastJob = scope.launch {
+            delay(3200)
+            _toastMessage.value = null
+        }
+    }
+
+    fun openDialog(dialog: ActiveDialog) {
+        if (dialog == ActiveDialog.SETUP_WIZARD) refreshWizardStatus()
+        if (dialog == ActiveDialog.NETWORK_SWITCHER) refreshNetworkFromJson(networkMonitor.getStatusJson())
+        if (dialog == ActiveDialog.GIT_UPDATER) refreshUpdaterStatus()
+        if (dialog == ActiveDialog.GAC_LOGIN) syncGacSessionToUi()
+        _activeDialog.value = dialog
+    }
+
+    fun closeDialogs() {
+        _activeDialog.value = ActiveDialog.NONE
+        _appActionTarget.value = null
+        _pickingQuickSlotIndex.value = null
+    }
+
+    fun setAppActionTarget(app: InstalledAppInfo?) {
+        _appActionTarget.value = app
+    }
+
+    fun toggleTheme() {
+        val next = !_darkTheme.value
+        _darkTheme.value = next
+        prefs.edit().putString("theme_mode", if (next) "dark" else "light").apply()
+    }
+
+    fun cycleBottomSafePadding() {
+        val next = when (_bottomSafePaddingDp.value) {
+            16 -> 28
+            28 -> 40
+            else -> 16
+        }
+        _bottomSafePaddingDp.value = next
+        prefs.edit().putInt("bottom_safe_dp", next).apply()
+        showToast("ปรับระยะเผื่อขอบล่างสำหรับแถบแอร์เป็น ${next}dp")
+    }
+
+    // ==================== Clock & Live Weather ====================
+
+    private fun startClockLoop() {
+        val thDays = arrayOf("อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.")
+        val thMonths = arrayOf(
+            "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
+            "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+        )
+        scope.launch {
+            while (isActive) {
+                val cal = Calendar.getInstance()
+                val hh = cal.get(Calendar.HOUR_OF_DAY).toString().padStart(2, '0')
+                val mm = cal.get(Calendar.MINUTE).toString().padStart(2, '0')
+                _clockTime.value = "$hh:$mm"
+                val dow = cal.get(Calendar.DAY_OF_WEEK) - 1
+                val dom = cal.get(Calendar.DAY_OF_MONTH)
+                val mon = cal.get(Calendar.MONTH)
+                _clockDate.value = "${thDays[dow.coerceIn(0, 6)]} $dom ${thMonths[mon.coerceIn(0, 11)]}"
+                delay(1000L)
+            }
+        }
+    }
+
+    fun refreshWeatherNow() {
+        val m = _maps.value
+        fetchWeatherAsync(m.lat, m.lng, if (m.hasGps) "พิกัดรถ" else "กรุงเทพฯ")
+        showToast("กำลังอัปเดตสภาพอากาศสดจากพิกัด GPS...")
+    }
+
+    private fun fetchWeatherAsync(lat: Double, lng: Double, cityLabel: String = "กรุงเทพฯ") {
+        scope.launch(Dispatchers.IO) {
+            var conn: HttpURLConnection? = null
+            try {
+                val urlStr =
+                    "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lng" +
+                        "&current=temperature_2m,weather_code,precipitation_probability" +
+                        "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max" +
+                        "&timezone=auto&forecast_days=2"
+                conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 9000
+                    readTimeout = 9000
+                }
+                if (conn.responseCode in 200..299) {
+                    val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                    val json = JSONObject(body)
+                    val cur = json.optJSONObject("current")
+                    val daily = json.optJSONObject("daily")
+                    val curTemp = cur?.optDouble("temperature_2m", 32.0)?.roundToInt() ?: 32
+                    val curCode = cur?.optInt("weather_code", 2) ?: 2
+                    val maxArr = daily?.optJSONArray("temperature_2m_max")
+                    val minArr = daily?.optJSONArray("temperature_2m_min")
+                    val rainArr = daily?.optJSONArray("precipitation_probability_max")
+                    val curRain = cur?.optInt("precipitation_probability", -1) ?: -1
+                    val rainProb = if (curRain >= 0) curRain else (rainArr?.optInt(0, 0) ?: 0)
+                    val tomMax = if (maxArr != null && maxArr.length() > 1) maxArr.optDouble(1, curTemp + 1.0).roundToInt() else curTemp + 1
+                    val tomMin = if (minArr != null && minArr.length() > 1) minArr.optDouble(1, curTemp - 6.0).roundToInt() else curTemp - 6
+                    val (emoji, label) = weatherCodeToInfo(curCode)
+                    val stamp = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date())
+                    _weather.value = WeatherState(
+                        tempC = curTemp,
+                        rainProbPct = rainProb.coerceIn(0, 100),
+                        tomorrowMinC = tomMin,
+                        tomorrowMaxC = tomMax,
+                        conditionLabel = label,
+                        emoji = emoji,
+                        locationName = cityLabel,
+                        updatedAt = stamp
+                    )
+                    if (!_vehicle.value.isCloudConnected) {
+                        _vehicle.update { it.copy(outsideTempC = curTemp.toDouble()) }
+                    }
+                }
+            } catch (_: Exception) {
+                // Keep previous/default weather silently when offline
+            } finally {
+                conn?.disconnect()
+            }
+        }
+    }
+
+    private fun weatherCodeToInfo(code: Int): Pair<String, String> = when (code) {
+        0 -> "☀️" to "ท้องฟ้าแจ่มใส"
+        1 -> "🌤️" to "แดดบางส่วน"
+        2 -> "⛅" to "มีเมฆบางส่วน"
+        3 -> "☁️" to "เมฆมาก"
+        45, 48 -> "🌫️" to "มีหมอก"
+        51, 53, 55, 61, 63, 65 -> "🌧️" to "ฝนตก"
+        80, 81, 82 -> "🌦️" to "ฝนฟ้าคะนอง"
+        95, 96, 99 -> "⛈️" to "พายุฝน"
+        else -> "⛅" to "ปกติ"
+    }
+
+    // ==================== Vehicle Cutout Assets & Color Persistence ====================
+
+    private fun loadVehicleBitmapsAsync() {
+        scope.launch(Dispatchers.IO) {
+            val map = HashMap<String, ImageBitmap>()
+            val paths = AionVColors.ALL.map { it.assetPath }.distinct()
+            for (path in paths) {
+                try {
+                    activity.assets.open(path).use { stream ->
+                        val bmp = BitmapFactory.decodeStream(stream)
+                        if (bmp != null) map[path] = bmp.asImageBitmap()
+                    }
+                } catch (_: Exception) {}
+            }
+            _vehicleBitmaps.value = map
+        }
+    }
+
+    fun selectVehicleColor(colorCode: String) {
+        val spec = AionVColors.find(colorCode)
+        prefs.edit().putString("vehicle_color_code", spec.code).apply()
+        _vehicle.update { it.copy(colorCode = spec.code) }
+        showToast("เปลี่ยนสีรถเป็น ${spec.nameTh} และบันทึกแล้ว")
+    }
+
+    fun cycleTpmsUnit() {
+        val next = when (_vehicle.value.tpmsUnit) {
+            "PSI" -> "BAR"
+            "BAR" -> "kPa"
+            else -> "PSI"
+        }
+        _vehicle.update { it.copy(tpmsUnit = next) }
+    }
+
+    // ==================== Installed Apps, Quick Apps & Uninstall ====================
+
+    private fun registerPackageReceiver() {
+        if (packageReceiverRegistered) return
+        try {
+            val filter = IntentFilter().apply {
+                addAction(Intent.ACTION_PACKAGE_ADDED)
+                addAction(Intent.ACTION_PACKAGE_REMOVED)
+                addAction(Intent.ACTION_PACKAGE_REPLACED)
+                addDataScheme("package")
+            }
+            activity.registerReceiver(packageReceiver, filter)
+            packageReceiverRegistered = true
+        } catch (_: Exception) {}
+    }
+
+    private fun loadInstalledAppsAsync() {
+        scope.launch(Dispatchers.IO) {
+            val pm = activity.packageManager
+            val mainIntent = Intent(Intent.ACTION_MAIN, null).apply {
+                addCategory(Intent.CATEGORY_LAUNCHER)
+            }
+            val infos = pm.queryIntentActivities(mainIntent, 0)
+            val seen = HashSet<String>()
+            val list = ArrayList<InstalledAppInfo>()
+
+            for (ri in infos) {
+                val pkg = ri.activityInfo?.packageName ?: continue
+                if (pkg == activity.packageName || !seen.add(pkg)) continue
+                val label = ri.loadLabel(pm)?.toString()?.trim().takeUnless { it.isNullOrEmpty() } ?: pkg
+                val bmp = drawableToBitmap(ri.loadIcon(pm))?.asImageBitmap()
+                val resizable = isActivityResizable(ri.activityInfo)
+                val isSys = ((ri.activityInfo?.applicationInfo?.flags ?: 0) and ApplicationInfo.FLAG_SYSTEM) != 0
+                list.add(InstalledAppInfo(pkg, label, bmp, resizable, isSys))
+            }
+            list.sortBy { it.label.lowercase(Locale.getDefault()) }
+            _installedApps.value = list
+        }
+    }
+
+    private fun drawableToBitmap(drawable: Drawable?): Bitmap? {
+        if (drawable == null) return null
+        return try {
+            val size = 96
+            val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(canvas)
+            bmp
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    private fun isActivityResizable(activityInfo: android.content.pm.ActivityInfo?): Boolean {
+        if (activityInfo == null) return true
+        return try {
+            val f = android.content.pm.ActivityInfo::class.java.getDeclaredField("resizeMode")
+            f.isAccessible = true
+            f.getInt(activityInfo) != 0
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun loadQuickAppSlots(): List<String> {
+        val defaultSlots = listOf(
+            "com.google.android.apps.maps",
+            "com.spotify.music",
+            "com.google.android.apps.youtube.music",
+            "com.google.android.youtube",
+            "com.aionauto.www",
+            "com.xatori.plugshare"
+        )
+        val raw = prefs.getString("quick_apps_compose_v2", null)
+            ?: prefs.getString("quick_apps_v1", null)
+        if (!raw.isNullOrBlank()) {
+            try {
+                val arr = JSONArray(raw)
+                val out = MutableList(6) { "" }
+                for (i in 0 until minOf(6, arr.length())) {
+                    val v = arr.opt(i)
+                    out[i] = when (v) {
+                        is JSONObject -> v.optString("packageName", "")
+                        is String -> v
+                        else -> ""
+                    }
+                }
+                return out
+            } catch (_: Exception) {}
+        }
+        return defaultSlots
+    }
+
+    private fun saveQuickAppSlots(slots: List<String>) {
+        val arr = JSONArray()
+        slots.take(6).forEach { arr.put(it) }
+        prefs.edit().putString("quick_apps_compose_v2", arr.toString()).commit()
+    }
+
+    fun clearQuickAppSlot(index: Int) {
+        val list = _quickAppSlots.value.toMutableList()
+        if (index !in list.indices) return
+        list[index] = ""
+        _quickAppSlots.value = list
+        saveQuickAppSlots(list)
+        showToast("นำแอปออกจากช่องด่วนแล้ว (แตะ + เพื่อเพิ่มแอปใหม่)")
+    }
+
+    fun openQuickAppPickerForSlot(index: Int?) {
+        val target = index ?: _quickAppSlots.value.indexOfFirst { it.isBlank() }.let { if (it >= 0) it else 0 }
+        _pickingQuickSlotIndex.value = target
+        _activeDialog.value = ActiveDialog.QUICK_APP_PICKER
+    }
+
+    fun assignQuickAppToSlot(pkg: String, slotIndex: Int? = null) {
+        val list = _quickAppSlots.value.toMutableList()
+        val targetIdx = slotIndex
+            ?: _pickingQuickSlotIndex.value
+            ?: list.indexOfFirst { it.isBlank() }.let { if (it >= 0) it else 0 }
+        if (targetIdx !in list.indices) return
+        list[targetIdx] = pkg
+        _quickAppSlots.value = list
+        saveQuickAppSlots(list)
+        val appName = _installedApps.value.firstOrNull { it.packageName == pkg }?.label ?: pkg
+        showToast("เพิ่ม $appName ลงช่องแอปด่วนแล้ว")
+        _pickingQuickSlotIndex.value = null
+        if (_activeDialog.value == ActiveDialog.QUICK_APP_PICKER) {
+            _activeDialog.value = ActiveDialog.NONE
+        }
+    }
+
+    fun launchApp(packageName: String) {
+        if (packageName.isBlank()) return
+        try {
+            val intent = activity.packageManager.getLaunchIntentForPackage(packageName)
+            if (intent != null) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                activity.startActivity(intent)
+            } else {
+                showToast("ไม่พบแอป $packageName บนกล่อง AI Box")
+            }
+        } catch (e: Exception) {
+            showToast("เปิดแอปไม่สำเร็จ: ${e.message}")
+        }
+    }
+
+    fun uninstallApp(packageName: String) {
+        if (packageName.isBlank() || packageName == activity.packageName) return
+        val candidates = listOf(
+            Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")),
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))
+        )
+        for (intent in candidates) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                activity.startActivity(intent)
+                showToast("เปิดหน้าถอนการติดตั้ง $packageName แล้ว")
+                return
+            } catch (_: Exception) {}
+        }
+        showToast("ไม่สามารถเปิดหน้าถอนการติดตั้งสำหรับแอปนี้ได้")
+    }
+
+    // ==================== Split-Screen Presets & Multi-Window ====================
+
+    private fun defaultSplitPresets(): List<SplitPresetItem> = listOf(
+        SplitPresetItem(
+            id = "maps_spotify",
+            label = "นำทาง + Spotify",
+            leftPkg = "com.google.android.apps.maps",
+            rightPkg = "com.spotify.music",
+            leftName = "Google Maps",
+            rightName = "Spotify",
+            leftPercent = 60
+        ),
+        SplitPresetItem(
+            id = "maps_ytmusic",
+            label = "นำทาง + YT Music",
+            leftPkg = "com.google.android.apps.maps",
+            rightPkg = "com.google.android.apps.youtube.music",
+            leftName = "Google Maps",
+            rightName = "YT Music",
+            leftPercent = 50
+        ),
+        SplitPresetItem(
+            id = "maps_youtube",
+            label = "นำทาง + YouTube",
+            leftPkg = "com.google.android.apps.maps",
+            rightPkg = "com.google.android.youtube",
+            leftName = "Google Maps",
+            rightName = "YouTube",
+            leftPercent = 50
+        )
+    )
+
+    private fun loadSplitPresets(): List<SplitPresetItem> {
+        val raw = prefs.getString("split_presets_v1", null)
+        if (!raw.isNullOrBlank()) {
+            try {
+                val arr = JSONArray(raw)
+                val out = mutableListOf<SplitPresetItem>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val pct = o.optInt("leftPercent", 50).let {
+                        when {
+                            it >= 55 -> 60
+                            it <= 45 -> 40
+                            else -> 50
+                        }
+                    }
+                    out.add(
+                        SplitPresetItem(
+                            id = o.optString("id", "preset_$i"),
+                            label = o.optString("label", "Split ${i + 1}"),
+                            leftPkg = o.optString("leftPkg", "com.google.android.apps.maps"),
+                            rightPkg = o.optString("rightPkg", "com.spotify.music"),
+                            leftName = o.optString("leftName", "Left"),
+                            rightName = o.optString("rightName", "Right"),
+                            leftPercent = pct
+                        )
+                    )
+                }
+                if (out.isNotEmpty()) return out
+            } catch (_: Exception) {}
+        }
+        return defaultSplitPresets()
+    }
+
+    private fun saveSplitPresets(list: List<SplitPresetItem>) {
+        val arr = JSONArray()
+        list.forEach { p ->
+            arr.put(JSONObject().apply {
+                put("id", p.id)
+                put("label", p.label)
+                put("leftPkg", p.leftPkg)
+                put("rightPkg", p.rightPkg)
+                put("leftName", p.leftName)
+                put("rightName", p.rightName)
+                put("leftPercent", p.leftPercent)
+                put("ratio", "${p.leftPercent}:${100 - p.leftPercent}")
+            })
+        }
+        prefs.edit().putString("split_presets_v1", arr.toString()).commit()
+    }
+
+    fun upsertSplitPreset(preset: SplitPresetItem) {
+        val list = _splitPresets.value.toMutableList()
+        val idx = list.indexOfFirst { it.id == preset.id }
+        if (idx >= 0) list[idx] = preset else list.add(preset)
+        _splitPresets.value = list
+        saveSplitPresets(list)
+        showToast("บันทึกคู่แอป \"${preset.label}\" (${preset.ratioLabel}) แล้ว")
+    }
+
+    fun deleteSplitPreset(id: String) {
+        val list = _splitPresets.value.filterNot { it.id == id }
+        val final = if (list.isEmpty()) defaultSplitPresets() else list
+        _splitPresets.value = final
+        saveSplitPresets(final)
+    }
+
+    fun resetSplitPresets() {
+        val defs = defaultSplitPresets()
+        _splitPresets.value = defs
+        saveSplitPresets(defs)
+        showToast("คืนค่า Split-Screen Preset เริ่มต้นแล้ว")
+    }
+
+    fun swapSplitPreset(id: String) {
+        val list = _splitPresets.value.map { p ->
+            if (p.id == id) {
+                p.copy(
+                    leftPkg = p.rightPkg,
+                    rightPkg = p.leftPkg,
+                    leftName = p.rightName,
+                    rightName = p.leftName,
+                    leftPercent = 100 - p.leftPercent
+                )
+            } else p
+        }
+        _splitPresets.value = list
+        saveSplitPresets(list)
+        showToast("สลับฝั่งซ้าย-ขวาแล้ว")
+    }
+
+    fun setSplitPresetRatio(id: String, leftPct: Int) {
+        val clamped = when {
+            leftPct >= 55 -> 60
+            leftPct <= 45 -> 40
+            else -> 50
+        }
+        lastSplitLeftPct = clamped
+        val list = _splitPresets.value.map { p ->
+            if (p.id == id) p.copy(leftPercent = clamped) else p
+        }
+        _splitPresets.value = list
+        saveSplitPresets(list)
+    }
+
+    fun launchSplitPreset(preset: SplitPresetItem) {
+        val pm = activity.packageManager
+        val leftIntent = pm.getLaunchIntentForPackage(preset.leftPkg)
+        val rightIntent = pm.getLaunchIntentForPackage(preset.rightPkg)
+
+        if (leftIntent == null && rightIntent == null) {
+            showToast("ไม่พบทั้ง 2 แอปบนกล่อง AI Box กรุณาติดตั้งแอปก่อน")
+            return
+        }
+        if (leftIntent == null || rightIntent == null) {
+            val single = (leftIntent ?: rightIntent)!!
+            single.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            try { activity.startActivity(single) } catch (_: Exception) {}
+            val missing = if (leftIntent == null) preset.leftName else preset.rightName
+            showToast("ไม่พบ $missing — เปิดอีกแอปแบบเต็มจอแทนแล้ว")
+            return
+        }
+
+        val leftRi = pm.resolveActivity(leftIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        val rightRi = pm.resolveActivity(rightIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        val unresizable = when {
+            !isActivityResizable(leftRi?.activityInfo) -> preset.leftName
+            !isActivityResizable(rightRi?.activityInfo) -> preset.rightName
+            else -> null
+        }
+
+        val bounds = getScreenBounds()
+        val splitX = (bounds.width() * preset.leftPercent / 100.0).toInt().coerceIn(1, (bounds.width() - 1).coerceAtLeast(1))
+        val leftRect = Rect(0, 0, splitX, bounds.height())
+        val rightRect = Rect(splitX, 0, bounds.width(), bounds.height())
+
+        leftIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        rightIntent.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or
+                Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+        )
+
+        val helper = SplitScreenAccessibilityService.instance
+        startWithBounds(leftIntent, leftRect)
+        if (helper != null) {
+            mainHandler.postDelayed({
+                helper.triggerSplitDock()
+                mainHandler.postDelayed({
+                    startWithBounds(rightIntent, rightRect)
+                }, 420L)
+            }, 460L)
+        } else {
+            mainHandler.postDelayed({
+                startWithBounds(rightIntent, rightRect)
+            }, 420L)
+        }
+
+        val supportsFreeform = pm.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+        val msg = when {
+            unresizable != null -> "เปิดคู่แอป (${preset.ratioLabel}) — หมายเหตุ: $unresizable อาจล็อกขนาดหน้าจอ"
+            !supportsFreeform && preset.leftPercent != 50 -> "ส่งคำสั่งแบ่งจอ (${preset.ratioLabel}) แล้ว — หากเฟิร์มแวร์ล็อก 50/50 สามารถลากเส้นแบ่งเพิ่มได้"
+            helper != null -> "เปิดคู่แอป ${preset.leftName} + ${preset.rightName} (${preset.ratioLabel}) แล้ว"
+            else -> "ส่งคำสั่งเปิด Multi-Window (${preset.ratioLabel}) แล้ว (แนะนำเปิด Accessibility Shortcut เพื่อช่วยแบ่งจอ)"
+        }
+        showToast(msg)
+    }
+
+    private fun getScreenBounds(): Rect {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            activity.windowManager.currentWindowMetrics.bounds
+        } else {
+            val dm = activity.resources.displayMetrics
+            Rect(0, 0, dm.widthPixels, dm.heightPixels)
+        }
+    }
+
+    private fun startWithBounds(intent: Intent, bounds: Rect?) {
+        if (bounds != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                val opts = ActivityOptions.makeBasic().setLaunchBounds(bounds).toBundle()
+                activity.startActivity(intent, opts)
+                return
+            } catch (_: Exception) {}
+        }
+        try {
+            activity.startActivity(intent)
+        } catch (_: Exception) {}
+    }
+
+    // ==================== MediaSession & Volume Bridge ====================
+
+    fun refreshMediaSnapshot() {
+        val json = JSONObject(MediaPlaybackListenerService.getStatusJson(activity))
+        val art = MediaPlaybackListenerService.latestArtworkBitmap?.asImageBitmap()
+        _media.value = MediaState(
+            hasSession = json.optBoolean("hasSession", false),
+            permissionGranted = json.optBoolean("permissionGranted", false),
+            packageName = json.optString("packageName", ""),
+            sourceName = json.optString("sourceName", "SPOTIFY / YT MUSIC"),
+            title = json.optString("title", "").ifBlank { "พร้อมเล่นเพลง" },
+            artist = json.optString("artist", "").ifBlank {
+                if (json.optBoolean("permissionGranted", false)) "เปิด Spotify หรือ YouTube Music เพื่อเล่นเพลง" else "อนุญาต Media Listener เพื่อดึงข้อมูลจริง"
+            },
+            playing = json.optBoolean("playing", false),
+            positionMs = json.optLong("positionMs", 0L),
+            durationMs = json.optLong("durationMs", 210_000L).coerceAtLeast(1000L),
+            artwork = art,
+            volumePercent = json.optInt("volumePercent", 65)
+        )
+    }
+
+    fun onMediaChangedFromService(jsonStr: String) {
+        scope.launch { refreshMediaSnapshot() }
+    }
+
+    private fun startMediaProgressTicker() {
+        scope.launch {
+            while (isActive) {
+                delay(1000L)
+                val m = _media.value
+                if (m.playing) {
+                    _media.update {
+                        it.copy(positionMs = (it.positionMs + 1000L).coerceAtMost(it.durationMs))
+                    }
+                }
+            }
+        }
+    }
+
+    fun mediaControl(action: String) {
+        MediaPlaybackListenerService.controlPlayback(activity, action)
+        mainHandler.postDelayed({ refreshMediaSnapshot() }, 250L)
+    }
+
+    fun setVolumePercent(pct: Int) {
+        val actual = MediaPlaybackListenerService.setVolumePercent(activity, pct)
+        _media.update { it.copy(volumePercent = actual) }
+    }
+
+    fun adjustVolume(direction: Int) {
+        val actual = MediaPlaybackListenerService.adjustVolume(activity, direction)
+        _media.update { it.copy(volumePercent = actual) }
+    }
+
+    fun openActiveMediaApp() {
+        val ok = MediaPlaybackListenerService.openActiveMediaApp(activity)
+        if (!ok) {
+            showToast("ไม่พบ Spotify / YouTube Music บนกล่อง AI Box")
+        }
+    }
+
+    // ==================== Real Google Maps Navigation & Windowing ====================
+
+    private fun loadInitialMapsState(): MapsNavState {
+        val home = prefs.getString("nav_home_dest", "") ?: ""
+        val work = prefs.getString("nav_work_dest", "") ?: ""
+        val installed = activity.packageManager.getLaunchIntentForPackage("com.google.android.apps.maps") != null
+        return MapsNavState(
+            isMapsInstalled = installed,
+            homeDestination = home,
+            workDestination = work
+        )
+    }
+
+    private fun refreshMapsInstalled() {
+        val installed = activity.packageManager.getLaunchIntentForPackage("com.google.android.apps.maps") != null
+        _maps.update { it.copy(isMapsInstalled = installed) }
+    }
+
+    fun onMapsNavChangedFromService(jsonStr: String) {
+        scope.launch {
+            try {
+                val o = JSONObject(jsonStr)
+                _maps.update {
+                    it.copy(
+                        navActive = o.optBoolean("active", false),
+                        navTitle = o.optString("title", ""),
+                        navText = o.optString("text", ""),
+                        navEta = o.optString("eta", "")
+                    )
+                }
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun updateMapSearchQuery(q: String) {
+        _maps.update { it.copy(searchQuery = q) }
+    }
+
+    fun saveHomeWorkLocations(homeDest: String, workDest: String) {
+        val h = homeDest.trim()
+        val w = workDest.trim()
+        prefs.edit()
+            .putString("nav_home_dest", h)
+            .putString("nav_work_dest", w)
+            .apply()
+        _maps.update { it.copy(homeDestination = h, workDestination = w) }
+        showToast("บันทึกพิกัดบ้าน / ที่ทำงานแล้ว")
+    }
+
+    fun navigateQuickShortcut(type: String, windowedBounds: Rect? = null) {
+        val m = _maps.value
+        when (type) {
+            "home" -> {
+                if (m.homeDestination.isBlank()) {
+                    showToast("ยังไม่ได้ตั้งค่าที่อยู่บ้าน — เปิดหน้าตั้งค่าให้แล้ว")
+                    openDialog(ActiveDialog.HOME_WORK_CONFIG)
+                } else {
+                    if (windowedBounds != null) launchMapsWindowed(windowedBounds, m.homeDestination, true)
+                    else launchMapsFullscreen(m.homeDestination, true)
+                }
+            }
+            "work" -> {
+                if (m.workDestination.isBlank()) {
+                    showToast("ยังไม่ได้ตั้งค่าที่อยู่ที่ทำงาน — เปิดหน้าตั้งค่าให้แล้ว")
+                    openDialog(ActiveDialog.HOME_WORK_CONFIG)
+                } else {
+                    if (windowedBounds != null) launchMapsWindowed(windowedBounds, m.workDestination, true)
+                    else launchMapsFullscreen(m.workDestination, true)
+                }
+            }
+            "ev" -> {
+                if (windowedBounds != null) launchMapsWindowed(windowedBounds, "EV charging station", false)
+                else launchMapsFullscreen("EV charging station", false)
+            }
+        }
+    }
+
+    private fun buildMapsIntent(query: String, navigate: Boolean): Intent? {
+        val pm = activity.packageManager
+        val q = query.trim()
+        val hasMaps = pm.getLaunchIntentForPackage("com.google.android.apps.maps") != null
+        if (q.isNotEmpty()) {
+            val uriStr = if (navigate) "google.navigation:q=${Uri.encode(q)}&mode=d" else "geo:0,0?q=${Uri.encode(q)}"
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uriStr)).apply {
+                if (hasMaps) setPackage("com.google.android.apps.maps")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            if (intent.resolveActivity(pm) != null) return intent
+        }
+        val base = pm.getLaunchIntentForPackage("com.google.android.apps.maps")
+            ?: if (q.isNotEmpty()) Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=${Uri.encode(q)}")) else null
+        base?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return base
+    }
+
+    fun launchMapsFullscreen(query: String = _maps.value.searchQuery, navigate: Boolean = false) {
+        val intent = buildMapsIntent(query, navigate)
+        if (intent == null) {
+            showToast("ไม่พบแอป Google Maps บนกล่อง AI Box")
+            return
+        }
+        try {
+            activity.startActivity(intent)
+            showToast(if (query.isNotBlank()) "เปิด Google Maps นำทางไป \"$query\" เต็มจอแล้ว" else "เปิด Google Maps เต็มจอแล้ว")
+        } catch (e: Exception) {
+            showToast("เปิด Google Maps ไม่สำเร็จ: ${e.message}")
+        }
+    }
+
+    fun launchMapsWindowed(bounds: Rect, query: String = _maps.value.searchQuery, navigate: Boolean = false) {
+        val intent = buildMapsIntent(query, navigate)
+        if (intent == null) {
+            showToast("ไม่พบแอป Google Maps บนกล่อง AI Box")
+            return
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            try {
+                intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+                val opts = ActivityOptions.makeBasic().setLaunchBounds(bounds)
+                try {
+                    val m = ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
+                    m.invoke(opts, 5) // WINDOWING_MODE_FREEFORM
+                } catch (_: Exception) {}
+                activity.startActivity(intent, opts.toBundle())
+                showToast("สั่งเปิด Google Maps ในกรอบกลาง (หากกล่องไม่รองรับ Freeform จะขยายเต็มจออัตโนมัติ)")
+                return
+            } catch (_: Exception) {}
+        }
+        launchMapsFullscreen(query, navigate)
+    }
+
+    // ==================== GPS Speed & Trip A / Trip B ====================
+
+    @SuppressLint("MissingPermission")
+    private fun startLocationUpdatesIfAllowed() {
+        val granted = activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!granted || locationListener != null) return
+        val lm = activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
+        val listener = object : LocationListener {
+            override fun onLocationChanged(loc: Location) {
+                if (_maps.value.mockDriveActive) return
+                val prev = lastGpsLocation
+                lastGpsLocation = loc
+                val kmh = if (loc.hasSpeed()) (loc.speed * 3.6f).coerceAtLeast(0f) else 0f
+                val heading = if (loc.hasBearing()) loc.bearing else _maps.value.headingDeg
+                _maps.update {
+                    it.copy(
+                        lat = loc.latitude,
+                        lng = loc.longitude,
+                        hasGps = true,
+                        speedKmh = kmh,
+                        headingDeg = heading
+                    )
+                }
+                if (prev != null) {
+                    val distMeters = prev.distanceTo(loc)
+                    val dtSec = ((loc.time - prev.time) / 1000L).coerceIn(0L, 60L)
+                    if (distMeters in 5f..600f) {
+                        accumulateTrip(distMeters / 1000.0, dtSec, kmh.roundToInt())
+                    }
+                }
+            }
+            @Deprecated("Deprecated in Java")
+            override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+        }
+        locationListener = listener
+        try {
+            if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1500L, 3f, listener, Looper.getMainLooper())
+            }
+            if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) {
+                lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 15f, listener, Looper.getMainLooper())
+            }
+            lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { last ->
+                _maps.update { it.copy(lat = last.latitude, lng = last.longitude, hasGps = true) }
+                fetchWeatherAsync(last.latitude, last.longitude, "พิกัดรถ")
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun stopLocationUpdates() {
+        val listener = locationListener ?: return
+        locationListener = null
+        try {
+            val lm = activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            lm?.removeUpdates(listener)
+        } catch (_: Exception) {}
+    }
+
+    fun toggleMockDrive() {
+        val next = !_maps.value.mockDriveActive
+        _maps.update { it.copy(mockDriveActive = next) }
+        mockDriveJob?.cancel()
+        if (next) {
+            showToast("เริ่มจำลองการขับขี่ (ทดสอบความเร็ว GPS & Trip A/B)")
+            mockDriveJob = scope.launch {
+                var phase = 0.0
+                while (isActive) {
+                    phase += 0.12
+                    val speed = (68.0 + sin(phase) * 28.0 + cos(phase * 1.9) * 9.0).coerceIn(0.0, 125.0)
+                    val deltaKm = (speed / 3600.0) * 0.5
+                    val eff = (13.4 + (speed / 120.0) * 3.1)
+                    _maps.update {
+                        it.copy(
+                            speedKmh = speed.toFloat(),
+                            headingDeg = ((it.headingDeg + 1.8f) % 360f)
+                        )
+                    }
+                    _vehicle.update { it.copy(consumptionKwh100 = (eff * 10).roundToInt() / 10.0) }
+                    accumulateTrip(deltaKm, 1L, speed.roundToInt())
+                    delay(500L)
+                }
+            }
+        } else {
+            _maps.update { it.copy(speedKmh = 0f) }
+            persistTripSlots()
+            showToast("หยุดจำลองการขับขี่แล้ว")
+        }
+    }
+
+    private fun accumulateTrip(deltaKm: Double, deltaSec: Long, speedKmh: Int) {
+        _tripA.update {
+            it.copy(
+                distanceKm = it.distanceKm + deltaKm,
+                durationSec = it.durationSec + if (speedKmh > 0 || deltaKm > 0) deltaSec else 0L,
+                maxSpeedKmh = maxOf(it.maxSpeedKmh, speedKmh)
+            )
+        }
+        _tripB.update {
+            it.copy(
+                distanceKm = it.distanceKm + deltaKm,
+                durationSec = it.durationSec + if (speedKmh > 0 || deltaKm > 0) deltaSec else 0L,
+                maxSpeedKmh = maxOf(it.maxSpeedKmh, speedKmh)
+            )
+        }
+        persistTripSlots()
+    }
+
+    private fun loadTripSlot(key: String, defDist: Double, defSec: Long, defMax: Int): TripSlot {
+        val raw = prefs.getString("trip_slot_$key", null)
+        if (!raw.isNullOrBlank()) {
+            try {
+                val o = JSONObject(raw)
+                return TripSlot(
+                    distanceKm = o.optDouble("distanceKm", defDist),
+                    durationSec = o.optLong("durationSec", defSec),
+                    maxSpeedKmh = o.optInt("maxSpeedKmh", defMax)
+                )
+            } catch (_: Exception) {}
+        }
+        return TripSlot(defDist, defSec, defMax)
+    }
+
+    private fun persistTripSlots() {
+        fun encode(t: TripSlot) = JSONObject().apply {
+            put("distanceKm", t.distanceKm)
+            put("durationSec", t.durationSec)
+            put("maxSpeedKmh", t.maxSpeedKmh)
+        }.toString()
+        prefs.edit()
+            .putString("trip_slot_A", encode(_tripA.value))
+            .putString("trip_slot_B", encode(_tripB.value))
+            .apply()
+    }
+
+    private fun loadTripHistory(): List<SavedTripEntry> {
+        val raw = prefs.getString("trip_history_v2", null) ?: return emptyList()
+        return try {
+            val arr = JSONArray(raw)
+            val out = mutableListOf<SavedTripEntry>()
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                out.add(
+                    SavedTripEntry(
+                        id = o.optString("id", "t_$i"),
+                        slotName = o.optString("slotName", "Trip A"),
+                        distanceKm = o.optDouble("distanceKm", 0.0),
+                        durationSec = o.optLong("durationSec", 0L),
+                        consumptionKwh100 = o.optDouble("consumptionKwh100", 14.2),
+                        savedAt = o.optString("savedAt", "")
+                    )
+                )
+            }
+            out
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun saveTripHistory(list: List<SavedTripEntry>) {
+        val arr = JSONArray()
+        list.take(50).forEach { e ->
+            arr.put(JSONObject().apply {
+                put("id", e.id)
+                put("slotName", e.slotName)
+                put("distanceKm", e.distanceKm)
+                put("durationSec", e.durationSec)
+                put("consumptionKwh100", e.consumptionKwh100)
+                put("savedAt", e.savedAt)
+            })
+        }
+        prefs.edit().putString("trip_history_v2", arr.toString()).commit()
+    }
+
+    fun resetTrip(slot: String) {
+        if (slot == "A") _tripA.value = TripSlot() else _tripB.value = TripSlot()
+        persistTripSlots()
+        showToast("รีเซ็ต Trip $slot เป็น 0.0 กม. แล้ว")
+    }
+
+    fun saveTrip(slot: String) {
+        val src = if (slot == "A") _tripA.value else _tripB.value
+        val stamp = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
+        val entry = SavedTripEntry(
+            id = "trip_${System.currentTimeMillis()}",
+            slotName = "Trip $slot",
+            distanceKm = src.distanceKm,
+            durationSec = src.durationSec,
+            consumptionKwh100 = _vehicle.value.consumptionKwh100,
+            savedAt = stamp
+        )
+        val updated = listOf(entry) + _tripHistory.value
+        _tripHistory.value = updated
+        saveTripHistory(updated)
+        showToast("บันทึก Trip $slot (${String.format(Locale.US, "%.1f", src.distanceKm)} กม.) ลงประวัติถาวรแล้ว")
+    }
+
+    fun clearTripHistory() {
+        _tripHistory.value = emptyList()
+        saveTripHistory(emptyList())
+        showToast("ล้างประวัติ Trip A/B ทั้งหมดแล้ว")
+    }
+
+    // ==================== Network Monitor & Switcher ====================
+
+    fun refreshNetworkFromJson(jsonStr: String) {
+        try {
+            val o = JSONObject(jsonStr)
+            _network.update {
+                it.copy(
+                    online = o.optBoolean("online", false),
+                    validated = o.optBoolean("validated", false),
+                    transport = o.optString("transport", "none"),
+                    networkName = o.optString("networkName", ""),
+                    cellularGen = o.optString("cellularGen", ""),
+                    signalLevel = o.optInt("signalLevel", -1),
+                    linkDownMbps = o.optDouble("linkDownMbps", 0.0),
+                    preferredMode = o.optString("preferredMode", "auto"),
+                    boundTransport = o.optString("boundTransport", "none"),
+                    wifiEnabled = o.optBoolean("wifiEnabled", false),
+                    wifiAvailable = o.optBoolean("wifiAvailable", false),
+                    hasTelephony = o.optBoolean("hasTelephony", false),
+                    simReady = o.optBoolean("simReady", false),
+                    canToggleWifi = o.optBoolean("canToggleWifi", false),
+                    androidRelease = o.optString("androidRelease", "")
+                )
+            }
+        } catch (_: Exception) {}
+    }
+
+    fun onNetworkSwitchResult(jsonStr: String) {
+        try {
+            val o = JSONObject(jsonStr)
+            _network.update {
+                it.copy(
+                    switchPhase = o.optString("result", "idle"),
+                    switchMessage = o.optString("message", ""),
+                    preferredMode = o.optString("preferredMode", it.preferredMode)
+                )
+            }
+            val msg = o.optString("message", "")
+            if (msg.isNotBlank()) showToast(msg)
+        } catch (_: Exception) {}
+    }
+
+    fun requestNetworkMode(mode: String) {
+        val raw = networkMonitor.requestMode(mode)
+        onNetworkSwitchResult(raw)
+        refreshNetworkFromJson(networkMonitor.getStatusJson())
+    }
+
+    fun openNetworkSettings(section: String) {
+        networkMonitor.openNetworkSettings(section)
+    }
+
+    // ==================== Setup Wizard & Accessibility Shortcut ====================
+
+    fun refreshWizardStatus() {
+        val locationGranted = activity.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val overlayGranted = Settings.canDrawOverlays(activity)
+        val pm = activity.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val batteryOk = pm?.isIgnoringBatteryOptimizations(activity.packageName) == true
+        val nm = activity.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        val notifOk = (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+            activity.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) &&
+            (nm?.areNotificationsEnabled() != false)
+        val a11yOk = SplitScreenAccessibilityService.instance != null
+        val mediaOk = MediaPlaybackListenerService.isListenerEnabled(activity)
+        val homeOk = isDefaultHome()
+        val gacOk = gacClient.isAuthenticated()
+        val restrictedOk = Build.VERSION.SDK_INT < 33 ||
+            prefs.getBoolean("restricted_settings_ack", false) ||
+            overlayGranted || a11yOk || mediaOk
+
+        _wizardSteps.value = listOf(
+            WizardStepStatus(
+                "location", "WI-01", "สิทธิ์พิกัด GPS ความแม่นยำสูง", "GPS",
+                "ใช้อ่านความเร็วรถจริง, คำนวณระยะทาง Trip A/B และสภาพอากาศสดตามตำแหน่งรถ",
+                "กดเปิดหน้าต่างขอสิทธิ์ แล้วเลือก \"ขณะใช้งานแอป\"",
+                locationGranted
+            ),
+            WizardStepStatus(
+                "restricted", "WI-02", "ปลดล็อก Restricted Settings (Android 13+)", "Restricted",
+                "จำเป็นสำหรับแอปที่ติดตั้งด้วย APK ก่อนเปิด Accessibility และ Notification Listener",
+                "เปิดหน้า App Info -> กดเมนู ⋮ มุมขวาบน -> เลือก Allow restricted settings",
+                restrictedOk
+            ),
+            WizardStepStatus(
+                "a11y", "WI-03", "Accessibility Shortcut (Home & Back) + Split", "Accessibility",
+                "ผูกปุ่มทางลัด Home / Back / Split เข้ากับปุ่ม Accessibility ของระบบ Android แทนปุ่มลอยแยก",
+                "เปิดสวิตช์ \"AION V Quick Assist & Split\" และเปิดสวิตช์ Shortcut ด้านล่าง",
+                a11yOk
+            ),
+            WizardStepStatus(
+                "media", "WI-04", "Notification Listener (Spotify / Maps HUD)", "Media & Maps",
+                "ดึงชื่อเพลง ปกอัลบั้ม ปุ่มควบคุม Spotify/YT Music และสถานะนำทาง/ETA จาก Google Maps จริง",
+                "เปิดสวิตช์อนุญาต \"AION V Media Bridge\"",
+                mediaOk
+            ),
+            WizardStepStatus(
+                "overlay", "WI-05", "แสดงผลทับแอปอื่น (Multi-Window)", "Overlay",
+                "ช่วยให้เปิดคู่แอป Split-Screen และหน้าต่าง Google Maps กรอบกลางบน AI Box ได้ราบรื่น",
+                "เปิดสวิตช์ Display over other apps สำหรับ AION V Launcher",
+                overlayGranted
+            ),
+            WizardStepStatus(
+                "battery", "WI-06", "ยกเว้นจำกัดแบตเตอรี่เบื้องหลัง", "Battery",
+                "ป้องกันระบบ AI Box ปิด Launcher ขณะเปิดแผนที่หรือเพลงทิ้งไว้นานๆ",
+                "กดอนุญาต Unrestricted / Ignore battery optimizations",
+                batteryOk
+            ),
+            WizardStepStatus(
+                "notifications", "WI-07", "สิทธิ์แจ้งเตือนสถานะรถ (Android 13+)", "Notifications",
+                "แจ้งเตือนเมื่อชาร์จแบตเตอรี่เต็มหรือมีความผิดปกติของรถ",
+                "กด Allow บนหน้าต่างขอสิทธิ์การแจ้งเตือน",
+                notifOk
+            ),
+            WizardStepStatus(
+                "home", "WI-08", "ตั้งเป็นหน้าโฮมหลัก (Default Home)", "Home Role",
+                "เมื่อสตาร์ทรถหรือกดปุ่ม Home ของระบบ จะเข้าสู่ AION V Cockpit ทันที",
+                "เลือก \"AION V Launcher\" เป็นแอปหน้าโฮมเริ่มต้น",
+                homeOk
+            ),
+            WizardStepStatus(
+                "gac", "WI-09", "เข้าสู่ระบบ GAC Cloud (OTP + Snap Captcha)", "GAC Login",
+                "เชื่อมข้อมูลรถจริง (SoC, ระยะทาง, TPMS, 12V, อุณหภูมิ, เลขไมล์) ด้วยเบอร์โทร + OTP",
+                "กดเปิดหน้าล็อกอิน GAC -> กรอกเบอร์โทร -> เลื่อนจิ๊กซอว์ -> กรอก SMS OTP",
+                gacOk
+            )
+        )
+    }
+
+    private fun isDefaultHome(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val rm = activity.getSystemService(RoleManager::class.java)
+            if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME)) {
+                return rm.isRoleHeld(RoleManager.ROLE_HOME)
+            }
+        }
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+        val ri = activity.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
+        return ri?.activityInfo?.packageName == activity.packageName
+    }
+
+    fun triggerWizardStep(stepId: String) {
+        val pkgUri = Uri.parse("package:${activity.packageName}")
+        try {
+            when (stepId) {
+                "location" -> activity.requestPermissions(
+                    arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                    1001
+                )
+                "restricted" -> {
+                    prefs.edit().putBoolean("restricted_settings_ack", true).apply()
+                    activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    refreshWizardStatus()
+                }
+                "a11y" -> activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "media" -> activity.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "overlay" -> activity.startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, pkgUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                "battery" -> {
+                    @SuppressLint("BatteryLife")
+                    val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkgUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    activity.startActivity(i)
+                }
+                "notifications" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1002)
+                    } else {
+                        activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                }
+                "home" -> {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        val rm = activity.getSystemService(RoleManager::class.java)
+                        if (rm != null && rm.isRoleAvailable(RoleManager.ROLE_HOME) && !rm.isRoleHeld(RoleManager.ROLE_HOME)) {
+                            activity.startActivityForResult(rm.createRequestRoleIntent(RoleManager.ROLE_HOME), 1005)
+                            return
+                        }
+                    }
+                    activity.startActivity(Intent(Settings.ACTION_HOME_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                "gac" -> openDialog(ActiveDialog.GAC_LOGIN)
+            }
+        } catch (_: Exception) {
+            try {
+                activity.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkgUri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun triggerAccessibilityShortcut() {
+        val svc = SplitScreenAccessibilityService.instance
+        if (svc != null) {
+            svc.toggleQuickAssistMenu()
+        } else {
+            triggerWizardStep("a11y")
+            showToast("กรุณาเปิด \"AION V Quick Assist & Split\" และสวิตช์ Shortcut ในหน้า Accessibility")
+        }
+    }
+
+    // ==================== GAC Cloud Login (Phone + Snap Captcha + OTP ONLY) ====================
+
+    private fun loadInitialGacAuth(): GacAuthUiState {
+        val s = JSONObject(gacClient.getSessionStatusJson())
+        val vehicles = parseGacVehicles(s.optJSONArray("vehicles"))
+        return GacAuthUiState(
+            authenticated = s.optBoolean("authenticated", false),
+            region = s.optString("region", "TH"),
+            telCode = s.optString("telCode", "+66"),
+            phone = s.optString("mobile", ""),
+            activeVin = s.optString("vin", ""),
+            vehicles = vehicles
+        )
+    }
+
+    private fun parseGacVehicles(arr: JSONArray?): List<GacVehicleOption> {
+        if (arr == null) return emptyList()
+        val out = mutableListOf<GacVehicleOption>()
+        for (i in 0 until arr.length()) {
+            val o = arr.optJSONObject(i) ?: continue
+            out.add(
+                GacVehicleOption(
+                    vin = o.optString("vin", ""),
+                    plate = o.optString("plate", ""),
+                    model = o.optString("model", "AION V"),
+                    color = o.optString("color", "")
+                )
+            )
+        }
+        return out
+    }
+
+    private fun syncGacSessionToUi() {
+        val s = JSONObject(gacClient.getSessionStatusJson())
+        val authed = s.optBoolean("authenticated", false)
+        _gacAuth.update {
+            it.copy(
+                authenticated = authed,
+                region = s.optString("region", it.region),
+                telCode = s.optString("telCode", it.telCode),
+                activeVin = s.optString("vin", it.activeVin),
+                vehicles = parseGacVehicles(s.optJSONArray("vehicles"))
+            )
+        }
+        _vehicle.update {
+            it.copy(
+                isCloudConnected = authed,
+                modeLabel = if (authed) "GAC Cloud" else "Demo"
+            )
+        }
+    }
+
+    fun updateGacRegion(region: String) {
+        val tel = when (region) {
+            "SG" -> "+65"
+            "MY" -> "+60"
+            "ID" -> "+62"
+            "PH" -> "+63"
+            "VN" -> "+84"
+            "AU" -> "+61"
+            "NZ" -> "+64"
+            else -> "+66"
+        }
+        _gacAuth.update { it.copy(region = region, telCode = tel) }
+    }
+
+    fun updateGacPhone(phone: String) {
+        _gacAuth.update { it.copy(phone = phone) }
+    }
+
+    fun updateGacOtp(code: String) {
+        _gacAuth.update { it.copy(otpCode = code) }
+    }
+
+    fun updateCaptchaSlider(x: Int) {
+        _gacAuth.update { it.copy(captchaSliderX = x.coerceIn(0, 263)) }
+    }
+
+    private fun decodeBase64Image(b64: String): ImageBitmap? {
+        if (b64.isBlank()) return null
+        return try {
+            val bytes = Base64.decode(b64, Base64.DEFAULT)
+            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun startGacCaptcha() {
+        val reg = _gacAuth.value.region
+        _gacAuth.update {
+            it.copy(captchaLoading = true, statusMessage = "กำลังโหลดภาพ Snap Captcha จาก GAC ($reg)...", isError = false)
+        }
+        scope.launch(Dispatchers.IO) {
+            val res = gacClient.startCaptcha(reg)
+            if (res.optBoolean("ok", false)) {
+                val bg = decodeBase64Image(res.optString("background", ""))
+                val piece = decodeBase64Image(res.optString("piece", ""))
+                _gacAuth.update {
+                    it.copy(
+                        captchaLoading = false,
+                        captchaBackground = bg,
+                        captchaPiece = piece,
+                        captchaSliderX = 0,
+                        statusMessage = "เลื่อนชิ้นจิ๊กซอว์ให้ตรงช่องว่าง แล้วกด \"ยืนยัน Captcha & ส่ง OTP\"",
+                        isError = false
+                    )
+                }
+            } else {
+                _gacAuth.update {
+                    it.copy(
+                        captchaLoading = false,
+                        statusMessage = res.optString("error", "โหลดภาพ Snap Captcha ไม่สำเร็จ"),
+                        isError = true
+                    )
+                }
+            }
+        }
+    }
+
+    fun submitGacCaptchaAndSendOtp() {
+        val st = _gacAuth.value
+        if (st.phone.trim().length < 8) {
+            _gacAuth.update { it.copy(statusMessage = "กรุณากรอกเบอร์มือถือบัญชี AION ก่อน", isError = true) }
+            return
+        }
+        _gacAuth.update { it.copy(busy = true, statusMessage = "กำลังตรวจตำแหน่งจิ๊กซอว์และส่ง SMS OTP...", isError = false) }
+        scope.launch(Dispatchers.IO) {
+            val res = gacClient.requestSms(st.region, st.phone, st.captchaSliderX)
+            if (res.optBoolean("ok", false)) {
+                _gacAuth.update {
+                    it.copy(
+                        busy = false,
+                        otpRequested = true,
+                        statusMessage = res.optString("message", "ส่งรหัส SMS OTP สำเร็จแล้ว"),
+                        isError = false
+                    )
+                }
+                showToast("ส่งรหัส SMS OTP แล้ว")
+            } else {
+                _gacAuth.update {
+                    it.copy(
+                        busy = false,
+                        statusMessage = res.optString("error", "ตรวจสอบ Captcha / ส่ง OTP ไม่สำเร็จ"),
+                        isError = true
+                    )
+                }
+                if (res.optBoolean("retryPuzzle", false)) {
+                    startGacCaptcha()
+                }
+            }
+        }
+    }
+
+    fun verifyGacOtpAndLogin() {
+        val st = _gacAuth.value
+        if (st.otpCode.trim().length < 4) {
+            _gacAuth.update { it.copy(statusMessage = "กรุณากรอกรหัส OTP ที่ได้รับจาก SMS", isError = true) }
+            return
+        }
+        _gacAuth.update { it.copy(busy = true, statusMessage = "กำลังยืนยัน OTP และเชื่อมโยงบัญชีรถ GAC...", isError = false) }
+        scope.launch(Dispatchers.IO) {
+            val res = gacClient.loginSms(st.region, st.phone, st.otpCode)
+            if (res.optBoolean("ok", false)) {
+                syncGacSessionToUi()
+                _gacAuth.update {
+                    it.copy(
+                        busy = false,
+                        captchaBackground = null,
+                        captchaPiece = null,
+                        otpRequested = false,
+                        statusMessage = res.optString("message", "เข้าสู่ระบบ GAC Cloud สำเร็จ!"),
+                        isError = false
+                    )
+                }
+                refreshWizardStatus()
+                fetchGacVehicleStatusNow()
+                showToast("เชื่อมต่อ GAC AION Cloud สำเร็จแล้ว")
+            } else {
+                _gacAuth.update {
+                    it.copy(
+                        busy = false,
+                        statusMessage = res.optString("error", "ยืนยัน OTP ไม่สำเร็จ"),
+                        isError = true
+                    )
+                }
+            }
+        }
+    }
+
+    fun selectGacVehicle(vin: String) {
+        gacClient.selectVin(vin)
+        _gacAuth.update { it.copy(activeVin = vin) }
+        _vehicle.update { it.copy(vin = vin) }
+        fetchGacVehicleStatusNow()
+    }
+
+    fun logoutGac() {
+        gacClient.clearSession()
+        syncGacSessionToUi()
+        _gacAuth.update {
+            it.copy(
+                authenticated = false,
+                vehicles = emptyList(),
+                otpCode = "",
+                otpRequested = false,
+                captchaBackground = null,
+                captchaPiece = null,
+                statusMessage = "ออกจากระบบ GAC Cloud แล้ว (กลับสู่โหมดจำลอง Demo)",
+                isError = false
+            )
+        }
+        refreshWizardStatus()
+        showToast("ออกจากระบบ GAC Cloud แล้ว")
+    }
+
+    fun fetchGacVehicleStatusNow() {
+        if (!gacClient.isAuthenticated()) {
+            val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+            _vehicle.update { it.copy(lastSyncText = "Demo • $stamp", isCloudConnected = false, modeLabel = "Demo") }
+            showToast("กำลังใช้งานโหมดจำลอง (Demo) — แตะ GAC เพื่อล็อกอินรถจริง")
+            return
+        }
+        scope.launch(Dispatchers.IO) {
+            val res = gacClient.getStatus(_gacAuth.value.activeVin)
+            val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+            if (res.optBoolean("ok", false)) {
+                val s = res.optJSONObject("status") ?: return@launch
+                val tpms = s.optJSONObject("tpms")
+                fun parseTire(key: String, old: TireData): TireData {
+                    val t = tpms?.optJSONObject(key) ?: return old
+                    return TireData(
+                        psi = if (t.has("psi")) t.optDouble("psi", old.psi) else old.psi,
+                        tempC = if (t.has("tempC")) t.optInt("tempC", old.tempC) else old.tempC
+                    )
+                }
+                _vehicle.update { cur ->
+                    cur.copy(
+                        vin = s.optString("vin", cur.vin),
+                        socPct = if (s.has("soc")) s.optDouble("soc", cur.socPct) else cur.socPct,
+                        rangeKm = if (s.has("rangeKm")) s.optInt("rangeKm", cur.rangeKm) else cur.rangeKm,
+                        isCharging = if (s.has("isCharging")) s.optBoolean("isCharging", cur.isCharging) else cur.isCharging,
+                        chargePowerKw = if (s.has("chargePowerKw")) s.optDouble("chargePowerKw", cur.chargePowerKw) else cur.chargePowerKw,
+                        odometerKm = if (s.has("odometerKm")) s.optLong("odometerKm", cur.odometerKm) else cur.odometerKm,
+                        consumptionKwh100 = if (s.has("consumptionKwh100")) s.optDouble("consumptionKwh100", cur.consumptionKwh100) else cur.consumptionKwh100,
+                        aux12v = if (s.has("auxVoltage")) s.optDouble("auxVoltage", cur.aux12v) else cur.aux12v,
+                        batteryTempC = if (s.has("batteryTempC")) s.optDouble("batteryTempC", cur.batteryTempC) else cur.batteryTempC,
+                        outsideTempC = if (s.has("outsideTempC")) s.optDouble("outsideTempC", cur.outsideTempC) else cur.outsideTempC,
+                        cabinTempC = if (s.has("cabinTempC")) s.optDouble("cabinTempC", cur.cabinTempC) else cur.cabinTempC,
+                        fl = parseTire("fl", cur.fl),
+                        fr = parseTire("fr", cur.fr),
+                        rl = parseTire("rl", cur.rl),
+                        rr = parseTire("rr", cur.rr),
+                        lastSyncText = "อัปเดต $stamp",
+                        isCloudConnected = true,
+                        modeLabel = "GAC Cloud"
+                    )
+                }
+            } else {
+                _vehicle.update { it.copy(lastSyncText = "ซิงค์ไม่สำเร็จ $stamp") }
+            }
+        }
+    }
+
+    private fun startGacPollingLoop() {
+        scope.launch {
+            while (isActive) {
+                if (gacClient.isAuthenticated()) {
+                    fetchGacVehicleStatusNow()
+                } else {
+                    val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+                    _vehicle.update { it.copy(lastSyncText = "Demo • $stamp") }
+                }
+                delay(30_000L)
+            }
+        }
+    }
+
+    // ==================== Git App Updater ====================
+
+    private fun loadInitialUpdaterState(): GitUpdaterUiState {
+        val cfg = JSONObject(gitUpdater.getConfigJson())
+        val st = JSONObject(gitUpdater.getStatusJson())
+        return GitUpdaterUiState(
+            currentVersion = gitUpdater.getCurrentVersionName(),
+            owner = cfg.optString("owner", GitAppUpdater.DEFAULT_OWNER),
+            repo = cfg.optString("repo", GitAppUpdater.DEFAULT_REPO),
+            branch = cfg.optString("branch", GitAppUpdater.DEFAULT_BRANCH),
+            token = cfg.optString("token", ""),
+            autoCheckIntervalMin = cfg.optInt("autoCheckIntervalMin", 0),
+            canInstallPackages = st.optBoolean("canInstallPackages", true),
+            hasDownloadedApk = st.optBoolean("hasDownloadedApk", false),
+            downloadedApkName = st.optString("downloadedApkName", "")
+        )
+    }
+
+    fun refreshUpdaterStatus() {
+        val st = JSONObject(gitUpdater.getStatusJson())
+        _updater.update {
+            it.copy(
+                currentVersion = gitUpdater.getCurrentVersionName(),
+                canInstallPackages = st.optBoolean("canInstallPackages", true),
+                hasDownloadedApk = st.optBoolean("hasDownloadedApk", false),
+                downloadedApkName = st.optString("downloadedApkName", "")
+            )
+        }
+    }
+
+    fun saveUpdaterConfig(owner: String, repo: String, branch: String, token: String, intervalMin: Int) {
+        val obj = JSONObject().apply {
+            put("owner", owner.trim().ifEmpty { GitAppUpdater.DEFAULT_OWNER })
+            put("repo", repo.trim().ifEmpty { GitAppUpdater.DEFAULT_REPO })
+            put("branch", branch.trim().ifEmpty { GitAppUpdater.DEFAULT_BRANCH })
+            put("token", token.trim())
+            put("autoCheckIntervalMin", intervalMin)
+        }
+        gitUpdater.saveConfigJson(obj.toString())
+        _updater.update {
+            it.copy(
+                owner = obj.optString("owner"),
+                repo = obj.optString("repo"),
+                branch = obj.optString("branch"),
+                token = obj.optString("token"),
+                autoCheckIntervalMin = intervalMin
+            )
+        }
+        scheduleGitAutoCheck()
+        showToast("บันทึกตั้งค่า Git (${obj.optString("owner")}/${obj.optString("repo")}) แล้ว")
+    }
+
+    fun checkGitUpdate(silent: Boolean = false) {
+        val u = _updater.value
+        if (!silent) {
+            _updater.update { it.copy(status = "checking", message = "กำลังตรวจสอบเวอร์ชันล่าสุดบน ${u.owner}/${u.repo}...") }
+        }
+        val override = JSONObject().apply {
+            put("owner", u.owner)
+            put("repo", u.repo)
+            put("branch", u.branch)
+            put("token", u.token)
+            put("autoCheckIntervalMin", u.autoCheckIntervalMin)
+        }.toString()
+        scope.launch(Dispatchers.IO) {
+            val res = gitUpdater.checkUpdateSync(override)
+            val hasUpd = res.optBoolean("hasUpdate", false)
+            _updater.update {
+                it.copy(
+                    status = res.optString("status", "error"),
+                    source = res.optString("source", ""),
+                    latestVersion = res.optString("latestVersion", ""),
+                    hasUpdate = hasUpd,
+                    isMock = false,
+                    releaseNotes = res.optString("releaseNotes", ""),
+                    publishedAt = res.optString("publishedAt", ""),
+                    htmlUrl = res.optString("htmlUrl", ""),
+                    apkDownloadUrl = res.optString("apkDownloadUrl", ""),
+                    apkApiAssetUrl = res.optString("apkApiAssetUrl", ""),
+                    apkFileName = res.optString("apkFileName", ""),
+                    apkSizeBytes = res.optLong("apkSizeBytes", 0L),
+                    canInstallPackages = res.optBoolean("canInstallPackages", it.canInstallPackages),
+                    message = res.optString("message", "")
+                )
+            }
+            if (!silent) {
+                showToast(res.optString("message", "เช็กอัปเดตเสร็จสิ้น"))
+            } else if (hasUpd) {
+                showToast("พบอัปเดตใหม่ v${res.optString("latestVersion")} — แตะ v${u.currentVersion} ด้านบน")
+            }
+        }
+    }
+
+    fun triggerMockGitUpdate() {
+        val cur = _updater.value.currentVersion
+        val next = "2.1.0"
+        _updater.update {
+            it.copy(
+                status = "update_available",
+                source = "mock_preview",
+                latestVersion = next,
+                hasUpdate = true,
+                isMock = true,
+                releaseNotes = "• [Mock] ทดสอบอัปเดต AION V Cockpit Launcher v$next\n• ปรับปรุงความลื่นไหลของ Jetpack Compose บนจอ 14.6 นิ้ว\n• ทดสอบแถบดาวน์โหลด (%) โดยไม่ติดตั้งไฟล์ทับเครื่อง",
+                apkFileName = "AION-V-Cockpit-Launcher-v$next.apk",
+                apkSizeBytes = 3_200_000L,
+                htmlUrl = "https://github.com/${it.owner}/${it.repo}/releases",
+                message = "จำลองพบเวอร์ชันใหม่ v$next (Mock)"
+            )
+        }
+        showToast("จำลองพบอัปเดต v$next (จาก v$cur)")
+    }
+
+    fun startGitApkDownload() {
+        val u = _updater.value
+        if (u.isMock) {
+            scope.launch {
+                _updater.update { it.copy(downloading = true, downloadPercent = 0, message = "[Mock] กำลังดาวน์โหลด ${u.apkFileName}...") }
+                for (p in listOf(18, 36, 58, 79, 95, 100)) {
+                    delay(260L)
+                    _updater.update {
+                        it.copy(
+                            downloadPercent = p,
+                            downloadedBytes = (u.apkSizeBytes * p) / 100,
+                            totalBytes = u.apkSizeBytes,
+                            message = if (p < 100) "[Mock] กำลังดาวน์โหลด ${u.apkFileName} ($p%)" else "จำลองดาวน์โหลดเสร็จสิ้น (100%)"
+                        )
+                    }
+                }
+                _updater.update { it.copy(downloading = false, status = "up_to_date") }
+                showToast("จำลองดาวน์โหลด APK เสร็จสิ้น (บนกล่องจริงจะเปิดหน้าติดตั้งอัตโนมัติ)")
+            }
+            return
+        }
+        val res = gitUpdater.startDownloadAndInstall(u.apkDownloadUrl, u.apkApiAssetUrl, u.apkFileName, u.token)
+        if (!res.optBoolean("ok", false)) {
+            showToast(res.optString("message", "เริ่มดาวน์โหลดไม่สำเร็จ"))
+        }
+    }
+
+    fun onUpdaterProgressFromService(jsonStr: String) {
+        try {
+            val o = JSONObject(jsonStr)
+            val state = o.optString("state", "")
+            val isBusy = state == "starting" || state == "downloading"
+            _updater.update {
+                it.copy(
+                    downloading = isBusy,
+                    downloadPercent = o.optInt("percent", it.downloadPercent).coerceIn(0, 100),
+                    downloadedBytes = o.optLong("downloadedBytes", it.downloadedBytes),
+                    totalBytes = o.optLong("totalBytes", it.totalBytes),
+                    canInstallPackages = o.optBoolean("canInstallPackages", it.canInstallPackages),
+                    status = when (state) {
+                        "needs_install_permission" -> "needs_perm"
+                        "error" -> "error"
+                        "installer_launched" -> "up_to_date"
+                        else -> it.status
+                    },
+                    message = o.optString("message", it.message)
+                )
+            }
+            if (!isBusy) refreshUpdaterStatus()
+        } catch (_: Exception) {}
+    }
+
+    fun cancelGitApkDownload() {
+        gitUpdater.cancelDownload()
+    }
+
+    fun installPendingApk() {
+        val res = gitUpdater.installLastDownloadedApk()
+        showToast(res.optString("message", "กำลังเปิดหน้าติดตั้ง..."))
+        refreshUpdaterStatus()
+    }
+
+    fun openUnknownSourcesSettings() {
+        gitUpdater.openUnknownSourcesSettings()
+    }
+
+    fun openExternalUrl(url: String) {
+        if (!gitUpdater.openExternalUrl(url)) {
+            showToast("ไม่สามารถเปิดลิงก์ได้")
+        }
+    }
+
+    private fun scheduleGitAutoCheck() {
+        autoCheckJob?.cancel()
+        val intervalMin = _updater.value.autoCheckIntervalMin
+        if (intervalMin == -1) {
+            autoCheckJob = scope.launch {
+                delay(4500L)
+                checkGitUpdate(silent = true)
+            }
+        } else if (intervalMin > 0) {
+            autoCheckJob = scope.launch {
+                delay(6000L)
+                while (isActive) {
+                    checkGitUpdate(silent = true)
+                    delay(intervalMin * 60_000L)
+                }
+            }
+        }
+    }
+}

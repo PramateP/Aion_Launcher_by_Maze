@@ -1,7 +1,7 @@
 {
-  "versionName": "1.6.0",
-  "versionCode": 7,
-  "apkFile": "AION-V-Cockpit-Launcher-v1.6.0.apk",
+  "versionName": "2.0.0",
+  "versionCode": 8,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.0.0.apk",
   "publishedAt": "2026-12-19",
-  "releaseNotes": "- เพิ่มฟีเจอร์ Git App Updater เช็กเวอร์ชันใหม่จาก GitHub Releases / Branch Metadata\n- รองรับดาวน์โหลดไฟล์ .apk พร้อมแถบความคืบหน้า (%) และติดตั้งผ่าน FileProvider บนกล่อง Android AI Box\n- รองรับตั้งค่า Owner / Repo / Branch / Private Token และโหมดจำลองทดสอบบน PC"
+  "releaseNotes": "- ยกเครื่อง Android APK เป็น Native Kotlin + Jetpack Compose เต็มรูปแบบ (RHD 14.6 นิ้ว)\n- เพิ่ม Vertical Quick Rail (หน้าแรก / แอป / + เพิ่มแอป) พร้อมเผื่อระยะขอบล่างสำหรับแถบควบคุมแอร์\n- คอลัมน์กลาง Google Maps จริง + ทางลัด บ้าน / ที่ทำงาน / สถานีชาร์จใกล้ฉัน + Turn-by-Turn Notification HUD\n- คอลัมน์ขวารวมศูนย์: วงแหวน SoC% คู่ผังลมยาง TPMS, รูปรถกดค้างเปลี่ยนสีพับอัตโนมัติ, ไมล์รวม | kWh/100 กม., 12V/แบต/ภายนอก/ห้องโดยสาร และ Trip A/B\n- รื้อระบบ GAC Login เก่าออก เหลือเฉพาะ เบอร์โทร + Snap Captcha + SMS OTP พร้อมปรับปรุงการเข้ารหัส Captcha\n- คง Git App Updater และโหมด Mock/Test บน PC (http://localhost:8787)"
 }

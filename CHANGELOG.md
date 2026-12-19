@@ -4,6 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.0.0] - 2026-12-19
+
+### Added & Changed (Native Kotlin + Jetpack Compose Architecture)
+- **Full Native Android Home Launcher (`android/`)**:
+  - เปลี่ยน `MainActivity.kt` จาก WebView shell เป็น **`ComponentActivity` + Jetpack Compose (Material 3 Automotive Dark/Light)** เต็มรูปแบบ (`versionCode = 8`, `versionName = "2.0.0"`, Kotlin Compose Compiler `1.5.14`, Compose BOM `2024.06.00`)
+  - ลบ `FloatingQuickAssistService.kt` แบบเดิม และผูกทางลัด **Home / Back / Split** เข้ากับ **Accessibility Shortcut ของระบบ** (`SplitScreenAccessibilityService`) เท่านั้น
+  - เพิ่ม `syncVehicleAssets` ใน `build.gradle.kts` และลบ legacy `assets/web` ออกจาก APK เพื่อลดขนาดและเพิ่มความเร็วในการเปิดแอป
+- **Top Bar + Vertical Quick Rail + 3-Column RHD Layout (`34% | 33% | 33%`)**:
+  - **Top Bar (`CockpitScreen.kt`)**: ตัดสถานะ Gear ออก ย้ายเวลา/วันที่และสถานะระบบ/เครือข่าย/`WI`/`v2.0.0` ไปด้านซ้าย ด้านขวาแสดงสภาพอากาศสด (อุณหภูมิ, โอกาสฝน `%`, ช่วงอุณหภูมิพรุ่งนี้)
+  - **Vertical Quick Rail**: ปุ่ม **หน้าแรก**, **แอปทั้งหมด**, **`+ เพิ่มแอป`**, **ทางลัด Accessibility** และปรับระยะขอบล่าง (`WindowInsets` + `bottomSafePaddingDp` ค่าเริ่มต้น `28dp`) ไม่ให้โดนแถบแอร์บัง
+  - **คอลัมน์ซ้าย (`LeftMediaAppsColumn.kt`)**: Media Player (`MediaSessionManager` + `AudioManager` + ปุ่มขยายเปิดแอปเต็มจอ), Split-Screen Presets (`50/50`, `60/40`, `40/60` + Swap), และ Quick Apps `3×2` (กดค้างลบเป็น `+` แตะ `+` เลือกแอป)
+  - **คอลัมน์กลาง (`CenterMapsColumn.kt`)**: Google Maps จริง (`setLaunchBounds`/Freeform + Fullscreen fallback), ทางลัด **บ้าน / ที่ทำงาน / สถานีชาร์จใกล้ฉัน** พร้อมหน้าตั้งค่าพิกัด, แสดง Turn-by-Turn & ETA จาก NotificationListener และ Offline GPS Radar fallback
+  - **คอลัมน์ขวา (`RightVehicleColumn.kt`)**: เรียง 5 แถวกระชับ: **1)** วงแหวน `SoC %` + ระยะทาง คู่ผังลมยาง TPMS 4 ล้อ **2)** รูปรถ AION V กดค้างเปลี่ยนสีพับอัตโนมัติ **3)** เลขไมล์รวม | อัตราสิ้นเปลือง `kWh/100 กม.` **4)** `12V / แบตเตอรี่ / ภายนอก / ห้องโดยสาร` **5)** `Trip A / Trip B` (Reset/Save ประวัติ) + เวลาอัปเดตข้อมูลรถล่าสุด
+- **Unified GAC Phone + Snap Captcha + SMS OTP Login (`GacConnectNativeClient.kt` + `CockpitDialogs.kt`)**:
+  - รื้อวิธี Token / Proxy / Account เก่าออกทั้งหมด เหลือเฉพาะ **เบอร์โทร + Snap Captcha + SMS OTP**
+  - เพิ่ม `encryptCaptchaValue` รองรับทั้ง `@DS@` CBC, wrapped `captchaKey`, และมาตรฐาน `anji-plus` AES-ECB รวมถึงรองรับรูปแบบเบอร์โทร `08x` / `668x` / `+668x` และบันทึก `verifyCodeTicket` ลง `SharedPreferences` กันหลุดระหว่างสลับแอป
+- **Git App Updater (`GitAppUpdater.kt`) & Synchronized PC Mock (`web/`)**:
+  - คงระบบเช็ก/ดาวน์โหลด/ติดตั้ง `.apk` ผ่าน `FileProvider` + `REQUEST_INSTALL_PACKAGES` ครบใน Compose
+  - ปรับ `web/` (`http://localhost:8787`) ให้แสดง Top Bar, Vertical Quick Rail, ปุ่มบ้าน/ที่ทำงาน/สถานีชาร์จ, ข้อมูลอากาศพร้อมโอกาสฝน/พรุ่งนี้, ลบแท็บ Token เก่า และอัปเดตเป็น `v2.0.0`
+
+---
+
 ## [1.6.0] - 2026-12-19
 
 ### Added & Changed

@@ -11,8 +11,8 @@ android {
         applicationId = "com.gacaion.vlauncher"
         minSdk = 26 // Supports Android 8.0 through Android 13/14 AI Boxes (CarlinKit / Ottocast)
         targetSdk = 34
-        versionCode = 7
-        versionName = "1.6.0"
+        versionCode = 8
+        versionName = "2.0.0"
     }
 
     val keystoreFile = rootProject.file("aion-v-release.jks")
@@ -39,6 +39,20 @@ android {
         }
     }
 
+    buildFeatures {
+        compose = true
+    }
+
+    composeOptions {
+        kotlinCompilerExtensionVersion = "1.5.14"
+    }
+
+    packaging {
+        resources {
+            excludes += "/META-INF/{AL2.0,LGPL2.1}"
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -49,15 +63,30 @@ android {
 }
 
 dependencies {
-    implementation("androidx.core:core:1.13.1")
+    val composeBom = platform("androidx.compose:compose-bom:2024.06.00")
+    implementation(composeBom)
+    implementation("androidx.compose.ui:ui")
+    implementation("androidx.compose.ui:ui-graphics")
+    implementation("androidx.compose.foundation:foundation")
+    implementation("androidx.compose.material3:material3")
+    implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.activity:activity-compose:1.9.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
+    implementation("androidx.core:core-ktx:1.13.1")
 }
 
-// Automatically sync latest web/ UI assets into Android APK assets before every build
-tasks.register<Copy>("syncWebCockpitAssets") {
-    from("../../web")
-    into("src/main/assets/web")
+// Sync official GAC vehicle images into Native APK assets and clean obsolete WebView assets
+tasks.register<Delete>("cleanLegacyWebAssets") {
+    delete("src/main/assets/web")
+}
+
+tasks.register<Copy>("syncVehicleAssets") {
+    dependsOn("cleanLegacyWebAssets")
+    from("../../web/assets/vehicles")
+    into("src/main/assets/vehicles")
 }
 
 tasks.named("preBuild") {
-    dependsOn("syncWebCockpitAssets")
+    dependsOn("syncVehicleAssets")
 }
