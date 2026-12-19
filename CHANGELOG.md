@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.2.1] - 2026-12-19
+
+### Changed (Top Bar Odometer & Consumption + Remove Shortcut Button)
+- นำปุ่มทางลัด Accessibility (`Icons.Rounded.AccessibilityNew` / `#btn-floating-assist-toggle`) ออกจาก Top Bar ทั้งฝั่ง Native Android (`CockpitScreen.kt`) และ PC Preview (`web/css/cockpit.css`)
+- ย้าย **ระยะทางทั้งหมด (Odometer กม.)** และ **อัตราการสิ้นเปลืองเฉลี่ย (`kWh/100กม.`)** จากคอลัมน์ขวา (`RightVehicleColumn.kt`) ขึ้นไปแสดงเป็นแคปซูลรวมศูนย์บน **Top Bar** (`CockpitScreen.kt`, `web/index.html`, `web/js/app.js`)
+- ลบ unused variable `activeDialog` ใน `CockpitScreen.kt` และลบ composable `BigStatBox` ที่ไม่ใช้แล้วใน `RightVehicleColumn.kt`
+
+---
+
 ## [2.2.0] - 2026-12-19
 
 ### Fixed & Changed (GAC SMS `1001`, Dark Cockpit Navigation Map, Media Switcher, Full-Width Layout)

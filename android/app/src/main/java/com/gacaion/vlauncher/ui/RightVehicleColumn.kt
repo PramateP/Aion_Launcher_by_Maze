@@ -340,28 +340,7 @@ fun RightVehicleColumn(
                 }
             }
 
-            // 3. 2-Column Stats: เลขไมล์รวม | อัตราสิ้นเปลือง (kWh/100 กม.)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                BigStatBox(
-                    modifier = Modifier.weight(1f),
-                    label = "เลขไมล์รวม (Odometer)",
-                    value = String.format(Locale.US, "%,d", vehicle.odometerKm),
-                    unit = "กม.",
-                    p = p
-                )
-                BigStatBox(
-                    modifier = Modifier.weight(1f),
-                    label = "อัตราสิ้นเปลืองเฉลี่ย",
-                    value = String.format(Locale.US, "%.1f", vehicle.consumptionKwh100),
-                    unit = "kWh/100 กม.",
-                    p = p
-                )
-            }
-
-            // 4. 4-Cell Sub-Metrics: 12V | อุณหภูมิแบต | อุณหภูมิภายนอก | อุณหภูมิห้องโดยสาร
+            // 3. 4-Cell Sub-Metrics: 12V | อุณหภูมิแบต | อุณหภูมิภายนอก | ในรถ (Odometer & Consumption moved to Top Bar)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -466,29 +445,6 @@ private fun MiniTireCell(
             lineHeight = 10.sp,
             color = p.textMuted
         )
-    }
-}
-
-@Composable
-private fun BigStatBox(
-    modifier: Modifier,
-    label: String,
-    value: String,
-    unit: String,
-    p: CockpitPalette
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(p.surfaceHigh)
-            .padding(horizontal = 10.dp, vertical = 7.dp),
-        verticalArrangement = Arrangement.spacedBy(1.dp)
-    ) {
-        Text(label, fontSize = 9.5.sp, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(value, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, color = p.textPrimary)
-            Text(unit, fontSize = 10.sp, color = p.textSecondary, modifier = Modifier.padding(bottom = 2.dp))
-        }
     }
 }
 

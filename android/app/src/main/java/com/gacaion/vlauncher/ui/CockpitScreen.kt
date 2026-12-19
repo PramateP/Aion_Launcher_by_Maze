@@ -44,7 +44,6 @@ fun CockpitScreen(controller: CockpitController) {
     val tripA by controller.tripA.collectAsState()
     val tripB by controller.tripB.collectAsState()
     val tripHistory by controller.tripHistory.collectAsState()
-    val activeDialog by controller.activeDialog.collectAsState()
     val toastMsg by controller.toastMessage.collectAsState()
     val bottomSafeDp by controller.bottomSafePaddingDp.collectAsState()
 
@@ -142,11 +141,38 @@ fun CockpitScreen(controller: CockpitController) {
                         )
                     }
 
-                    // RIGHT: Live Weather (Temp, Rain %, Tomorrow Range) + Compact Utilities + Theme Toggle
+                    // RIGHT: Vehicle Odometer & Consumption + Live Weather + Safe Inset + Theme Toggle
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        // Moved from right column: Total Odometer & Average Consumption
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(p.surfaceHigh)
+                                .clickable { controller.fetchGacVehicleStatusNow() }
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                "🛣️ ${String.format(java.util.Locale.US, "%,d", vehicle.odometerKm)} กม.",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = p.textPrimary,
+                                maxLines = 1
+                            )
+                            Text("•", fontSize = 10.sp, color = p.textMuted)
+                            Text(
+                                "⚡ ${String.format(java.util.Locale.US, "%.1f", vehicle.consumptionKwh100)} kWh/100กม.",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = p.primary,
+                                maxLines = 1
+                            )
+                        }
+
                         Row(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(99.dp))
@@ -156,32 +182,16 @@ fun CockpitScreen(controller: CockpitController) {
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Text("${weather.emoji} ${weather.tempC}°C", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                            Text("💧 ${weather.rainProbPct}%", fontSize = 11.sp, color = p.primary, fontWeight = FontWeight.Medium)
+                            Text("${weather.emoji} ${weather.tempC}°C", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                            Text("💧 ${weather.rainProbPct}%", fontSize = 10.5.sp, color = p.primary, fontWeight = FontWeight.Medium)
                             Text(
                                 "พรุ่งนี้ ${weather.tomorrowMinC}–${weather.tomorrowMaxC}°C",
-                                fontSize = 10.5.sp,
+                                fontSize = 10.sp,
                                 color = p.textSecondary
                             )
                         }
 
-                        // Compact Accessibility Shortcut (replaces removed left rail button)
-                        IconButton(
-                            onClick = { controller.triggerAccessibilityShortcut() },
-                            modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
-                                .background(p.surfaceHigh)
-                        ) {
-                            Icon(
-                                Icons.Rounded.AccessibilityNew,
-                                contentDescription = "ทางลัด Home/Back/Split",
-                                tint = p.textSecondary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-
-                        // Compact Bottom Safe Inset Cycle (replaces removed left rail button)
+                        // Compact Bottom Safe Inset Cycle
                         Text(
                             "${bottomSafeDp}dp",
                             fontSize = 10.sp,

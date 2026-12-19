@@ -87,12 +87,18 @@
         </button>
 
         <button id="btn-app-updater" type="button" class="version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
-          <span id="app-version-tag">v2.2.0</span>
+          <span id="app-version-tag">v2.2.1</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
 
       <div class="topbar-right">
+        <div class="topbar-veh-stats" title="ระยะทางทั้งหมด &amp; อัตราการสิ้นเปลืองเฉลี่ย">
+          <span class="veh-stat-item">🛣️ <strong id="hud-odometer">4,286 กม.</strong></span>
+          <span class="veh-stat-sep">•</span>
+          <span class="veh-stat-item">⚡ <strong id="hud-consumption">14.2 kWh/100กม.</strong></span>
+        </div>
+
         <div id="weather-pill" class="weather-widget weather-rich" title="แตะเพื่ออัปเดตสภาพอากาศสดจากพิกัด GPS">
           <span id="weather-icon" class="weather-emoji">⛅</span>
           <div class="weather-meta">
@@ -286,12 +292,8 @@
 
       <!-- ZONE 3: RIGHT RHD DRIVER HUD — ODOMETER/TEMP, GPS SPEEDO, VEHICLE/TPMS, BATTERY & TRIP A/B -->
       <section class="panel-card vehicle-telemetry-zone">
-        <!-- 1. Compact Odometer & Cabin/Outside Temperature Strip -->
+        <!-- 1. Compact Cabin/Outside Temperature Strip (Odometer & Consumption moved to Top Bar) -->
         <div class="right-odo-temp-strip">
-          <div class="odo-temp-cell">
-            <span class="odo-temp-label">เลขไมล์สะสม</span>
-            <strong id="hud-odometer" class="odo-temp-val">4,286 km</strong>
-          </div>
           <div class="odo-temp-cell">
             <span class="odo-temp-label">ห้องโดยสาร</span>
             <strong id="hud-cabin-temp" class="odo-temp-val">24.5°C</strong>

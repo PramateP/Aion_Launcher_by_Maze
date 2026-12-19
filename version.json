@@ -1,7 +1,7 @@
 {
-  "versionName": "2.2.0",
-  "versionCode": 10,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.2.0.apk",
+  "versionName": "2.2.1",
+  "versionCode": 11,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.2.1.apk",
   "publishedAt": "2026-12-19",
-  "releaseNotes": "- แก้ไขปัญหา GAC Login SMS OTP รหัส 1001 (1004002015): อัปเดต header fnc-fnc-os-version-type เป็น 2.0.33 (ตาม wattferry/gac-connect PR #7) พร้อมช่องแก้ไขเวอร์ชันแอปได้เองบนหน้าล็อกอิน\n- เปลี่ยนแผนที่ตรงกลางจาก iframe/WebView เดิมที่ขึ้น Error เป็น Dark Cockpit Navigation Map Engine (assets/cockpit_map.html) พร้อมป้ายนำทางสีเขียวด้านซ้ายบน, เสียงนำทางภาษาไทย (TTS), หมุดสถานีชาร์จ EV (Overpass), การ์ดสรุปเวลา/ระยะทาง/ถึงปลายทางเหลือ ~XX% และรองรับใส่ Google Maps API Key เพื่อเปิดชั้นจราจรสด\n- คืนแถบสลับแหล่งเล่นเพลง (Media Source Switcher: Spotify / YT Music / YouTube + active sessions) บนการ์ด Media Control\n- เอาแถบแนวตั้งด้านซ้ายสุด (Vertical Quick Rail) ออกตามที่ต้องการ เพื่อเพิ่มพื้นที่ให้ทั้ง 3 คอลัมน์เต็มหน้าจอ 14.6 นิ้ว\n- ปรับอัตราส่วนปุ่มและการ์ดให้สมดุล: Split-Screen 3 คอลัมน์แนวนอน, แอปด่วน 3×2 ไม่โดนบีบ, ลมยาง TPMS ไม่ตัดขอบ RL/RR, ปุ่ม Reset/บันทึก และความสูงช่องกรอกหน้า GAC Login เท่ากัน 52dp"
+  "releaseNotes": "- ยกเลิกปุ่มทางลัด Accessibility บน Top Bar ออก\n- ย้ายข้อมูลระยะทางทั้งหมด (Odometer กม.) และอัตราการสิ้นเปลืองเฉลี่ย (kWh/100กม.) จากคอลัมน์ขวาขึ้นไปแสดงบนแถบด้านบน (Top Bar) ให้ดูง่ายและเพิ่มพื้นที่การ์ดฝั่งขวา\n- ซิงค์เลย์เอาต์ PC Preview (http://localhost:8787) ให้ตรงกัน"
 }

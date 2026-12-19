@@ -4636,6 +4636,35 @@ button, input, select {
 
 .quick-rail {
   display: none !important;
+}
+
+#btn-floating-assist-toggle {
+  display: none !important;
+}
+
+.topbar-veh-stats {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--md-surface-high);
+  border: 1px solid var(--md-outline-variant);
+  font-size: 0.74rem;
+  color: var(--md-on-surface);
+  white-space: nowrap;
+}
+
+.topbar-veh-stats #hud-consumption {
+  color: var(--md-primary);
+}
+
+.veh-stat-sep {
+  opacity: 0.45;
+}
+
+.right-odo-temp-strip {
+  grid-template-columns: repeat(2, 1fr) !important;
   width: 62px;
   flex-shrink: 0;
   display: flex;

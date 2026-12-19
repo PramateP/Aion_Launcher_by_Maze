@@ -1467,7 +1467,10 @@ function renderVehicleTelemetry(state, conn) {
   }
 
   // Right-column Odometer + Cabin / Outside temperature strip
-  document.getElementById('hud-odometer').textContent = `${state.odometerKm.toLocaleString()} km`;
+  const odoEl = document.getElementById('hud-odometer');
+  if (odoEl) odoEl.textContent = `${state.odometerKm.toLocaleString()} กม.`;
+  const consEl = document.getElementById('hud-consumption');
+  if (consEl) consEl.textContent = `${Number(state.consumptionKwh100 || 14.2).toFixed(1)} kWh/100กม.`;
   document.getElementById('hud-cabin-temp').textContent = `${state.hvac.cabinTempC.toFixed(1)}°C`;
   const outsideEl = document.getElementById('hud-outside-temp');
   if (outsideEl) {
