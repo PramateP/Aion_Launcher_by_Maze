@@ -1807,14 +1807,22 @@ const mapState = {
   fullscreen: false,
 };
 
-function buildGoogleMapsEmbedUrl() {
-  if (mapState.query && mapState.routeMode) {
-    return `https://maps.google.com/maps?saddr=${mapState.lat.toFixed(5)},${mapState.lng.toFixed(5)}&daddr=${encodeURIComponent(mapState.query)}&hl=th&output=embed`;
-  }
-  if (mapState.query) {
-    return `https://maps.google.com/maps?q=${encodeURIComponent(mapState.query)}&hl=th&z=15&output=embed`;
-  }
-  return `https://maps.google.com/maps?q=${mapState.lat.toFixed(5)},${mapState.lng.toFixed(5)}&hl=th&z=14&output=embed`;
+function syncCockpitMapFrame(recenter = false) {
+  const iframe = document.getElementById('maps-embed-iframe');
+  if (!iframe || !iframe.contentWindow) return;
+  try {
+    if (typeof iframe.contentWindow.cockpitMapUpdate === 'function') {
+      iframe.contentWindow.cockpitMapUpdate({
+        lat: mapState.lat,
+        lng: mapState.lng,
+        heading: 0,
+        follow: true,
+      });
+    }
+    if (recenter && typeof iframe.contentWindow.cockpitMapRecenter === 'function') {
+      iframe.contentWindow.cockpitMapRecenter();
+    }
+  } catch (_) {}
 }
 
 function refreshCenterMapsView(reloadIframe = true) {
@@ -1839,7 +1847,7 @@ function refreshCenterMapsView(reloadIframe = true) {
   if (offlineDest) {
     offlineDest.textContent = mapState.query
       ? `จุดหมายที่เลือก: "${mapState.query}" (เปิดในแอป Google Maps ได้ทันที)`
-      : 'กำลังรอสัญญาณอินเทอร์เน็ตสำหรับแผนที่เว็บ';
+      : 'กำลังรอสัญญาณอินเทอร์เน็ต — แสดงโหมด GPS Standby';
   }
 
   if (statusEl) {
@@ -1848,17 +1856,20 @@ function refreshCenterMapsView(reloadIframe = true) {
         ? `📡 ออฟไลน์ • จุดหมาย "${mapState.query}" (${mapState.lat.toFixed(4)}, ${mapState.lng.toFixed(4)})`
         : `📡 ออฟไลน์ • พิกัดล่าสุด (${mapState.lat.toFixed(4)}, ${mapState.lng.toFixed(4)})`;
     } else if (mapState.query && mapState.routeMode) {
-      statusEl.textContent = `🧭 เส้นทางนำทางไปยัง "${mapState.query}"`;
+      statusEl.textContent = `🧭 พร้อมส่ง Intent นำทาง "${mapState.query}" ไป Google Maps จริง`;
     } else if (mapState.query) {
-      statusEl.textContent = `🔎 แสดงจุดหมายบนแผนที่: "${mapState.query}"`;
+      statusEl.textContent = `🔎 จุดหมาย: "${mapState.query}" (แตะเปิด Google Maps จริงเพื่อดูเส้นทาง)`;
     } else {
       const srcLabel = mapState.hasGps ? 'พิกัด GPS รถปัจจุบัน' : 'พิกัดกรุงเทพฯ';
-      statusEl.textContent = `📍 พร้อมนำทาง • ${srcLabel} (${mapState.lat.toFixed(4)}, ${mapState.lng.toFixed(4)})`;
+      statusEl.textContent = `📍 OSM Dark Fallback (ไม่มีลายน้ำ) • ${srcLabel}`;
     }
   }
 
-  if (reloadIframe && iframe && isOnline) {
-    iframe.setAttribute('src', buildGoogleMapsEmbedUrl());
+  if (iframe && isOnline) {
+    if (!iframe.getAttribute('src') || !iframe.getAttribute('src').includes('cockpit_map.html')) {
+      iframe.setAttribute('src', 'cockpit_map.html');
+    }
+    syncCockpitMapFrame(Boolean(reloadIframe));
   }
 }
 
@@ -1872,6 +1883,8 @@ function refreshCenterMapsView(reloadIframe = true) {
   const routeBtn = document.getElementById('btn-maps-route-nav');
   const expandBtn = document.getElementById('btn-maps-expand');
   const embedNativeBtn = document.getElementById('btn-maps-embed-native');
+  const splitNativeBtn = document.getElementById('btn-maps-split-native');
+  const returnHomeBtn = document.getElementById('btn-maps-return-home');
   const openAppBtn = document.getElementById('btn-maps-open-app');
   const offlineOpenBtn = document.getElementById('btn-maps-offline-open');
   const stageFrame = document.getElementById('maps-stage-frame');
@@ -1979,6 +1992,24 @@ function refreshCenterMapsView(reloadIframe = true) {
       if (res && res.message) {
         showToast(res.message);
       }
+    });
+  }
+
+  if (splitNativeBtn) {
+    splitNativeBtn.addEventListener('click', () => {
+      const q = (inputEl ? inputEl.value.trim() : '') || mapState.query;
+      const res = androidBridge.launchMapsSplitScreen({
+        query: q,
+        startNavigation: Boolean(q && mapState.routeMode),
+      });
+      if (res && res.message) showToast(res.message);
+    });
+  }
+
+  if (returnHomeBtn) {
+    returnHomeBtn.addEventListener('click', () => {
+      const res = androidBridge.returnToLauncherHome();
+      if (res && res.message) showToast(res.message);
     });
   }
 

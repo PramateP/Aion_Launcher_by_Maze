@@ -1103,7 +1103,7 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '2.2.1';
+    return '2.3.0';
   }
 
   // ==================== Git App Updater (OTA Check, Download & FileProvider Install) ====================
@@ -1719,6 +1719,41 @@ export class AndroidBoxBridge {
       mode: 'web_new_tab',
       url,
       message: cleanQuery ? `เปิด Google Maps ค้นหา "${cleanQuery}" บนแท็บใหม่แล้ว` : 'เปิด Google Maps เต็มหน้าต่างบนแท็บใหม่แล้ว',
+    };
+  }
+
+  launchMapsSplitScreen({ query = '', startNavigation = false } = {}) {
+    const cleanQuery = String(query || '').trim();
+    if (this.isNativeApk && typeof window.AionAndroid.launchMapsSplitScreen === 'function') {
+      try {
+        const raw = window.AionAndroid.launchMapsSplitScreen(cleanQuery, Boolean(startNavigation));
+        return JSON.parse(raw);
+      } catch (e) {
+        return { ok: false, mode: 'error', message: String(e) };
+      }
+    }
+    return {
+      ok: true,
+      mock: true,
+      mode: 'web_split_preview',
+      message: 'โหมดพรีวิว PC: บนกล่อง AI Box จะเปิด Google Maps จริงแบบแบ่งจอคู่ (Split-Screen)',
+    };
+  }
+
+  returnToLauncherHome() {
+    if (this.isNativeApk && typeof window.AionAndroid.returnToLauncherHome === 'function') {
+      try {
+        const raw = window.AionAndroid.returnToLauncherHome();
+        return JSON.parse(raw);
+      } catch (e) {
+        return { ok: false, mode: 'error', message: String(e) };
+      }
+    }
+    return {
+      ok: true,
+      mock: true,
+      mode: 'web_home',
+      message: 'กลับสู่หน้าโฮม AION V Cockpit Launcher แล้ว',
     };
   }
 

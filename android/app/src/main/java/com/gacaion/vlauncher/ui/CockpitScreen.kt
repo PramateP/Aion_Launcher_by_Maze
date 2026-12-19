@@ -252,7 +252,7 @@ fun CockpitScreen(controller: CockpitController) {
                     onOpenAppDrawer = { controller.openDialog(ActiveDialog.APP_DRAWER) }
                 )
 
-                // CENTER COLUMN (34%): Dark Cockpit Navigation Map + Arrival SoC % HUD
+                // CENTER COLUMN (34%): Real Google Maps Launcher & Control Zone
                 CenterMapsColumn(
                     modifier = Modifier.weight(0.34f),
                     maps = maps,
@@ -268,7 +268,11 @@ fun CockpitScreen(controller: CockpitController) {
                     onRecenter = controller::recenterMap,
                     onZoomStep = controller::sendMapZoom,
                     onUserPanned = controller::onMapUserPanned,
+                    onLaunchMapsWindowed = controller::launchMapsWindowed,
+                    onLaunchMapsSplit = controller::launchMapsSplitScreen,
                     onLaunchMapsFullscreen = controller::launchMapsFullscreen,
+                    onReturnHome = controller::returnToLauncherHome,
+                    onSetPreferWindowMode = controller::setPreferredMapsWindowMode,
                     onQuickShortcut = controller::navigateQuickShortcut,
                     onOpenHomeWorkConfig = { controller.openDialog(ActiveDialog.HOME_WORK_CONFIG) },
                     onToggleMockDrive = controller::toggleMockDrive

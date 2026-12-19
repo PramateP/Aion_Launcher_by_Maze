@@ -80,7 +80,7 @@
   <div id="slippy-root">
     <canvas id="map-canvas"></canvas>
     <div id="ev-layer"></div>
-    <div id="attribution">© OpenStreetMap • © CARTO</div>
+    <div id="attribution">© OpenStreetMap</div>
   </div>
   <div id="gmap-root"></div>
 
@@ -196,24 +196,17 @@
     var entry = tileCache.get(key);
     if (entry) return entry;
 
-    var subs = ['a', 'b', 'c', 'd'];
-    var sub = subs[(wx + y) % 4];
     var img = new Image();
     img.crossOrigin = 'anonymous';
-    entry = { img: img, ready: false, failed: false, fallback: false };
+    entry = { img: img, ready: false, failed: false };
     img.onload = function () {
       entry.ready = true;
       scheduleRender();
     };
     img.onerror = function () {
-      if (!entry.fallback) {
-        entry.fallback = true;
-        img.src = 'https://tile.openstreetmap.org/' + z + '/' + wx + '/' + y + '.png';
-      } else {
-        entry.failed = true;
-      }
+      entry.failed = true;
     };
-    img.src = 'https://' + sub + '.basemaps.cartocdn.com/dark_all/' + z + '/' + wx + '/' + y + '@2x.png';
+    img.src = 'https://tile.openstreetmap.org/' + z + '/' + wx + '/' + y + '.png';
 
     tileCache.set(key, entry);
     if (tileCache.size > MAX_CACHE) {
@@ -257,16 +250,12 @@
         var dy = (ty * TILE_SIZE - topLeftY) * scaleRatio;
         var t = getTile(tileZ, tx, ty);
         if (t && t.ready) {
-          if (t.fallback) {
-            ctx.save();
-            ctx.filter = 'invert(92%) hue-rotate(185deg) brightness(0.85) contrast(1.05)';
-            ctx.drawImage(t.img, dx, dy, tilePx + 0.6, tilePx + 0.6);
-            ctx.restore();
-          } else {
-            ctx.drawImage(t.img, dx, dy, tilePx + 0.6, tilePx + 0.6);
-          }
+          ctx.save();
+          ctx.filter = 'invert(91%) hue-rotate(185deg) brightness(0.86) contrast(1.06)';
+          ctx.drawImage(t.img, dx, dy, tilePx + 0.6, tilePx + 0.6);
+          ctx.restore();
         } else {
-          ctx.strokeStyle = 'rgba(41, 227, 255, 0.05)';
+          ctx.strokeStyle = 'rgba(41, 227, 255, 0.06)';
           ctx.lineWidth = 1;
           ctx.strokeRect(dx, dy, tilePx, tilePx);
         }

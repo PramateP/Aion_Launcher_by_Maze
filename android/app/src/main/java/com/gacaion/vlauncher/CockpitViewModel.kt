@@ -15,8 +15,17 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
+import android.graphics.Color as AndroidColor
+import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.util.TypedValue
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -46,7 +55,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.2.1).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.3.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -151,6 +160,7 @@ class CockpitController(
     private var cachedEvPins: List<EvStationPin> = emptyList()
     private var cachedRouteCoords: List<Pair<Double, Double>> = emptyList()
     private var mockRouteCursor = 0
+    private var appOverlayReturnPill: View? = null
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -179,15 +189,18 @@ class CockpitController(
     }
 
     fun onResume() {
+        hideOverlayReturnPill()
         networkMonitor.refreshSoon()
         refreshWizardStatus()
         refreshMediaSnapshot()
         refreshUpdaterStatus()
         refreshMapsInstalled()
+        _maps.update { it.copy(supportsFreeform = hasFreeformSupport(), mapsLaunchedMode = "idle") }
         startLocationUpdatesIfAllowed()
     }
 
     fun destroy() {
+        hideOverlayReturnPill()
         mockDriveJob?.cancel()
         autoCheckJob?.cancel()
         toastJob?.cancel()
@@ -896,13 +909,149 @@ class CockpitController(
         val home = prefs.getString("nav_home_dest", "") ?: ""
         val work = prefs.getString("nav_work_dest", "") ?: ""
         val apiKey = prefs.getString("google_maps_api_key", "") ?: ""
+        val preferMode = prefs.getString("maps_prefer_mode", "center") ?: "center"
         val installed = activity.packageManager.getLaunchIntentForPackage("com.google.android.apps.maps") != null
         return MapsNavState(
             isMapsInstalled = installed,
+            supportsFreeform = hasFreeformSupport(),
+            preferWindowMode = preferMode,
             googleMapsApiKey = apiKey,
             homeDestination = home,
             workDestination = work
         )
+    }
+
+    fun hasFreeformSupport(): Boolean {
+        val hasFeature = try {
+            activity.packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+        } catch (_: Exception) {
+            false
+        }
+        if (hasFeature) return true
+        return try {
+            Settings.Global.getInt(activity.contentResolver, "enable_freeform_support", 0) == 1
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun setPreferredMapsWindowMode(mode: String) {
+        val clean = when (mode) {
+            "split", "fullscreen", "center" -> mode
+            else -> "center"
+        }
+        prefs.edit().putString("maps_prefer_mode", clean).apply()
+        _maps.update { it.copy(preferWindowMode = clean) }
+    }
+
+    private fun showOverlayReturnPill() {
+        val a11y = SplitScreenAccessibilityService.instance
+        if (a11y != null && a11y.showMapsReturnPill()) {
+            return
+        }
+        if (!Settings.canDrawOverlays(activity)) return
+        mainHandler.post {
+            try {
+                hideAppOverlayReturnPillInternal()
+                val wm = activity.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return@post
+                val dp = activity.resources.displayMetrics.density
+                val container = LinearLayout(activity).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                    background = GradientDrawable().apply {
+                        setColor(AndroidColor.parseColor("#E60D1722"))
+                        cornerRadius = 24 * dp
+                        setStroke((1.5f * dp).toInt(), AndroidColor.parseColor("#29E3FF"))
+                    }
+                    elevation = 16 * dp
+                }
+                fun pillBtn(label: String, bgHex: String, textHex: String, marginRight: Boolean, onClick: () -> Unit): TextView {
+                    return TextView(activity).apply {
+                        text = label
+                        setTextColor(AndroidColor.parseColor(textHex))
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                        setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
+                        background = GradientDrawable().apply {
+                            setColor(AndroidColor.parseColor(bgHex))
+                            cornerRadius = 18 * dp
+                        }
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply {
+                            if (marginRight) marginEnd = (6 * dp).toInt()
+                        }
+                        setOnClickListener { onClick() }
+                    }
+                }
+                container.addView(
+                    pillBtn("⌂ กลับโฮม AION V", "#29E3FF", "#002B38", true) {
+                        returnToLauncherHome()
+                    }
+                )
+                container.addView(
+                    pillBtn("✕", "#1B2632", "#A9B8C6", false) {
+                        hideOverlayReturnPill()
+                    }
+                )
+                val lpType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WindowManager.LayoutParams.TYPE_PHONE
+                }
+                val params = WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    lpType,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                    y = (10 * dp).toInt()
+                }
+                wm.addView(container, params)
+                appOverlayReturnPill = container
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun hideOverlayReturnPill() {
+        SplitScreenAccessibilityService.instance?.hideMapsReturnPill()
+        mainHandler.post { hideAppOverlayReturnPillInternal() }
+    }
+
+    private fun hideAppOverlayReturnPillInternal() {
+        val v = appOverlayReturnPill ?: return
+        appOverlayReturnPill = null
+        try {
+            val wm = activity.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+            wm?.removeViewImmediate(v)
+        } catch (_: Exception) {
+            try {
+                val wm = activity.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+                wm?.removeView(v)
+            } catch (_: Exception) {}
+        }
+    }
+
+    fun returnToLauncherHome() {
+        hideOverlayReturnPill()
+        _maps.update { it.copy(mapsLaunchedMode = "idle") }
+        try {
+            val intent = Intent(activity, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
+            activity.startActivity(intent)
+        } catch (_: Exception) {
+            SplitScreenAccessibilityService.instance?.performHomeAction()
+        }
     }
 
     private fun initThaiTts() {
@@ -1168,7 +1317,7 @@ class CockpitController(
                     )
                     val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 10000; readTimeout = 10000
-                        setRequestProperty("User-Agent", "AionVCockpitLauncher/2.2.0")
+                        setRequestProperty("User-Agent", "AionVCockpitLauncher/2.3.0")
                     }
                     try {
                         val txt = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -1293,7 +1442,7 @@ class CockpitController(
                 val urlStr = "https://overpass-api.de/api/interpreter?data=${Uri.encode(query)}"
                 val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 9000; readTimeout = 9000
-                    setRequestProperty("User-Agent", "AionVCockpitLauncher/2.2.0")
+                    setRequestProperty("User-Agent", "AionVCockpitLauncher/2.3.0")
                 }
                 try {
                     val txt = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -1489,7 +1638,7 @@ class CockpitController(
                     showToast("ยังไม่ได้ตั้งค่าที่อยู่บ้าน — เปิดหน้าตั้งค่าให้แล้ว")
                     openDialog(ActiveDialog.HOME_WORK_CONFIG)
                 } else {
-                    searchPlacesInPane(m.homeDestination, autoStartFirst = true)
+                    launchMapsByPreferredMode(m.homeDestination, navigate = true, bounds = windowedBounds)
                 }
             }
             "work" -> {
@@ -1497,12 +1646,20 @@ class CockpitController(
                     showToast("ยังไม่ได้ตั้งค่าที่อยู่ที่ทำงาน — เปิดหน้าตั้งค่าให้แล้ว")
                     openDialog(ActiveDialog.HOME_WORK_CONFIG)
                 } else {
-                    searchPlacesInPane(m.workDestination, autoStartFirst = true)
+                    launchMapsByPreferredMode(m.workDestination, navigate = true, bounds = windowedBounds)
                 }
             }
             "ev" -> {
-                showNearbyEvChargersList()
+                launchMapsByPreferredMode("สถานีชาร์จรถยนต์ไฟฟ้า EV charging station", navigate = false, bounds = windowedBounds)
             }
+        }
+    }
+
+    private fun launchMapsByPreferredMode(query: String, navigate: Boolean, bounds: Rect?) {
+        when (_maps.value.preferWindowMode) {
+            "split" -> launchMapsSplitScreen(query, navigate)
+            "fullscreen" -> launchMapsFullscreen(query, navigate)
+            else -> if (bounds != null) launchMapsWindowed(bounds, query, navigate) else launchMapsFullscreen(query, navigate)
         }
     }
 
@@ -1531,8 +1688,15 @@ class CockpitController(
             return
         }
         try {
-            activity.startActivity(intent)
-            showToast(if (query.isNotBlank()) "เปิด Google Maps นำทางไป \"$query\" เต็มจอแล้ว" else "เปิด Google Maps เต็มจอแล้ว")
+            val opts = ActivityOptions.makeBasic()
+            try {
+                val m = ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
+                m.invoke(opts, 1) // WINDOWING_MODE_FULLSCREEN
+            } catch (_: Exception) {}
+            activity.startActivity(intent, opts.toBundle())
+            _maps.update { it.copy(mapsLaunchedMode = "fullscreen") }
+            showOverlayReturnPill()
+            showToast(if (query.isNotBlank()) "เปิด Google Maps จริงเต็มจอ: \"$query\"" else "เปิดแอป Google Maps จริงเต็มจอแล้ว")
         } catch (e: Exception) {
             showToast("เปิด Google Maps ไม่สำเร็จ: ${e.message}")
         }
@@ -1544,20 +1708,63 @@ class CockpitController(
             showToast("ไม่พบแอป Google Maps บนกล่อง AI Box")
             return
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+        val freeform = hasFreeformSupport()
+        _maps.update { it.copy(supportsFreeform = freeform) }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && freeform) {
             try {
-                intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-                val opts = ActivityOptions.makeBasic().setLaunchBounds(bounds)
+                val loc = IntArray(2)
+                activity.window.decorView.getLocationOnScreen(loc)
+                val screenRect = Rect(
+                    bounds.left + loc[0],
+                    bounds.top + loc[1],
+                    bounds.right + loc[0],
+                    bounds.bottom + loc[1]
+                )
+                intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                val opts = ActivityOptions.makeBasic().setLaunchBounds(screenRect)
                 try {
                     val m = ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
                     m.invoke(opts, 5) // WINDOWING_MODE_FREEFORM
                 } catch (_: Exception) {}
                 activity.startActivity(intent, opts.toBundle())
-                showToast("สั่งเปิด Google Maps ในกรอบกลาง (หากกล่องไม่รองรับ Freeform จะขยายเต็มจออัตโนมัติ)")
+                _maps.update { it.copy(mapsLaunchedMode = "freeform") }
+                showOverlayReturnPill()
+                showToast("เปิด Google Maps จริงในกรอบกลาง (แตะปุ่มลอยด้านบนเพื่อกลับโฮม)")
                 return
             } catch (_: Exception) {}
         }
-        launchMapsFullscreen(query, navigate)
+        // Clean fallback when AI Box firmware blocks Freeform windowing
+        if (SplitScreenAccessibilityService.instance != null) {
+            launchMapsSplitScreen(query, navigate)
+        } else {
+            launchMapsFullscreen(query, navigate)
+        }
+    }
+
+    fun launchMapsSplitScreen(query: String = _maps.value.searchQuery, navigate: Boolean = false) {
+        val intent = buildMapsIntent(query, navigate)
+        if (intent == null) {
+            showToast("ไม่พบแอป Google Maps บนกล่อง AI Box")
+            return
+        }
+        val a11y = SplitScreenAccessibilityService.instance
+        if (a11y != null) {
+            a11y.triggerSplitDock()
+            mainHandler.postDelayed({
+                try {
+                    intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
+                    activity.startActivity(intent)
+                    _maps.update { it.copy(mapsLaunchedMode = "split") }
+                    showOverlayReturnPill()
+                    showToast("เปิด Google Maps จริงแบบแบ่งจอคู่แล้ว")
+                } catch (e: Exception) {
+                    showToast("เปิดแบ่งจอไม่สำเร็จ — ลองเต็มจอ: ${e.message}")
+                }
+            }, 180L)
+        } else {
+            showToast("ยังไม่เปิดสิทธิ์ Accessibility — เปิด Google Maps เต็มจอแทน")
+            launchMapsFullscreen(query, navigate)
+        }
     }
 
     // ==================== GPS Speed & Trip A / Trip B ====================
@@ -2443,7 +2650,7 @@ class CockpitController(
 
     fun triggerMockGitUpdate() {
         val cur = _updater.value.currentVersion
-        val next = "2.3.0"
+        val next = "2.4.0"
         _updater.update {
             it.copy(
                 status = "update_available",

@@ -41,6 +41,7 @@ class SplitScreenAccessibilityService : AccessibilityService() {
     private val mainHandler = Handler(Looper.getMainLooper())
     private var windowManager: WindowManager? = null
     private var quickMenuView: LinearLayout? = null
+    private var mapsReturnPillView: LinearLayout? = null
     private var a11yButtonController: AccessibilityButtonController? = null
     private var a11yButtonCallback: AccessibilityButtonController.AccessibilityButtonCallback? = null
 
@@ -108,6 +109,7 @@ class SplitScreenAccessibilityService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         hideQuickAssistMenu()
+        hideMapsReturnPill()
         unregisterAccessibilityShortcutCallback()
         if (instance === this) instance = null
         return super.onUnbind(intent)
@@ -115,6 +117,7 @@ class SplitScreenAccessibilityService : AccessibilityService() {
 
     override fun onDestroy() {
         hideQuickAssistMenu()
+        hideMapsReturnPill()
         unregisterAccessibilityShortcutCallback()
         if (instance === this) instance = null
         super.onDestroy()
@@ -249,6 +252,117 @@ class SplitScreenAccessibilityService : AccessibilityService() {
             try {
                 windowManager?.removeView(view)
             } catch (_: Exception) {}
+        }
+    }
+
+    fun showMapsReturnPill(): Boolean {
+        return try {
+            mainHandler.post {
+                val wm = windowManager ?: (getSystemService(Context.WINDOW_SERVICE) as? WindowManager) ?: return@post
+                windowManager = wm
+                hideMapsReturnPillInternal()
+
+                val dp = resources.displayMetrics.density
+                val container = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
+                    background = GradientDrawable().apply {
+                        setColor(Color.parseColor("#E60D1722"))
+                        cornerRadius = 24 * dp
+                        setStroke((1.5f * dp).toInt(), Color.parseColor("#29E3FF"))
+                    }
+                    elevation = 16 * dp
+                }
+
+                fun makePillBtn(label: String, bgHex: String, textHex: String, addMarginEnd: Boolean, onClick: () -> Unit): TextView {
+                    return TextView(this).apply {
+                        text = label
+                        setTextColor(Color.parseColor(textHex))
+                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
+                        setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
+                        background = GradientDrawable().apply {
+                            setColor(Color.parseColor(bgHex))
+                            cornerRadius = 18 * dp
+                        }
+                        layoutParams = LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.WRAP_CONTENT,
+                            LinearLayout.LayoutParams.WRAP_CONTENT
+                        ).apply {
+                            if (addMarginEnd) marginEnd = (6 * dp).toInt()
+                        }
+                        setOnClickListener { onClick() }
+                    }
+                }
+
+                container.addView(
+                    makePillBtn("⌂ กลับโฮม AION V", "#29E3FF", "#002B38", true) {
+                        hideMapsReturnPill()
+                        bringLauncherToFront()
+                    }
+                )
+                container.addView(
+                    makePillBtn("⊞ แบ่งจอ", "#223244", "#E3E9EE", true) {
+                        triggerSplitDock()
+                    }
+                )
+                container.addView(
+                    makePillBtn("✕", "#1B2632", "#A9B8C6", false) {
+                        hideMapsReturnPill()
+                    }
+                )
+
+                val params = WindowManager.LayoutParams(
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.WRAP_CONTENT,
+                    WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+                    PixelFormat.TRANSLUCENT
+                ).apply {
+                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                    y = (10 * dp).toInt()
+                }
+
+                try {
+                    wm.addView(container, params)
+                    mapsReturnPillView = container
+                } catch (_: Exception) {}
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    fun hideMapsReturnPill() {
+        mainHandler.post { hideMapsReturnPillInternal() }
+    }
+
+    private fun hideMapsReturnPillInternal() {
+        val view = mapsReturnPillView ?: return
+        mapsReturnPillView = null
+        try {
+            windowManager?.removeViewImmediate(view)
+        } catch (_: Exception) {
+            try {
+                windowManager?.removeView(view)
+            } catch (_: Exception) {}
+        }
+    }
+
+    private fun bringLauncherToFront() {
+        try {
+            val intent = Intent(this, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+            performHomeAction()
         }
     }
 

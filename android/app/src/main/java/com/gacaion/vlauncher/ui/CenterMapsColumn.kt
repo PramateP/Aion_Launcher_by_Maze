@@ -47,9 +47,11 @@ import java.util.Locale
 import kotlin.math.roundToInt
 
 /**
- * Center Dark Cockpit Navigation Map + Native Turn-by-Turn & Arrival SoC % HUD.
- * Replaces the broken iframe embed URL with a self-contained Dark Slippy Map (CartoDB/OSM fallback)
- * and optional Google Maps JS v3 + live TrafficLayer when a Google Maps API Key is configured.
+ * Center Real Google Maps Launch & Control Zone (`com.google.android.apps.maps`).
+ * - Launches the real Google Maps app in Freeform bounds, Split-Screen, or Fullscreen with a
+ *   1-tap return-to-home pill and quick Intent shortcuts (Home, Work, EV Chargers).
+ * - Uses a clean, watermark-free dark OpenStreetMap + Vector GPS background as fallback
+ *   when Google Maps is not docked (zero CartoDB / API KEY REQUIRED watermark).
  */
 @OptIn(ExperimentalFoundationApi::class)
 @SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
@@ -69,7 +71,11 @@ fun CenterMapsColumn(
     onRecenter: () -> Unit,
     onZoomStep: (Float) -> Unit,
     onUserPanned: () -> Unit,
+    onLaunchMapsWindowed: (Rect, String, Boolean) -> Unit,
+    onLaunchMapsSplit: (String, Boolean) -> Unit,
     onLaunchMapsFullscreen: (String, Boolean) -> Unit,
+    onReturnHome: () -> Unit,
+    onSetPreferWindowMode: (String) -> Unit,
     onQuickShortcut: (String, Rect?) -> Unit,
     onOpenHomeWorkConfig: () -> Unit,
     onToggleMockDrive: () -> Unit
@@ -152,7 +158,7 @@ fun CenterMapsColumn(
                 .padding(8.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // 1. Search Bar + Home / Work / EV Shortcuts
+            // 1. Real Google Maps Search Bar + Quick Intent Chips (Home / Work / EV)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -177,12 +183,21 @@ fun CenterMapsColumn(
                         cursorBrush = SolidColor(p.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = {
-                            onSearchPlaces(maps.searchQuery)
+                            val q = maps.searchQuery.trim()
+                            if (q.isNotBlank()) {
+                                when (maps.preferWindowMode) {
+                                    "split" -> onLaunchMapsSplit(q, false)
+                                    "fullscreen" -> onLaunchMapsFullscreen(q, false)
+                                    else -> onLaunchMapsWindowed(stageBounds, q, false)
+                                }
+                            } else {
+                                onSearchPlaces(q)
+                            }
                         }),
                         modifier = Modifier.weight(1f),
                         decorationBox = { inner ->
                             if (maps.searchQuery.isEmpty()) {
-                                Text("ค้นหาจุดหมาย...", color = p.textMuted, fontSize = 11.5.sp, maxLines = 1)
+                                Text("ค้นหาใน Google Maps จริง...", color = p.textMuted, fontSize = 11.sp, maxLines = 1)
                             }
                             inner()
                         }
@@ -208,34 +223,102 @@ fun CenterMapsColumn(
                     }
                 }
 
-                QuickNavChip(
-                    icon = "🏠",
-                    label = "บ้าน",
-                    onClick = { onQuickShortcut("home", stageBounds) },
-                    onLongClick = onOpenHomeWorkConfig
-                )
-                QuickNavChip(
-                    icon = "🏢",
-                    label = "งาน",
-                    onClick = { onQuickShortcut("work", stageBounds) },
-                    onLongClick = onOpenHomeWorkConfig
-                )
-                QuickNavChip(
-                    icon = "⚡",
-                    label = "ชาร์จ",
-                    accent = true,
-                    onClick = { onQuickShortcut("ev", stageBounds) },
-                    onLongClick = {}
-                )
                 Box(
                     modifier = Modifier
-                        .size(32.dp)
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(p.primaryContainer)
+                        .clickable {
+                            val q = maps.searchQuery.trim()
+                            when (maps.preferWindowMode) {
+                                "split" -> onLaunchMapsSplit(q, q.isNotBlank())
+                                "fullscreen" -> onLaunchMapsFullscreen(q, q.isNotBlank())
+                                else -> onLaunchMapsWindowed(stageBounds, q, q.isNotBlank())
+                            }
+                        },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.Directions, contentDescription = "เปิด Google Maps", tint = p.onPrimaryContainer, modifier = Modifier.size(17.dp))
+                }
+
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
                         .clip(RoundedCornerShape(10.dp))
                         .background(p.surfaceHigh)
                         .clickable { onOpenHomeWorkConfig() },
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(Icons.Rounded.Settings, contentDescription = "ตั้งค่าแผนที่", tint = p.textSecondary, modifier = Modifier.size(16.dp))
+                }
+            }
+
+            // 1.5 Quick Intent Chips + Window/Home Control Strip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                QuickNavChip(
+                    modifier = Modifier.weight(1f),
+                    icon = "🏠",
+                    label = "บ้าน",
+                    onClick = { onQuickShortcut("home", stageBounds) },
+                    onLongClick = onOpenHomeWorkConfig
+                )
+                QuickNavChip(
+                    modifier = Modifier.weight(1f),
+                    icon = "🏢",
+                    label = "ที่ทำงาน",
+                    onClick = { onQuickShortcut("work", stageBounds) },
+                    onLongClick = onOpenHomeWorkConfig
+                )
+                QuickNavChip(
+                    modifier = Modifier.weight(1.15f),
+                    icon = "⚡",
+                    label = "สถานีชาร์จ",
+                    accent = true,
+                    onClick = { onQuickShortcut("ev", stageBounds) },
+                    onLongClick = {}
+                )
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                MapsModeButton(
+                    modifier = Modifier.weight(1f),
+                    label = "📌 วางกลางจอ",
+                    active = maps.preferWindowMode == "center"
+                ) {
+                    onSetPreferWindowMode("center")
+                    onLaunchMapsWindowed(stageBounds, maps.searchQuery, maps.searchQuery.isNotBlank())
+                }
+                MapsModeButton(
+                    modifier = Modifier.weight(1f),
+                    label = "⊞ แบ่งจอคู่",
+                    active = maps.preferWindowMode == "split"
+                ) {
+                    onSetPreferWindowMode("split")
+                    onLaunchMapsSplit(maps.searchQuery, maps.searchQuery.isNotBlank())
+                }
+                MapsModeButton(
+                    modifier = Modifier.weight(0.9f),
+                    label = "⛶ เต็มจอ",
+                    active = maps.preferWindowMode == "fullscreen"
+                ) {
+                    onSetPreferWindowMode("fullscreen")
+                    onLaunchMapsFullscreen(maps.searchQuery, maps.searchQuery.isNotBlank())
+                }
+                MapsModeButton(
+                    modifier = Modifier.weight(0.75f),
+                    label = "⌂ โฮม",
+                    active = false,
+                    highlight = true
+                ) {
+                    onReturnHome()
                 }
             }
 
@@ -490,6 +573,87 @@ fun CenterMapsColumn(
                     }
                 }
 
+                // Clean Real Google Maps Dock Card (when not in active maneuver HUD)
+                if (!maps.routeActive && !maps.navActive && maps.searchResults.isEmpty()) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 14.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        color = Color(0xDC0B141E),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x5529E3FF))
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text("🗺️", fontSize = 15.sp)
+                                Text(
+                                    "พร้อมเปิดแอป Google Maps จริง",
+                                    color = Color.White,
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(
+                                        if (maps.supportsFreeform) Color(0x2E4ADE80) else Color(0x2EFFB74D)
+                                    )
+                                    .padding(horizontal = 9.dp, vertical = 3.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(6.dp)
+                                        .clip(CircleShape)
+                                        .background(if (maps.supportsFreeform) Color(0xFF4ADE80) else Color(0xFFFFB74D))
+                                )
+                                Text(
+                                    when {
+                                        !maps.isMapsInstalled -> "ยังไม่พบแอป Google Maps ในเครื่อง"
+                                        maps.supportsFreeform -> "รองรับ Freeform วางหน้าต่างกลางจอ"
+                                        else -> "ใช้โหมด Split-Screen / เต็มจอ + ปุ่มลอยกลับโฮม"
+                                    },
+                                    color = if (maps.supportsFreeform) Color(0xFF86EFAC) else Color(0xFFFFD180),
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    val q = maps.searchQuery.trim()
+                                    when (maps.preferWindowMode) {
+                                        "split" -> onLaunchMapsSplit(q, q.isNotBlank())
+                                        "fullscreen" -> onLaunchMapsFullscreen(q, q.isNotBlank())
+                                        else -> onLaunchMapsWindowed(stageBounds, q, q.isNotBlank())
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = Color(0xFF29E3FF),
+                                    contentColor = Color(0xFF002B38)
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.height(34.dp)
+                            ) {
+                                Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(15.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("เปิดแอป Google Maps จริง", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                }
+
                 // Bottom Route Summary Card (Matches Reference Photo: [✕] 7 นาที • 3.9 กม. · ถึง 07:30 • ถึงปลายทางเหลือ ~66% [↗])
                 if (maps.routeActive) {
                     Surface(
@@ -577,7 +741,11 @@ fun CenterMapsColumn(
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text(
-                                if (maps.googleMapsApiKey.isNotBlank()) "Google Maps • Traffic Live" else "Dark Cockpit Map • แตะ ⚡ นำทางจุดชาร์จ",
+                                when {
+                                    maps.navActive && maps.navEta.isNotBlank() -> "นำทางสด • ETA ${maps.navEta}"
+                                    maps.googleMapsApiKey.isNotBlank() -> "Google Maps • Traffic Live"
+                                    else -> "OSM Dark Fallback • ไม่มีลายน้ำ"
+                                },
                                 color = Color(0xFF9FB4C7),
                                 fontSize = 10.sp,
                                 maxLines = 1,
@@ -585,7 +753,7 @@ fun CenterMapsColumn(
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                "↗ Google Maps",
+                                "↗ เปิด Google Maps",
                                 color = Color(0xFF29E3FF),
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
@@ -660,6 +828,7 @@ private fun MapMiniCircle(text: String, onClick: () -> Unit) {
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QuickNavChip(
+    modifier: Modifier = Modifier,
     icon: String,
     label: String,
     accent: Boolean = false,
@@ -668,23 +837,68 @@ private fun QuickNavChip(
 ) {
     val p = LocalCockpitPalette.current
     Row(
-        modifier = Modifier
-            .height(34.dp)
-            .clip(RoundedCornerShape(10.dp))
+        modifier = modifier
+            .height(30.dp)
+            .clip(RoundedCornerShape(9.dp))
             .background(if (accent) p.primaryContainer else p.surfaceHigh)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(horizontal = 8.dp),
+            .padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        Text(icon, fontSize = 11.5.sp)
+        Text(icon, fontSize = 11.sp)
         Spacer(Modifier.width(3.dp))
         Text(
             label,
-            fontSize = 10.5.sp,
+            fontSize = 10.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (accent) p.onPrimaryContainer else p.textPrimary,
-            maxLines = 1
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
+private fun MapsModeButton(
+    modifier: Modifier = Modifier,
+    label: String,
+    active: Boolean,
+    highlight: Boolean = false,
+    onClick: () -> Unit
+) {
+    val p = LocalCockpitPalette.current
+    val bg = when {
+        highlight -> Color(0x3329E3FF)
+        active -> p.primaryContainer
+        else -> p.surfaceHigh
+    }
+    val fg = when {
+        highlight -> Color(0xFF29E3FF)
+        active -> p.onPrimaryContainer
+        else -> p.textSecondary
+    }
+    Box(
+        modifier = modifier
+            .height(28.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .border(
+                width = 1.dp,
+                color = if (active || highlight) Color(0x6629E3FF) else Color.Transparent,
+                shape = RoundedCornerShape(8.dp)
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            label,
+            fontSize = 9.5.sp,
+            fontWeight = FontWeight.Bold,
+            color = fg,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

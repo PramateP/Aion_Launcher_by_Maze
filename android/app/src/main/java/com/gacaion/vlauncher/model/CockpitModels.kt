@@ -82,6 +82,9 @@ data class EvStationPin(
 
 data class MapsNavState(
     val isMapsInstalled: Boolean = false,
+    val supportsFreeform: Boolean = false,
+    val preferWindowMode: String = "center",
+    val mapsLaunchedMode: String = "idle",
     val googleMapsApiKey: String = "",
     val searchQuery: String = "",
     val searching: Boolean = false,
@@ -303,7 +306,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.2.1",
+    val currentVersion: String = "2.3.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",

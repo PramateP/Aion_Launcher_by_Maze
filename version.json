@@ -1,7 +1,7 @@
 {
-  "versionName": "2.2.1",
-  "versionCode": 11,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.2.1.apk",
+  "versionName": "2.3.0",
+  "versionCode": 12,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.3.0.apk",
   "publishedAt": "2026-12-19",
-  "releaseNotes": "- ยกเลิกปุ่มทางลัด Accessibility บน Top Bar ออก\n- ย้ายข้อมูลระยะทางทั้งหมด (Odometer กม.) และอัตราการสิ้นเปลืองเฉลี่ย (kWh/100กม.) จากคอลัมน์ขวาขึ้นไปแสดงบนแถบด้านบน (Top Bar) ให้ดูง่ายและเพิ่มพื้นที่การ์ดฝั่งขวา\n- ซิงค์เลย์เอาต์ PC Preview (http://localhost:8787) ให้ตรงกัน"
+  "releaseNotes": "- ปรับคอลัมน์กลางให้เรียกเปิดแอป Google Maps จริง (com.google.android.apps.maps) ได้ 3 โหมด: วางกลางจอ (Freeform Bounds), แบ่งจอคู่ (Split-Screen), และเต็มจอ (Fullscreen)\n- เพิ่มปุ่มลอยกลับหน้าโฮมอัตโนมัติ (TYPE_ACCESSIBILITY_OVERLAY / TYPE_APPLICATION_OVERLAY fallback) พร้อมปุ่ม ⌂ โฮม ดึง Launcher กลับมาได้ทันที\n- ปรับปุ่มลัด บ้าน / ที่ทำงาน / สถานีชาร์จใกล้ฉัน ให้ส่ง Intent จริงเข้าสู่แอป Google Maps\n- ลบ CartoDB (basemaps.cartocdn.com / API KEY REQUIRED watermark) และ maps.google.com output=embed ออกทั้งหมด ใช้ Dark-filtered OpenStreetMap + Vector GPS fallback ที่สะอาดแทน"
 }

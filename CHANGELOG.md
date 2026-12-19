@@ -4,6 +4,25 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.3.0] - 2026-12-19
+
+### Added & Changed (Real Google Maps App Windowing, Floating Return Pill & Zero-Carto Fallback)
+- **Real Google Maps App Windowing (`CockpitViewModel.kt`, `SplitScreenAccessibilityService.kt`, `CenterMapsColumn.kt`, `CockpitScreen.kt`)**:
+  - เปลี่ยนคอลัมน์กลางให้เรียกเปิด **แอป Google Maps จริง (`com.google.android.apps.maps`)** ผ่าน Intent จริง (`geo:0,0?q=...` และ `google.navigation:q=...&mode=d`) ได้ 3 โหมด:
+    1. **วางกลางจอ (`Freeform Bounds`):** ชดเชยพิกัดจริงบนหน้าจอด้วย `decorView.getLocationOnScreen` + `boundsInWindow` แล้วส่ง `ActivityOptions.setLaunchBounds` + `setLaunchWindowingMode(5)` + `FLAG_ACTIVITY_LAUNCH_ADJACENT | FLAG_ACTIVITY_MULTIPLE_TASK`
+    2. **แบ่งจอคู่ (`Split-Screen`):** เรียก `SplitScreenAccessibilityService.triggerSplitDock()` แล้วเปิด Google Maps คู่ด้านข้างอัตโนมัติ
+    3. **เต็มจอ (`Fullscreen`):** เปิดเต็มหน้าจอด้วย `setLaunchWindowingMode(1)` พร้อมสลับ fallback อัตโนมัติหากเฟิร์มแวร์กล่อง AI Box ปิด Freeform (`enable_freeform_support = 0`)
+- **Floating Return-to-Home Pill (`SplitScreenAccessibilityService.kt`, `CockpitViewModel.kt`)**:
+  - เพิ่มแถบปุ่มลอย **`⌂ กลับโฮม AION V` / `⊞ แบ่งจอ` / `✕`** ผ่าน `TYPE_ACCESSIBILITY_OVERLAY` (และ fallback เป็น `TYPE_APPLICATION_OVERLAY` หากอนุญาต `SYSTEM_ALERT_WINDOW`) เมื่อเปิดแอป Google Maps จริง เพื่อให้กลับหน้าโฮมได้ใน 1 แตะ และซ่อนอัตโนมัติเมื่อกลับมาที่ Launcher
+- **Quick Intent Shortcuts & Clean Center UI (`CenterMapsColumn.kt`, `CockpitModels.kt`)**:
+  - ปุ่ม **`บ้าน`**, **`ที่ทำงาน`**, และ **`สถานีชาร์จ`** ยิง Intent ตรงไปยังแอป Google Maps จริงตามโหมดหน้าต่างที่เลือกไว้ (เปิดหน้าตั้งค่าถ้ายังไม่ระบุบ้าน/ที่ทำงาน)
+  - แสดงสถานะเฟิร์มแวร์ (`Freeform OK` / `Split-Screen / เต็มจอ`) พร้อมปุ่มเด่น **`เปิดแอป Google Maps จริง`**, ปุ่ม **`⌂ โฮม`**, และ Live Google Maps Notification HUD (`maps.navActive`)
+- **Zero-Carto / Zero-Watermark Fallback (`cockpit_map.html`, `web/js/app.js`, `web/js/android-bridge.js`, `web/index.html`)**:
+  - ลบการเรียก `basemaps.cartocdn.com` (`© CARTO` ที่ขึ้นลายน้ำ `API KEY REQUIRED`) และลบ `maps.google.com/...&output=embed` ใน PC Preview ออกทั้งหมด
+  - ใช้ **Dark-filtered OpenStreetMap (`tile.openstreetmap.org`) + Vector GPS Grid** ที่สะอาดและไม่มีลายน้ำแทน
+
+---
+
 ## [2.2.1] - 2026-12-19
 
 ### Changed (Top Bar Odometer & Consumption + Remove Shortcut Button)
