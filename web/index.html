@@ -87,7 +87,7 @@
         </button>
 
         <button id="btn-app-updater" type="button" class="version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
-          <span id="app-version-tag">v2.0.0</span>
+          <span id="app-version-tag">v2.1.0</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
@@ -662,8 +662,8 @@
       <div class="modal-window settings-window">
         <div class="modal-header">
           <div>
-            <h2>เชื่อมต่อข้อมูลรถ GAC AION Cloud (`com.aionauto.www`)</h2>
-            <p class="modal-sub">ล็อกอินบัญชี AION หรือใส่ Token &amp; VIN ของรถ AION V เพื่อดึงข้อมูลแบตเตอรี่ ลมยาง และสั่งล็อก/แอร์จากคลาวด์โดยตรง</p>
+            <h2>เชื่อมต่อข้อมูลรถ GAC International (Standalone)</h2>
+            <p class="modal-sub">เชื่อมต่อเซิร์ฟเวอร์ GAC International โดยตรงตามโปรโตคอล wattferry/gac-connect v0.5.0 (ไม่ต้องติดตั้งแอป AION บนกล่อง)</p>
           </div>
           <div class="perm-header-right">
             <button id="btn-back-to-wi" type="button" class="secondary-action-btn hidden">← กลับหน้าคู่มือ Step WI</button>
@@ -684,7 +684,6 @@
                 <span id="gac-host-hint">เซิร์ฟเวอร์ไทย: sg-app-api.gac-international.com • sea-public-iov-sdk-access</span>
               </div>
               <div class="gac-head-btns">
-                <button id="btn-open-official-aion-app" type="button" class="mini-ghost-btn">📱 เปิดแอป AION</button>
                 <button id="btn-gac-logout" type="button" class="mini-ghost-btn danger hidden">🚪 ออกจากระบบ</button>
               </div>
             </div>
@@ -704,8 +703,24 @@
                   <option value="ID">🇮🇩 อินโดนีเซีย (+62 • ID)</option>
                   <option value="PH">🇵🇭 ฟิลิปปินส์ (+63 • PH)</option>
                   <option value="VN">🇻🇳 เวียดนาม (+84 • VN)</option>
+                  <option value="KH">🇰🇭 กัมพูชา (+855 • KH)</option>
+                  <option value="HK">🇭🇰 ฮ่องกง (+852 • HK)</option>
+                  <option value="MO">🇲🇴 มาเก๊า (+853 • MO)</option>
                   <option value="AU">🇦🇺 ออสเตรเลีย (+61 • AU)</option>
                   <option value="NZ">🇳🇿 นิวซีแลนด์ (+64 • NZ)</option>
+                  <option value="GB">🇬🇧 สหราชอาณาจักร (+44 • GB)</option>
+                  <option value="AE">🇦🇪 UAE (+971 • AE)</option>
+                  <option value="SA">🇸🇦 ซาอุดีอาระเบีย (+966 • SA)</option>
+                  <option value="KW">🇰🇼 คูเวต (+965 • KW)</option>
+                  <option value="IL">🇮🇱 อิสราเอล (+972 • IL)</option>
+                  <option value="ES">🇪🇸 สเปน (+34 • ES)</option>
+                  <option value="PT">🇵🇹 โปรตุเกส (+351 • PT)</option>
+                  <option value="GR">🇬🇷 กรีซ (+30 • GR)</option>
+                  <option value="FI">🇫🇮 ฟินแลนด์ (+358 • FI)</option>
+                  <option value="PL">🇵🇱 โปแลนด์ (+48 • PL)</option>
+                  <option value="BR">🇧🇷 บราซิล (+55 • BR)</option>
+                  <option value="MX">🇲🇽 เม็กซิโก (+52 • MX)</option>
+                  <option value="RU">🇷🇺 รัสเซีย (+7 • RU)</option>
                 </select>
               </div>
               <div class="form-group">
@@ -760,7 +775,7 @@
               <button id="btn-refresh-vehicles" type="button" class="secondary-action-btn">🔄 ดึงรายชื่อรถใหม่</button>
             </div>
 
-            <p class="otp-note">หมายเหตุ: รื้อระบบ Token/Webhook เดิมออกทั้งหมดแล้ว ใช้เฉพาะการยืนยันตัวตนด้วย <strong>เบอร์มือถือ + Snap Captcha + SMS OTP</strong> เข้ารหัส RSA/AES และเซ็น HMAC-SHA256 กับเซิร์ฟเวอร์ GAC International โดยตรง</p>
+            <p class="otp-note">หมายเหตุ: เชื่อมต่อเซิร์ฟเวอร์ GAC International โดยตรงแบบ Standalone (ไม่ต้องติดตั้งแอป AION บนกล่องหรือมือถือ) ใช้เฉพาะการยืนยันตัวตนด้วย <strong>เบอร์มือถือ + Snap Captcha + SMS OTP</strong> เข้ารหัส RSA/AES และเซ็น HMAC-SHA256 ตามมาตรฐาน <code>wattferry/gac-connect</code> v0.5.0</p>
             <div id="cfg-login-result" class="cfg-test-result hidden"></div>
           </div>
           <div id="cfg-test-result" class="cfg-test-result hidden"></div>

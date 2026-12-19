@@ -1,7 +1,7 @@
 /**
- * GAC AION Cloud API Bridge & Telemetry Engine
- * Designed for AION Thailand / SEA App (com.aionauto.www)
- * Automatically resolves vehicle model, exterior color, and official car image from GAC API!
+ * GAC International Standalone API Bridge & Telemetry Engine
+ * Implements wattferry/gac-connect v0.5.0 protocol (no official AION app required!)
+ * Supports Android Native bridge AND local PC `/api/gac/*` standalone bridge with Demo fallback.
  */
 
 import {
@@ -15,7 +15,6 @@ import {
 export const DEFAULT_GAC_CONFIG = {
   mode: 'demo', // 'demo' | 'gac_native' | 'gac_direct' | 'proxy_bridge'
   region: 'TH',
-  appPackage: 'com.aionauto.www',
   baseUrl: 'https://sg-app-api.gac-international.com',
   proxyUrl: 'http://localhost:8787/proxy',
   useLocalProxy: false,
@@ -178,6 +177,8 @@ export class GacCloudClient {
       auxVoltage: 12.6,
       pm25: 12,
       powerKw: 0,
+      consumptionKwh100: 14.2,
+      outsideTempC: 32.0,
       gear: 'P',
       odometerKm: 4286,
       isLocked: true,
@@ -409,11 +410,36 @@ export class GacCloudClient {
     };
   }
 
+  async callPcBridgeGac(endpoint, body = null, timeoutMs = 25000) {
+    if (typeof fetch !== 'function') return null;
+    const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      const opts = {
+        method: body === null ? 'GET' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        ...(ctrl ? { signal: ctrl.signal } : {}),
+      };
+      if (body !== null) opts.body = JSON.stringify(body);
+      const res = await fetch(`/api/gac/${endpoint}`, opts);
+      if (!res.ok) return null;
+      return await res.json();
+    } catch (_) {
+      return null;
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
   async startGacCaptcha(region = 'TH') {
     const reg = String(region || this.config.region || 'TH').toUpperCase();
     this.pendingSmsRegion = reg;
     if (this.isNativeGacSupported()) {
       return await this.callNativeGac('startCaptcha', { region: reg });
+    }
+    const bridgeRes = await this.callPcBridgeGac('start-captcha', { region: reg });
+    if (bridgeRes && typeof bridgeRes.ok === 'boolean') {
+      return bridgeRes;
     }
     return this.generateMockSlidePuzzle(reg);
   }
@@ -421,8 +447,8 @@ export class GacCloudClient {
   async submitGacPuzzleAndRequestSms(region, phone, xOffset) {
     const cleanPhone = this.normalizePhoneDigits(phone);
     const reg = String(region || this.config.region || 'TH').toUpperCase();
-    if (!cleanPhone || cleanPhone.length < 8) {
-      return { ok: false, error: 'กรุณากรอกเบอร์มือถือที่ลงทะเบียนกับแอป AION (เช่น 0812345678)' };
+    if (!cleanPhone || cleanPhone.length < 6) {
+      return { ok: false, error: 'กรุณากรอกเบอร์มือถือที่ลงทะเบียนกับบัญชี GAC (เช่น 0812345678)' };
     }
     this.pendingSmsRegion = reg;
     this.pendingSmsPhone = cleanPhone;
@@ -433,6 +459,15 @@ export class GacCloudClient {
         phone: cleanPhone,
         x: Math.round(Number(xOffset) || 0),
       });
+    }
+
+    const bridgeRes = await this.callPcBridgeGac('request-sms', {
+      region: reg,
+      phone: cleanPhone,
+      x: Math.round(Number(xOffset) || 0),
+    });
+    if (bridgeRes && typeof bridgeRes.ok === 'boolean') {
+      return bridgeRes;
     }
 
     // PC Preview validation: verify user actually aligned the puzzle piece within ±8 px
@@ -457,39 +492,42 @@ export class GacCloudClient {
     const cleanCode = String(otpCode || '').trim();
     const reg = String(region || this.pendingSmsRegion || this.config.region || 'TH').toUpperCase();
 
-    if (!forceMock && this.isNativeGacSupported()) {
-      if (!cleanPhone || cleanPhone.length < 8) {
+    if (!forceMock && (this.isNativeGacSupported() || !this.pendingOtpSession)) {
+      if (!cleanPhone || cleanPhone.length < 6) {
         return { ok: false, error: 'กรุณากรอกเบอร์มือถือให้ครบถ้วน' };
       }
       if (!cleanCode || cleanCode.length < 4) {
         return { ok: false, error: 'กรุณากรอกรหัส OTP ที่ได้รับจาก SMS' };
       }
-      const res = await this.callNativeGac('loginSms', {
-        region: reg,
-        phone: cleanPhone,
-        code: cleanCode,
-      });
-      if (res && res.ok) {
-        const vehicles = Array.isArray(res.vehicles) ? res.vehicles : [];
-        const pickedVin = res.vin || (vehicles[0] && vehicles[0].vin) || this.config.vin;
-        const firstVeh = vehicles.find((v) => v.vin === pickedVin) || vehicles[0] || null;
-        this.saveConfig({
-          mode: 'gac_native',
-          authMethod: 'otp',
-          region: reg,
-          phone: cleanPhone,
-          accountId: res.mobile || `+${this.config.countryCode || '66'} ${cleanPhone}`,
-          vin: pickedVin,
-          selectedPlate: (firstVeh && firstVeh.plate) || '',
-          vehicles,
-          gacAuthenticated: true,
-        });
-        if (firstVeh) {
-          this.extractVehicleIdentityFromApi({ data: { vehicle: firstVeh } });
+      const res = this.isNativeGacSupported()
+        ? await this.callNativeGac('loginSms', { region: reg, phone: cleanPhone, code: cleanCode })
+        : await this.callPcBridgeGac('login-sms', { region: reg, phone: cleanPhone, code: cleanCode });
+      if (res && typeof res.ok === 'boolean') {
+        if (res.ok) {
+          const vehicles = Array.isArray(res.vehicles) ? res.vehicles : [];
+          const pickedVin = res.vin || (vehicles[0] && vehicles[0].vin) || this.config.vin;
+          const firstVeh = vehicles.find((v) => v.vin === pickedVin) || vehicles[0] || null;
+          this.saveConfig({
+            mode: 'gac_native',
+            authMethod: 'otp',
+            region: reg,
+            phone: cleanPhone,
+            accountId: res.mobile || `+${this.config.countryCode || '66'} ${cleanPhone}`,
+            vin: pickedVin,
+            selectedPlate: (firstVeh && firstVeh.plate) || '',
+            vehicles,
+            gacAuthenticated: true,
+          });
+          if (firstVeh) {
+            this.extractVehicleIdentityFromApi({ data: { vehicle: firstVeh } });
+          }
+          await this.fetchVehicleStatus();
         }
-        await this.fetchVehicleStatus();
+        return res;
       }
-      return res || { ok: false, error: 'ยืนยัน OTP ไม่สำเร็จ' };
+      if (this.isNativeGacSupported()) {
+        return { ok: false, error: 'ยืนยัน OTP ไม่สำเร็จ' };
+      }
     }
 
     // PC Preview fallback / explicit mock test
@@ -536,6 +574,11 @@ export class GacCloudClient {
       }
       return res;
     }
+    const bridgeRes = await this.callPcBridgeGac('vehicles', {});
+    if (bridgeRes && bridgeRes.ok && Array.isArray(bridgeRes.vehicles)) {
+      this.saveConfig({ vehicles: bridgeRes.vehicles });
+      return bridgeRes;
+    }
     return { ok: true, isMock: true, vehicles: this.config.vehicles || [] };
   }
 
@@ -548,6 +591,9 @@ export class GacCloudClient {
       vin: cleanVin,
       selectedPlate: matched ? (matched.plate || '') : '',
     });
+    if (!this.isNativeGacSupported()) {
+      this.callPcBridgeGac('select-vin', { vin: cleanVin });
+    }
     if (matched) {
       this.extractVehicleIdentityFromApi({ data: { vehicle: matched } });
       this.notify();
@@ -557,6 +603,8 @@ export class GacCloudClient {
   async logoutGacNative() {
     if (this.isNativeGacSupported()) {
       await this.callNativeGac('logout', {});
+    } else {
+      await this.callPcBridgeGac('logout', {});
     }
     this.pendingOtpSession = null;
     this.mockPuzzleTargetX = null;
@@ -580,7 +628,6 @@ export class GacCloudClient {
       countryCode: countryCode || '66',
       areaCode: countryCode || '66',
       scene: 'LOGIN',
-      appPackage: this.config.appPackage || 'com.aionauto.www',
       region: this.config.region || 'TH',
       deviceId: this.config.deviceId,
     };
@@ -600,7 +647,6 @@ export class GacCloudClient {
       otp: otpCode,
       code: otpCode,
       sessionId: (sessionMeta && sessionMeta.sessionId) ? sessionMeta.sessionId : '',
-      appPackage: this.config.appPackage || 'com.aionauto.www',
       region: this.config.region || 'TH',
       deviceId: this.config.deviceId,
     };
@@ -645,7 +691,6 @@ export class GacCloudClient {
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'X-App-Package': this.config.appPackage || 'com.aionauto.www',
           'X-Region': this.config.region || 'TH',
           'X-Device-Id': this.config.deviceId,
         },
@@ -758,7 +803,6 @@ export class GacCloudClient {
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'X-App-Package': this.config.appPackage || 'com.aionauto.www',
           'X-Region': this.config.region || 'TH',
           'X-Device-Id': this.config.deviceId,
         },
@@ -856,7 +900,6 @@ export class GacCloudClient {
         countryCode: cleanCode,
         areaCode: cleanCode,
         password: cleanPass,
-        appPackage: this.config.appPackage || 'com.aionauto.www',
         region: this.config.region || 'TH',
         deviceId: this.config.deviceId,
       };
@@ -865,7 +908,6 @@ export class GacCloudClient {
         headers: {
           'Content-Type': 'application/json',
           'Accept': 'application/json',
-          'X-App-Package': this.config.appPackage || 'com.aionauto.www',
           'X-Region': this.config.region || 'TH',
           'X-Device-Id': this.config.deviceId,
         },
@@ -934,7 +976,7 @@ export class GacCloudClient {
         error:
           'เชื่อมต่อหน้า Auth ของ GAC Cloud ไม่สำเร็จ (' +
           (err && err.message ? err.message : 'Network error') +
-          ') — หากระบบ GAC ใช้ OTP/Captcha ให้กดเปิดแอป AION หรือวาง Access Token ด้านล่างแทนครับ',
+          ') — หากระบบ GAC ใช้ OTP/Captcha ให้ใช้เมนูเบอร์โทร + Snap Captcha + SMS OTP ด้านบนครับ',
       };
     }
   }
@@ -1052,7 +1094,6 @@ export class GacCloudClient {
       'Accept': 'application/json',
       'Authorization': this.config.accessToken ? `Bearer ${this.config.accessToken}` : '',
       'token': this.config.accessToken || '',
-      'X-App-Package': this.config.appPackage || 'com.aionauto.www',
       'X-Region': this.config.region || 'TH',
       'X-Device-Id': this.config.deviceId,
       'X-VIN': this.config.vin,
@@ -1195,6 +1236,8 @@ export class GacCloudClient {
       this.state.rangeKm = Math.round(s.rangeKm);
     }
     if (typeof s.odometerKm === 'number') this.state.odometerKm = Math.round(s.odometerKm);
+    if (typeof s.consumptionKwh100 === 'number') this.state.consumptionKwh100 = s.consumptionKwh100;
+    if (typeof s.outsideTempC === 'number') this.state.outsideTempC = s.outsideTempC;
     if (typeof s.isCharging === 'boolean') this.state.isCharging = s.isCharging;
     if (typeof s.chargePowerKw === 'number') this.state.chargePowerKw = s.chargePowerKw;
     if (typeof s.hvVoltage === 'number') this.state.hvVoltage = s.hvVoltage;
@@ -1282,6 +1325,21 @@ export class GacCloudClient {
         return { ok: false, error: this.connectionStatus.error };
       }
 
+      // Standalone PC bridge (/api/gac/status) when running on http://localhost:8787
+      const bridgeRes = await this.callPcBridgeGac('status', { vin: this.config.vin });
+      if (bridgeRes && bridgeRes.ok && bridgeRes.status) {
+        this.applyNativeTelemetry(bridgeRes.status);
+        this.connectionStatus = {
+          connected: true,
+          mode: 'gac_native',
+          lastSync: new Date(),
+          latencyMs: Math.round(performance.now() - start),
+          error: null,
+        };
+        this.notify();
+        return { ok: true, source: 'gac_pc_bridge', status: bridgeRes.status };
+      }
+
       // PC Preview fallback when running on http://localhost:8787
       this.connectionStatus = {
         connected: true,
@@ -1331,7 +1389,7 @@ export class GacCloudClient {
         mode: this.config.mode,
         lastSync: new Date(),
         latencyMs: 0,
-        error: 'กรุณาใส่ Access Token จากแอป AION (com.aionauto.www) หรือสลับเป็นโหมด Demo',
+        error: 'กรุณาเข้าสู่ระบบ GAC International ด้วยเบอร์โทร + Snap Captcha + SMS OTP หรือสลับเป็นโหมด Demo',
       };
       this.notify();
       return { ok: false, error: this.connectionStatus.error };

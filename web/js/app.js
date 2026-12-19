@@ -2292,10 +2292,12 @@ document.getElementById('btn-back-to-wi').addEventListener('click', () => {
   closeGacSettingsModalAndReturnIfNeeded();
 });
 
-document.getElementById('btn-open-official-aion-app').addEventListener('click', () => {
-  const aionApp = androidBridge.getAppByPackage('com.aionauto.www');
-  androidBridge.launchApp(aionApp, showToast);
-});
+const openOfficialAionBtn = document.getElementById('btn-open-official-aion-app');
+if (openOfficialAionBtn) {
+  openOfficialAionBtn.addEventListener('click', () => {
+    handleLoadCaptchaClick();
+  });
+}
 
 async function handleLoadCaptchaClick() {
   const loginResBox = document.getElementById('cfg-login-result');
@@ -2350,8 +2352,12 @@ document.getElementById('btn-verify-puzzle-sms').addEventListener('click', async
     loginResBox.classList.add('error');
     loginResBox.textContent = `⚠️ ${(res && res.error) ? res.error : 'ตรวจสอบจิ๊กซอว์ไม่สำเร็จ'}`;
     if (res && res.retryPuzzle) {
-      const fresh = await gac.startGacCaptcha(regionCode);
-      if (fresh && fresh.ok) renderGacPuzzleData(fresh);
+      if (res.newCaptcha && res.newCaptcha.ok) {
+        renderGacPuzzleData(res.newCaptcha);
+      } else {
+        const fresh = await gac.startGacCaptcha(regionCode);
+        if (fresh && fresh.ok) renderGacPuzzleData(fresh);
+      }
     }
   }
 });
@@ -2663,8 +2669,8 @@ function renderPermissionsUI() {
       grantBtn.textContent = `🚀 เข้าใจขั้นตอน — เปิดหน้าล็อกอิน GAC AION (${curStep.wiCode || 'WI-09'})`;
     }
     if (fallbackBtn) {
-      fallbackBtn.textContent = '📱 เปิดแอป AION (com.aionauto.www)';
-      fallbackBtn.title = 'เปิดแอป AION ทางการบนกล่อง AI Box';
+      fallbackBtn.textContent = '🔄 รีเฟรชสถานะ GAC';
+      fallbackBtn.title = 'ตรวจสอบสถานะการเชื่อมต่อบัญชี GAC International';
     }
   } else {
     if (curStep.key === 'location' && curGranted && perms.locationServiceOn === false) {
@@ -2739,9 +2745,9 @@ document.getElementById('btn-grant-current-step').addEventListener('click', asyn
 document.getElementById('btn-open-appinfo-fallback').addEventListener('click', () => {
   const curStep = AI_BOX_PERMISSION_STEPS[activePermStepIdx] || AI_BOX_PERMISSION_STEPS[0];
   if (curStep.key === 'gacLogin') {
-    const aionApp = androidBridge.getAppByPackage('com.aionauto.www');
-    androidBridge.launchApp(aionApp, showToast);
-    showPermJumpFeedback('สั่งเปิดแอป AION (com.aionauto.www) แล้ว — ล็อกอินในแอปหรือคัดลอก Token มาใส่ในหน้าตั้งค่าได้ทันที');
+    await androidBridge.refreshPermissionsStatus();
+    renderPermissionsUI();
+    showPermJumpFeedback('เชื่อมต่อ GAC International โดยตรงได้ทันทีโดยไม่ต้องติดตั้งแอป AION บนกล่อง');
     return;
   }
   const ok = androidBridge.openAppDetailsFallback();

@@ -1,7 +1,7 @@
 {
-  "versionName": "2.0.0",
-  "versionCode": 8,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.0.0.apk",
+  "versionName": "2.1.0",
+  "versionCode": 9,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.1.0.apk",
   "publishedAt": "2026-12-19",
-  "releaseNotes": "- ยกเครื่อง Android APK เป็น Native Kotlin + Jetpack Compose เต็มรูปแบบ (RHD 14.6 นิ้ว)\n- เพิ่ม Vertical Quick Rail (หน้าแรก / แอป / + เพิ่มแอป) พร้อมเผื่อระยะขอบล่างสำหรับแถบควบคุมแอร์\n- คอลัมน์กลาง Google Maps จริง + ทางลัด บ้าน / ที่ทำงาน / สถานีชาร์จใกล้ฉัน + Turn-by-Turn Notification HUD\n- คอลัมน์ขวารวมศูนย์: วงแหวน SoC% คู่ผังลมยาง TPMS, รูปรถกดค้างเปลี่ยนสีพับอัตโนมัติ, ไมล์รวม | kWh/100 กม., 12V/แบต/ภายนอก/ห้องโดยสาร และ Trip A/B\n- รื้อระบบ GAC Login เก่าออก เหลือเฉพาะ เบอร์โทร + Snap Captcha + SMS OTP พร้อมปรับปรุงการเข้ารหัส Captcha\n- คง Git App Updater และโหมด Mock/Test บน PC (http://localhost:8787)"
+  "releaseNotes": "- ปรับโปรโตคอล GAC International ให้ตรงกับ wattferry/gac-connect v0.5.0 และ ha-gac-connect 100% แบบ Standalone (ไม่ต้องติดตั้งแอป AION บนกล่อง AI Box หรือ PC)\n- แก้บั๊ก Session หลุดเมื่อกล่องเปิดก่อนเน็ตมา: Error จากเน็ต/Timeout/429 จะไม่ล้าง Token เดิมอีกต่อไป + Compare-and-Swap ป้องกัน Background refresh เขียนทับการล็อกอินใหม่ + ตรวจครบทั้ง token/refreshToken/expireTime/rexpireTime\n- แก้ชื่อฟิลด์อัตราสิ้นเปลืองไฟเป็น averageElectricityConsumption (หน่วย kWh/100 กม. เมื่อ electricityConsumptionUnit == 0) + กฎล็อกประตู 4 บานและ TPMS\n- แก้บั๊ก Snap Captcha บน Jetpack Compose: ขนาดภาพ 310×155 / ชิ้นจิ๊กซอว์ 47×155 (ContentScale.FillBounds), แก้ pixel/dp drag scaling & stale closure, แสดงพิกัด X (px) และโหลดภาพใหม่อัตโนมัติเมื่อ 6110/6111\n- เพิ่มรองรับ 24 ภูมิภาค (LISTED_REGIONS + VN + GB UK profile พร้อม gac_material_uk.pem) และระบบ Rate Limiter (1s gap, rolling budgets, Retry-After)\n- ลบการอ้างอิง com.aionauto.www และปุ่มเปิดแอป AION ออกทั้งหมด พร้อมเพิ่ม /api/gac/* บนเซิร์ฟเวอร์ PC (http://localhost:8787)"
 }

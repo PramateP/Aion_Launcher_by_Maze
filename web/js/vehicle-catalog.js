@@ -1,7 +1,7 @@
 /**
  * Official GAC AION Thailand Vehicle & Color Catalog
  * Uses authentic transparent cutouts from GAC Thailand Official CDN (sg-www-resouce-cdn.gacgroup.com)
- * and matches modelCode / seriesCode / colorCode returned by GAC TSP Cloud API (com.aionauto.www).
+ * and matches modelCode / seriesCode / colorCode returned by GAC International Cloud API.
  */
 
 export const AION_V_COLORS = {

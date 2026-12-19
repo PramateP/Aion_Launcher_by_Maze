@@ -50,15 +50,15 @@ export const PRESET_CAR_APPS = [
     iconSvg: `<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="4" fill="#141414"/><path d="M8.5 6v12M15.5 6v12M8.5 6l7 12" stroke="#E50914" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>`,
   },
   {
-    id: 'aion_app',
-    name: 'AION App',
-    subtitle: 'GAC AION Thailand',
-    packageName: 'com.aionauto.www',
-    webUrl: 'https://www.aionauto.com/th',
+    id: 'play_store',
+    name: 'Play Store',
+    subtitle: 'ดาวน์โหลดและอัปเดตแอป',
+    packageName: 'com.android.vending',
+    webUrl: 'https://play.google.com/store',
     accent: '#00E5FF',
-    category: 'vehicle',
+    category: 'system',
     pinned: true,
-    iconSvg: `<svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#071A26" stroke="#00E5FF" stroke-width="1.5"/><path d="M12 6L6.5 17.5h2.6l1.2-2.7h3.4l1.2 2.7h2.6L12 6zm-1 6.6L12 9.9l1 2.7h-2z" fill="#00E5FF"/></svg>`,
+    iconSvg: `<svg viewBox="0 0 24 24" fill="none"><rect x="2.5" y="2.5" width="19" height="19" rx="5" fill="#071A26" stroke="#00E5FF" stroke-width="1.5"/><polygon points="8,6.5 18,12 8,17.5" fill="#00E5FF"/></svg>`,
   },
   {
     id: 'ytmusic',
@@ -182,14 +182,14 @@ export const DEFAULT_SPLIT_PRESETS = [
     adaptToHandDrive: false,
   },
   {
-    id: 'aion_maps',
-    label: 'เช็ครถ + จุดชาร์จ',
-    leftPkg: 'com.aionauto.www',
+    id: 'plugshare_maps',
+    label: 'นำทาง + PlugShare',
+    leftPkg: 'com.google.android.apps.maps',
     rightPkg: 'com.xatori.plugshare',
-    leftName: 'AION App',
+    leftName: 'Google Maps',
     rightName: 'PlugShare',
-    leftPercent: 40,
-    ratio: '40:60',
+    leftPercent: 60,
+    ratio: '60:40',
     adaptToHandDrive: false,
   },
 ];
@@ -364,7 +364,7 @@ export const AI_BOX_PERMISSION_STEPS = [
     icon: '🚗',
     title: 'ล็อกอินเชื่อมต่อบัญชีรถ GAC AION Cloud',
     shortLabel: 'ล็อกอินบัญชี GAC AION',
-    androidPerm: 'GAC AION CLOUD AUTH (com.aionauto.www)',
+    androidPerm: 'GAC INTERNATIONAL DIRECT AUTH (wattferry v0.5.0)',
     targetScreen: 'หน้าล็อกอินบัญชี GAC AION Cloud (เบอร์โทร + OTP หรือ Access Token)',
     whyNeeded:
       'ใช้ซิงค์ข้อมูลรถ AION V ของคุณแบบเรียลไทม์ (SoC, ระยะทาง, ลมยาง TPMS, ตู้เย็น, ล็อกรถ, แอร์) ผ่านโปรโตคอล GAC International โดยตรงจากกล่อง AI Box',
@@ -1103,7 +1103,7 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '2.0.0';
+    return '2.1.0';
   }
 
   // ==================== Git App Updater (OTA Check, Download & FileProvider Install) ====================

@@ -9,6 +9,10 @@ android/app/src/main/assets/web/
 *.jks
 *.keystore
 
+# Local GAC session tokens (keep private)
+gac-bridge/.gac-session.json
+*.gac-session.json
+
 # IDE & OS files
 .idea/
 *.iml

@@ -227,6 +227,7 @@ data class GacAuthUiState(
     val authenticated: Boolean = false,
     val region: String = "TH",
     val telCode: String = "+66",
+    val mainHost: String = "sg-app-api.gac-international.com",
     val phone: String = "",
     val otpCode: String = "",
     val activeVin: String = "",
@@ -235,6 +236,7 @@ data class GacAuthUiState(
     val captchaBackground: ImageBitmap? = null,
     val captchaPiece: ImageBitmap? = null,
     val captchaSliderX: Int = 0,
+    val captchaAttempt: Int = 0,
     val otpRequested: Boolean = false,
     val busy: Boolean = false,
     val statusMessage: String = "",
@@ -242,7 +244,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.0.0",
+    val currentVersion: String = "2.1.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",

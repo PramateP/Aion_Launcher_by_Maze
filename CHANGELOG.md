@@ -4,6 +4,27 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.1.0] - 2026-12-19
+
+### Added & Changed (Standalone `wattferry/gac-connect` v0.5.0 Parity & Zero AION App Dependency)
+- **100% Standalone GAC International Protocol (`GacConnectNativeClient.kt`)**:
+  - เทียบและปรับโค้ดให้ตรงกับ `wattferry/gac-connect` v0.5.0 และ `wattferry/ha-gac-connect` ทั้งหมด (ยืนยัน `gac_material.pem` ตรงกับ `_material.pem` แบบ byte-for-byte) — ไม่ต้องติดตั้งหรืออ้างอิงแอป `com.aionauto.www` บนกล่อง AI Box หรือมือถือ
+  - เพิ่มไฟล์ `android/app/src/main/assets/gac_material_uk.pem` และรองรับ 24 ภูมิภาค (`LISTED_REGIONS` + `VN` + `GB` UK profile ซึ่งใช้ `app-api.aionauto.co.uk`, `iovAppId = "3"`, AES-192 `keySize = 24`, `@iov_response`) ค่าเริ่มต้นไทย `TH (+66)`
+  - **Offline-Safe Single-Use Token Rotation**: แก้บั๊กที่เน็ตหลุด/Timeout/HTTP 429/5xx เคยทำให้ล้างเซสชันทิ้ง ตอนนี้จะ mark `expired = true` เฉพาะเมื่อ `rexpireTime <= now` หรือ `ACCOUNT.0015` และ renew จาก account token ไม่ผ่านจริงเท่านั้น พร้อมตรวจ `isCompleteIovTokens` ครบ 4 ฟิลด์ และ **Compare-and-Swap** กัน Background refresh เขียนทับการล็อกอินใหม่
+  - **Account Token Lifecycle**: เพิ่ม `accountCall` สำหรับ `/icv/api/my-vehicle/list/sec` (ต่ออายุอัตโนมัติบน `4402`/`4421`, ไม่ดึง session คืนบน `4423`) + `resolveModelName` (`"1"` → `"AION V"`)
+  - **Rate Limiter (`limits.py` parity)**: `MIN_REQUEST_GAP = 1s`, `REQUEST_BUDGETS` (20/นาที, 240/ชม., 3000/วัน), `COMMAND_BUDGETS` (6/นาที, 60/ชม.) และแปลง `Retry-After` (วินาทีหรือ HTTP-date)
+  - **Telemetry Decoding (`models.py` v0.5.0 parity)**: แก้ฟิลด์อัตราสิ้นเปลืองเป็น **`averageElectricityConsumption`** (หน่วย kWh/100 กม. เมื่อ `electricityConsumptionUnit == 0`), กฎ `notInvalid`/`enabledFlag`, `_decode_door_locks` 4 บาน (+ AION UT pattern), TPMS duplicate & `(-1, -1)` placeholder guard, `powerOn`/`powerMode`, `chargingMode`, `chargeEnded`, `headlightsOn`, `brakeFluidLow`, และข้อความเงื่อนไข `13005` ภาษาไทย
+- **Fix Compose Snap Captcha Geometry & Drag (`ui/CockpitDialogs.kt`, `CockpitViewModel.kt`, `CockpitModels.kt`)**:
+  - แก้บั๊ก `pointerInput(Unit)` ที่อ่านค่า `st.captchaSliderX` เก่าค้าง และหาร `dragAmount` ด้วย `density` (`1 puzzle px = 1.dp`)
+  - กำหนดขนาดภาพ `310.dp × 155.dp` และชิ้นจิ๊กซอว์ `47.dp × 155.dp` ด้วย `ContentScale.FillBounds` ให้ตรงพิกัดจริง 100%
+  - ปรับ `secretKey` ให้แยก `@DS@` โดยไม่ trim ก่อน, ปรับ `localMobile` ตาม `phone.py`, และให้ `requestSms` โหลดภาพชุดใหม่อัตโนมัติเมื่อได้รหัส `6110`/`6111` (นับ `ครั้งที่ N`)
+- **Standalone PC Bridge (`/api/gac/*`) & Removal of `com.aionauto.www` References**:
+  - ลบปุ่ม `#btn-open-official-aion-app` และทุกการอ้างอิง `com.aionauto.www` ออกจาก `CockpitViewModel.kt`, `web/index.html`, `web/js/app.js`, `web/js/android-bridge.js`, `web/js/gac-client.js`, และ `web/js/vehicle-catalog.js`
+  - เพิ่ม Standalone REST API `/api/gac/*` ใน `gac-bridge/start-launcher-server.ps1` (C# PKCS#8 RSA + AES-CBC + HMAC-SHA256) เพื่อให้ทดสอบล็อกอินและดึงข้อมูลจริงจาก PC (`http://localhost:8787`) ได้โดยตรง (ยังคงโหมด Mock/Demo fallback)
+  - เพิ่ม `gac-bridge/.gac-session.json` ลงใน `.gitignore`
+
+---
+
 ## [2.0.0] - 2026-12-19
 
 ### Added & Changed (Native Kotlin + Jetpack Compose Architecture)

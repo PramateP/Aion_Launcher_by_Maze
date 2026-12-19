@@ -6,6 +6,7 @@ import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 import java.security.KeyFactory
@@ -15,17 +16,19 @@ import java.security.interfaces.RSAPrivateKey
 import java.security.interfaces.RSAPublicKey
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.RSAPublicKeySpec
+import java.text.SimpleDateFormat
 import java.util.Locale
+import java.util.TimeZone
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Native Kotlin implementation of the GAC / AION International connected-car protocol
- * (inspired by wattferry/gac-connect). Handles RSA+AES-CBC envelope encryption,
- * HMAC-SHA256 `sig` request signing, anji-plus block-puzzle captcha, SMS OTP login,
- * single-use IoV refresh token rotation, vehicle telemetry parsing, and remote commands.
+ * Standalone Native Kotlin implementation of the GAC / AION International connected-car
+ * protocol with 1:1 parity to `wattferry/gac-connect` v0.5.0 & `wattferry/ha-gac-connect`.
+ *
+ * Works completely standalone without requiring the official AION mobile app on the device.
  */
 class GacConnectNativeClient(private val context: Context) {
 
@@ -34,14 +37,20 @@ class GacConnectNativeClient(private val context: Context) {
         val mainHost: String,
         val iovHost: String,
         val tel: String,
-        val tz: String
+        val tz: String,
+        val profile: String = "intl",
+        val labelTh: String = code
+    )
+
+    data class Keypair(
+        val privateKey: RSAPrivateKey,
+        val publicKey: RSAPublicKey
     )
 
     data class Material(
-        val iovPrivate: RSAPrivateKey,
-        val iovPublic: RSAPublicKey,
-        val mainPrivate: RSAPrivateKey,
-        val mainPublic: RSAPublicKey,
+        val iov: Keypair,
+        val main: Keypair,
+        val iovResponse: Keypair,
         val iovHmac: ByteArray,
         val mainHmac: ByteArray,
         val captchaKey: ByteArray
@@ -55,46 +64,171 @@ class GacConnectNativeClient(private val context: Context) {
         val piece: String
     )
 
+    // Typed exceptions mirroring wattferry/gac-connect/errors.py
+    open class GacException(message: String, cause: Throwable? = null) : Exception(message, cause)
+    class GacNetworkOrResponseException(message: String, cause: Throwable? = null) : GacException(message, cause)
+    class GacRateLimitedException(val retryAfterSec: Long, message: String) : GacException(message)
+    class GacCaptchaException(message: String) : GacException(message)
+    class GacLoginException(message: String, val code: String? = null) : GacException(message)
+    class GacAuthExpiredException(message: String) : GacException(message)
+    class GacAccountSessionEndedException(message: String, val code: String? = null) : GacException(message)
+
     companion object {
         private const val TAG = "AionGacNative"
         private const val PREFS_SESSION = "aion_v_gac_session_v2"
         private const val KEY_SESSION_JSON = "session_json"
-        private const val MATERIAL_ASSET = "gac_material.pem"
+        private const val MATERIAL_INTL_ASSET = "gac_material.pem"
+        private const val MATERIAL_UK_ASSET = "gac_material_uk.pem"
 
         private const val APP_VERSION = "2.0.25"
         private const val MAIN_APP_ID = "app-android"
-        private const val IOV_APP_ID = "2"
         private const val IOV_VERSION = "v1"
         private const val USER_AGENT = "Dart/3.7 (dart:io)"
         private const val SSO_SERVICE_ID = "AIA-TSP"
         private const val ENV_SEP = "@DS@"
         private const val ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"
 
+        private const val MIN_REQUEST_GAP_MS = 1000L
+        private const val RATE_LIMIT_COOLDOWN_SEC = 60L
+        private const val MAX_RATE_LIMIT_COOLDOWN_SEC = 86_400L
+        private const val MAX_CHARGE_MINUTES = 7 * 24 * 60
+        private const val CURRENT_UNKNOWN_THRESHOLD = 1638.0
+
+        private val REQUEST_BUDGETS = listOf(
+            60_000L to 20,
+            3_600_000L to 240,
+            86_400_000L to 3000
+        )
+        private val COMMAND_BUDGETS = listOf(
+            60_000L to 6,
+            3_600_000L to 60
+        )
+
         private val MAIN_FIELDS = listOf("fnc-app-id", "fnc-requestId", "fnc-timestamp")
         private val IOV_FIELDS = listOf("fnc-app-id", "fnc-request-id", "fnc-timestamp", "fnc-version")
         private val SUCCESS_CODES = setOf("0", "0000", "1000", "2000", "13000")
+        private val ACCOUNT_TOKEN_EXPIRED = setOf("4402", "4421")
+        private const val ACCOUNT_SIGNED_IN_ELSEWHERE = "4423"
+        private const val ERR_TOKEN_INVALID = "SDK.GATE.0007"
+        private const val ERR_REFRESH_SPENT = "ACCOUNT.0015"
+        private val CAPTCHA_ERROR_CODES = setOf("6110", "6111")
 
-        private val REGIONS: Map<String, RegionConfig> = mapOf(
-            "TH" to RegionConfig("TH", "sg-app-api.gac-international.com", "sea-public-iov-sdk-access.gac-international.com", "+66", "Asia/Bangkok"),
-            "SG" to RegionConfig("SG", "sg-app-api.gac-international.com", "sea-public-iov-sdk-access.gac-international.com", "+65", "Asia/Singapore"),
-            "MY" to RegionConfig("MY", "sg-app-api.gac-international.com", "sea-public-iov-sdk-access.gac-international.com", "+60", "Asia/Kuala_Lumpur"),
-            "ID" to RegionConfig("ID", "sg-app-api.gac-international.com", "sea-public-iov-sdk-access.gac-international.com", "+62", "Asia/Jakarta"),
-            "PH" to RegionConfig("PH", "sg-app-api.gac-international.com", "sea-public-iov-sdk-access.gac-international.com", "+63", "Asia/Manila"),
-            "VN" to RegionConfig("VN", "sg-app-api.gac-international.com", "sea-public-iov-sdk-access.gac-international.com", "+84", "Asia/Ho_Chi_Minh"),
-            "KH" to RegionConfig("KH", "sg-app-api.gac-international.com", "sea-public-iov-sdk-access.gac-international.com", "+855", "Asia/Phnom_Penh"),
-            "HK" to RegionConfig("HK", "sg-app-api.gac-international.com", "sea-public-iov-sdk-access.gac-international.com", "+852", "Asia/Hong_Kong"),
-            "AU" to RegionConfig("AU", "nl-app-api.gac-international.com", "eu-iov-sdk-access.gac-international.com", "+61", "Australia/Brisbane"),
-            "NZ" to RegionConfig("NZ", "nl-app-api.gac-international.com", "eu-iov-sdk-access.gac-international.com", "+64", "Pacific/Auckland"),
-            "AE" to RegionConfig("AE", "sa-app-api.gac-international.com", "me-iov-sdk-access.gac-international.com", "+971", "Asia/Dubai")
+        // Confirmed model codes from wattferry/ha-gac-connect/model_names.py
+        private val CONFIRMED_MODEL_CODES = mapOf(
+            "1" to "AION V"
         )
+
+        private const val SEA_IOV = "sea-public-iov-sdk-access.gac-international.com"
+        private const val EU_IOV = "eu-iov-sdk-access.gac-international.com"
+        private const val ME_IOV = "me-iov-sdk-access.gac-international.com"
+        private const val SA_IOV = "sa-iov-sdk-access.gac-international.com"
+        private const val RU_IOV = "ru-iov-sdk-access.gac-international.com"
+
+        // All wattferry LISTED_REGIONS + SEA neighbors + GB (UK profile), TH first
+        val REGIONS_LIST: List<RegionConfig> = listOf(
+            RegionConfig("TH", "sg-app-api.gac-international.com", SEA_IOV, "+66", "Asia/Bangkok", "intl", "ไทย (TH)"),
+            RegionConfig("SG", "sg-app-api.gac-international.com", SEA_IOV, "+65", "Asia/Singapore", "intl", "สิงคโปร์ (SG)"),
+            RegionConfig("MY", "sg-app-api.gac-international.com", SEA_IOV, "+60", "Asia/Kuala_Lumpur", "intl", "มาเลเซีย (MY)"),
+            RegionConfig("ID", "sg-app-api.gac-international.com", SEA_IOV, "+62", "Asia/Jakarta", "intl", "อินโดนีเซีย (ID)"),
+            RegionConfig("PH", "sg-app-api.gac-international.com", SEA_IOV, "+63", "Asia/Manila", "intl", "ฟิลิปปินส์ (PH)"),
+            RegionConfig("VN", "sg-app-api.gac-international.com", SEA_IOV, "+84", "Asia/Ho_Chi_Minh", "intl", "เวียดนาม (VN)"),
+            RegionConfig("KH", "sg-app-api.gac-international.com", SEA_IOV, "+855", "Asia/Phnom_Penh", "intl", "กัมพูชา (KH)"),
+            RegionConfig("HK", "sg-app-api.gac-international.com", SEA_IOV, "+852", "Asia/Hong_Kong", "intl", "ฮ่องกง (HK)"),
+            RegionConfig("MO", "sg-app-api.gac-international.com", SEA_IOV, "+853", "Asia/Macau", "intl", "มาเก๊า (MO)"),
+            RegionConfig("AU", "nl-app-api.gac-international.com", EU_IOV, "+61", "Australia/Brisbane", "intl", "ออสเตรเลีย (AU)"),
+            RegionConfig("NZ", "nl-app-api.gac-international.com", EU_IOV, "+64", "Pacific/Auckland", "intl", "นิวซีแลนด์ (NZ)"),
+            RegionConfig("GB", "app-api.aionauto.co.uk", EU_IOV, "+44", "Europe/London", "uk", "สหราชอาณาจักร (GB)"),
+            RegionConfig("AE", "sa-app-api.gac-international.com", ME_IOV, "+971", "Asia/Dubai", "intl", "UAE (AE)"),
+            RegionConfig("SA", "sa-app-api.gac-international.com", ME_IOV, "+966", "Asia/Riyadh", "intl", "ซาอุดีอาระเบีย (SA)"),
+            RegionConfig("KW", "sa-app-api.gac-international.com", ME_IOV, "+965", "Asia/Kuwait", "intl", "คูเวต (KW)"),
+            RegionConfig("IL", "nl-app-api.gac-international.com", EU_IOV, "+972", "Asia/Jerusalem", "intl", "อิสราเอล (IL)"),
+            RegionConfig("ES", "nl-app-api.gac-international.com", EU_IOV, "+34", "Europe/Madrid", "intl", "สเปน (ES)"),
+            RegionConfig("PT", "nl-app-api.gac-international.com", EU_IOV, "+351", "Europe/Lisbon", "intl", "โปรตุเกส (PT)"),
+            RegionConfig("GR", "nl-app-api.gac-international.com", EU_IOV, "+30", "Europe/Athens", "intl", "กรีซ (GR)"),
+            RegionConfig("FI", "nl-app-api.gac-international.com", EU_IOV, "+358", "Europe/Helsinki", "intl", "ฟินแลนด์ (FI)"),
+            RegionConfig("PL", "nl-app-api.gac-international.com", EU_IOV, "+48", "Europe/Warsaw", "intl", "โปแลนด์ (PL)"),
+            RegionConfig("BR", "br-app-api.gac-international.com", SA_IOV, "+55", "America/Sao_Paulo", "intl", "บราซิล (BR)"),
+            RegionConfig("MX", "br-app-api.gac-international.com", SA_IOV, "+52", "America/Mexico_City", "intl", "เม็กซิโก (MX)"),
+            RegionConfig("RU", "ru-app-api.gac-international.com", RU_IOV, "+7", "Europe/Moscow", "intl", "รัสเซีย (RU)")
+        )
+
+        private val REGIONS: Map<String, RegionConfig> = REGIONS_LIST.associateBy { it.code }
+
+        // Command result reasons from wattferry/gac-connect/errors.py
+        private val RESULT_REASONS: Map<String, String> = mapOf(
+            "11018" to "รหัส PIN ควบคุมระยะไกลไม่ถูกต้อง",
+            "13002" to "รถรุ่นนี้ไม่รองรับคำสั่งนี้",
+            "13003" to "ไม่สามารถสั่งงานได้ในสถานะปัจจุบันของรถ",
+            "13004" to "มีคำสั่งก่อนหน้ากำลังทำงานอยู่",
+            "13005" to "เงื่อนไขของรถยังไม่ครบสำหรับคำสั่งนี้",
+            "13006" to "เงื่อนไขของรถยังไม่ครบสำหรับคำสั่งนี้",
+            "13008" to "รถอยู่ในสถานะออฟไลน์",
+            "13101" to "รูปแบบคำสั่งไม่ถูกต้อง",
+            "13404" to "ตั้งค่าตารางออกเดินทางไม่สำเร็จ",
+            "13414" to "มีตารางเวลาที่เหมือนกันอยู่แล้ว",
+            "13426" to "ตารางเวลาเต็มแล้ว (สูงสุด 7 รายการ)",
+            "13902" to "รถไม่ตอบสนองภายในเวลาที่กำหนด",
+            "13903" to "รถยังไม่ได้เปิดสวิตช์",
+            "13904" to "ไม่สามารถติดต่อรถได้",
+            "13905" to "แรงดันไฟแบตเตอรี่รถผิดปกติ",
+            "13906" to "รูปแบบคำสั่งไม่ถูกต้อง",
+            "13907" to "มีข้อมูลนี้อยู่แล้ว",
+            "15001" to "มีคำสั่งอื่นกำลังทำงานอยู่",
+            "15024" to "รถไม่ได้จอดนิ่ง",
+            "15030" to "มีประตูหรือฝาท้ายเปิดอยู่",
+            "15033" to "ไฟฉุกเฉินเปิดอยู่",
+            "15034" to "มีกระจกเปิดอยู่",
+            "15042" to "รถไม่ได้อยู่ในเกียร์ P",
+            "15043" to "ประตูตู้เย็นเปิดอยู่"
+        )
+
+        private val CONDITIONS_13005_TH: Map<String, String> = mapOf(
+            "door/lock" to "รถต้องจอดนิ่ง, ปิดประตูทุกบาน, ปิดฝากระโปรงหน้าและฝาท้าย",
+            "door/unlock" to "รถต้องจอดนิ่ง",
+            "window/open" to "รถต้องจอดนิ่งและดับเครื่อง",
+            "window/close" to "รถต้องจอดนิ่งและดับเครื่อง",
+            "ventilate_mode/open" to "รถต้องจอดนิ่งและดับเครื่อง",
+            "ventilate_mode/close" to "รถต้องจอดนิ่งและดับเครื่อง",
+            "hatchback/open" to "รถต้องจอดนิ่ง",
+            "hatchback/close" to "รถต้องจอดนิ่ง",
+            "horn/on" to "รถต้องจอดนิ่ง",
+            "horn/off" to "รถต้องจอดนิ่ง",
+            "flash/on" to "รถต้องจอดนิ่งและปิดไฟฉุกเฉิน",
+            "flash/off" to "รถต้องจอดนิ่งและปิดไฟฉุกเฉิน",
+            "charger/unlock" to "รถต้องจอดนิ่ง",
+            "air_condition/open" to "รถต้องจอดนิ่งและดับเครื่อง, ล็อกรถแล้ว และมีระยะทางวิ่งเพียงพอ",
+            "air_condition/close" to "รถต้องจอดนิ่ง",
+            "battery/pretreatment" to "รถต้องจอดนิ่งและดับเครื่อง และล็อกรถแล้ว",
+            "engine/stop" to "รถต้องจอดนิ่งและไม่ได้เปิดเครื่องจากภายในรถ",
+            "power/off" to "รถต้องจอดนิ่งและไม่ได้เปิดเครื่องจากภายในรถ"
+        )
+
+        private fun safeResultCode(value: Any?): String? {
+            if (value == null || value === JSONObject.NULL) return null
+            val s = value.toString().trim()
+            return if (s.matches(Regex("""^(?:[0-9]{1,8}|[A-Z]{1,12}(?:\.[A-Z]{1,12})?\.[0-9]{1,8})$"""))) s else null
+        }
+
+        private fun resolveModelName(raw: String?): String {
+            val trimmed = raw?.trim().orEmpty()
+            if (trimmed.isEmpty()) return "AION"
+            if (trimmed.all { it.isDigit() }) {
+                return CONFIRMED_MODEL_CODES[trimmed] ?: "AION ($trimmed)"
+            }
+            return trimmed
+        }
     }
 
     private val rng = SecureRandom()
     private val requestLock = Any()
     private val refreshLock = Any()
+    private val sessionStoreLock = Any()
     private val materialLock = Any()
 
-    @Volatile private var cachedMaterial: Material? = null
+    private val materialCache = HashMap<String, Material>()
+    private val requestTimestamps = ArrayDeque<Long>()
+    private val commandTimestamps = ArrayDeque<Long>()
+
     @Volatile private var pendingCaptcha: PendingCaptcha? = null
     @Volatile private var verifyCodeTicket: String? = null
     @Volatile private var lastRequestAtMs: Long = 0L
@@ -104,44 +238,67 @@ class GacConnectNativeClient(private val context: Context) {
         context.getSharedPreferences(PREFS_SESSION, Context.MODE_PRIVATE)
     }
 
-    private fun getRegion(code: String?): RegionConfig {
+    fun getSupportedRegions(): List<RegionConfig> = REGIONS_LIST
+
+    fun getRegionInfo(code: String?): RegionConfig {
         val norm = (code ?: "TH").trim().uppercase(Locale.US)
         return REGIONS[norm] ?: REGIONS.getValue("TH")
     }
 
-    private fun loadMaterial(): Material {
-        cachedMaterial?.let { return it }
+    private fun loadMaterial(profile: String = "intl"): Material {
+        val normProfile = if (profile == "uk") "uk" else "intl"
+        materialCache[normProfile]?.let { return it }
         synchronized(materialLock) {
-            cachedMaterial?.let { return it }
-            val text = context.assets.open(MATERIAL_ASSET).bufferedReader(Charsets.UTF_8).use { it.readText() }
-            val blocks = HashMap<String, String>()
-            val blockRegex = Regex(
-                """#\s*@(\w+)\s*\r?\n(-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----)""",
-                setOf(RegexOption.DOT_MATCHES_ALL)
-            )
-            blockRegex.findAll(text).forEach { m ->
-                blocks[m.groupValues[1].trim().lowercase(Locale.US)] = m.groupValues[2]
+            materialCache[normProfile]?.let { return it }
+            val intl = materialCache["intl"] ?: parseMaterialAsset(MATERIAL_INTL_ASSET, null).also {
+                materialCache["intl"] = it
             }
-            val meta = HashMap<String, String>()
-            Regex("""^#\s*(\w+):\s*(.+?)\s*$""", RegexOption.MULTILINE).findAll(text).forEach { m ->
-                meta[m.groupValues[1].trim().lowercase(Locale.US)] = m.groupValues[2].trim()
-            }
-
-            val iovPem = blocks["iov"] ?: throw IllegalStateException("Missing @iov key in $MATERIAL_ASSET")
-            val mainPem = blocks["main"] ?: throw IllegalStateException("Missing @main key in $MATERIAL_ASSET")
-            val iovHmac = (meta["iov_hmac"] ?: throw IllegalStateException("Missing iov_hmac")).toByteArray(Charsets.UTF_8)
-            val mainHmac = (meta["main_hmac"] ?: throw IllegalStateException("Missing main_hmac")).toByteArray(Charsets.UTF_8)
-            val captchaKey = (meta["captcha_key"] ?: "").toByteArray(Charsets.UTF_8)
-
-            val (iovPriv, iovPub) = parseRsaPrivateAndPublic(iovPem)
-            val (mainPriv, mainPub) = parseRsaPrivateAndPublic(mainPem)
-            val mat = Material(iovPriv, iovPub, mainPriv, mainPub, iovHmac, mainHmac, captchaKey)
-            cachedMaterial = mat
-            return mat
+            if (normProfile == "intl") return intl
+            val uk = parseMaterialAsset(MATERIAL_UK_ASSET, intl)
+            materialCache["uk"] = uk
+            return uk
         }
     }
 
-    private fun parseRsaPrivateAndPublic(pem: String): Pair<RSAPrivateKey, RSAPublicKey> {
+    private fun parseMaterialAsset(assetName: String, fallback: Material?): Material {
+        val text = context.assets.open(assetName).bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val blocks = HashMap<String, String>()
+        val blockRegex = Regex(
+            """#\s*@(\w+)\s*\r?\n(-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----)""",
+            setOf(RegexOption.DOT_MATCHES_ALL)
+        )
+        blockRegex.findAll(text).forEach { m ->
+            blocks[m.groupValues[1].trim().lowercase(Locale.US)] = m.groupValues[2]
+        }
+        val meta = HashMap<String, String>()
+        Regex("""^#\s*(\w+):\s*(.+?)\s*$""", RegexOption.MULTILINE).findAll(text).forEach { m ->
+            meta[m.groupValues[1].trim().lowercase(Locale.US)] = m.groupValues[2].trim()
+        }
+
+        val mainPem = blocks["main"] ?: throw IllegalStateException("Missing @main key in $assetName")
+        val mainKeypair = parseRsaPrivateAndPublic(mainPem)
+
+        val iovKeypair = blocks["iov"]?.let { parseRsaPrivateAndPublic(it) }
+            ?: fallback?.iov
+            ?: throw IllegalStateException("Missing @iov key in $assetName")
+
+        val iovResponseKeypair = blocks["iov_response"]?.let { parseRsaPrivateAndPublic(it) } ?: iovKeypair
+
+        val iovHmac = meta["iov_hmac"]?.toByteArray(Charsets.UTF_8)
+            ?: fallback?.iovHmac
+            ?: throw IllegalStateException("Missing iov_hmac in $assetName")
+
+        val mainHmac = (meta["main_hmac"] ?: throw IllegalStateException("Missing main_hmac in $assetName"))
+            .toByteArray(Charsets.UTF_8)
+
+        val captchaKey = meta["captcha_key"]?.toByteArray(Charsets.UTF_8)
+            ?: fallback?.captchaKey
+            ?: ByteArray(0)
+
+        return Material(iovKeypair, mainKeypair, iovResponseKeypair, iovHmac, mainHmac, captchaKey)
+    }
+
+    private fun parseRsaPrivateAndPublic(pem: String): Keypair {
         val base64Body = pem
             .replace(Regex("""-----[A-Z ]+-----"""), "")
             .replace(Regex("""\s+"""), "")
@@ -150,9 +307,8 @@ class GacConnectNativeClient(private val context: Context) {
         val priv = kf.generatePrivate(PKCS8EncodedKeySpec(der)) as RSAPrivateKey
         val crt = priv as? RSAPrivateCrtKey
             ?: throw IllegalStateException("RSA private key is not PKCS#8 CRT format")
-        val pubSpec = RSAPublicKeySpec(crt.modulus, crt.publicExponent)
-        val pub = kf.generatePublic(pubSpec) as RSAPublicKey
-        return priv to pub
+        val pub = kf.generatePublic(RSAPublicKeySpec(crt.modulus, crt.publicExponent)) as RSAPublicKey
+        return Keypair(priv, pub)
     }
 
     // ==================== Compact JSON & Cryptography ====================
@@ -183,8 +339,8 @@ class GacConnectNativeClient(private val context: Context) {
     }
 
     /**
-     * Exact equivalent of Python json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
-     * without escaping '/' into '\/' like org.json.JSONObject does.
+     * Exact equivalent of Python `json.dumps(obj, ensure_ascii=False, separators=(",", ":"))`
+     * without escaping '/' into '\/'.
      */
     private fun toCompactJson(value: Any?): String {
         return when (value) {
@@ -251,54 +407,47 @@ class GacConnectNativeClient(private val context: Context) {
     }
 
     /**
-     * Encrypts anji-plus captcha payload (`pointJson` / `captchaTicket`) across
-     * GAC's `@DS@` CBC format, wrapped captchaKey envelope, or standard AES-ECB.
+     * Exact parity with wattferry/gac-connect/auth.py:
+     * Splits `secretKey` on `@DS@` WITHOUT trimming whitespace before splitting.
+     * Falls back to wrapped captchaKey / raw AES-ECB only when `@DS@` is absent.
      */
-    private fun encryptCaptchaValue(secretKey: String, plaintext: String): String {
+    private fun encryptCaptchaValue(secretKey: String, plaintext: String, profile: String): String {
         val plainBytes = plaintext.toByteArray(Charsets.UTF_8)
-        val trimmed = secretKey.trim()
 
-        // Case 1: direct key@DS@iv format
-        if (trimmed.contains(ENV_SEP)) {
-            val sepIdx = trimmed.indexOf(ENV_SEP)
-            val cKey = trimmed.substring(0, sepIdx).toByteArray(Charsets.UTF_8)
-            val cIv = trimmed.substring(sepIdx + ENV_SEP.length).toByteArray(Charsets.UTF_8)
+        // Primary path (exact auth.py behavior): raw key@DS@iv without trimming
+        val rawSepIdx = secretKey.indexOf(ENV_SEP)
+        if (rawSepIdx > 0) {
+            val cKey = secretKey.substring(0, rawSepIdx).toByteArray(Charsets.UTF_8)
+            val cIv = secretKey.substring(rawSepIdx + ENV_SEP.length).toByteArray(Charsets.UTF_8)
             return Base64.encodeToString(aesCbcEncrypt(cKey, cIv, plainBytes), Base64.NO_WRAP)
         }
 
-        // Case 2: secretKey wrapped by material captchaKey via AES-ECB
-        val matCaptchaKey = try { loadMaterial().captchaKey } catch (_: Exception) { ByteArray(0) }
-        if (trimmed.isNotEmpty() && matCaptchaKey.size in setOf(16, 24, 32)) {
+        val matCaptchaKey = try { loadMaterial(profile).captchaKey } catch (_: Exception) { ByteArray(0) }
+        if (secretKey.isNotEmpty() && matCaptchaKey.size in setOf(16, 24, 32)) {
             try {
-                val decoded = Base64.decode(trimmed, Base64.DEFAULT)
-                val unwrapped = String(aesEcbDecrypt(matCaptchaKey, decoded), Charsets.UTF_8).trim()
-                if (unwrapped.contains(ENV_SEP)) {
-                    val sepIdx = unwrapped.indexOf(ENV_SEP)
-                    val cKey = unwrapped.substring(0, sepIdx).toByteArray(Charsets.UTF_8)
-                    val cIv = unwrapped.substring(sepIdx + ENV_SEP.length).toByteArray(Charsets.UTF_8)
+                val decoded = Base64.decode(secretKey, Base64.DEFAULT)
+                val unwrapped = String(aesEcbDecrypt(matCaptchaKey, decoded), Charsets.UTF_8)
+                val uIdx = unwrapped.indexOf(ENV_SEP)
+                if (uIdx > 0) {
+                    val cKey = unwrapped.substring(0, uIdx).toByteArray(Charsets.UTF_8)
+                    val cIv = unwrapped.substring(uIdx + ENV_SEP.length).toByteArray(Charsets.UTF_8)
                     return Base64.encodeToString(aesCbcEncrypt(cKey, cIv, plainBytes), Base64.NO_WRAP)
                 }
-                val unwrappedBytes = unwrapped.toByteArray(Charsets.UTF_8)
+                val unwrappedBytes = unwrapped.trim().toByteArray(Charsets.UTF_8)
                 if (unwrappedBytes.size in setOf(16, 24, 32)) {
                     return Base64.encodeToString(aesEcbEncrypt(unwrappedBytes, plainBytes), Base64.NO_WRAP)
                 }
-            } catch (_: Exception) {
-                // Not wrapped with captchaKey; try direct AES-ECB below
-            }
+            } catch (_: Exception) {}
         }
 
-        // Case 3: standard anji-plus raw 16/24/32 byte AES-ECB key
-        val rawKeyBytes = trimmed.toByteArray(Charsets.UTF_8)
+        val rawKeyBytes = secretKey.toByteArray(Charsets.UTF_8)
         if (rawKeyBytes.size in setOf(16, 24, 32)) {
             return Base64.encodeToString(aesEcbEncrypt(rawKeyBytes, plainBytes), Base64.NO_WRAP)
         }
-
-        // Case 4: blank secretKey -> fall back to bundled material captchaKey (AES-ECB)
-        if (trimmed.isEmpty() && matCaptchaKey.size in setOf(16, 24, 32)) {
+        if (secretKey.isEmpty() && matCaptchaKey.size in setOf(16, 24, 32)) {
             return Base64.encodeToString(aesEcbEncrypt(matCaptchaKey, plainBytes), Base64.NO_WRAP)
         }
-
-        throw IllegalStateException("Captcha secretKey รูปแบบไม่รองรับ (length=${rawKeyBytes.size})")
+        throw GacCaptchaException("Captcha secretKey รูปแบบไม่รองรับ (length=${rawKeyBytes.size})")
     }
 
     private fun rsaEncrypt(publicKey: RSAPublicKey, plaintext: ByteArray): ByteArray {
@@ -384,31 +533,87 @@ class GacConnectNativeClient(private val context: Context) {
         return digest.joinToString(separator = "") { b -> "%02X".format(b) }
     }
 
-    // ==================== HTTP Transport ====================
+    // ==================== Rate Limiter & HTTP Transport ====================
 
     private fun requestId(): String = String.format(Locale.US, "%08d", rng.nextInt(100_000_000))
     private fun nowMsStr(): String = System.currentTimeMillis().toString()
+
+    private fun pruneDeque(dq: ArrayDeque<Long>, now: Long, maxWindowMs: Long) {
+        val cutoff = now - maxWindowMs
+        while (dq.isNotEmpty() && dq.first() < cutoff) {
+            dq.removeFirst()
+        }
+    }
+
+    private fun checkBudgetsLocked(now: Long, isCommand: Boolean) {
+        if (now < rateLimitUntilMs) {
+            val waitSec = ((rateLimitUntilMs - now) / 1000L).coerceAtLeast(1L)
+            throw GacRateLimitedException(waitSec, "GAC API จำกัดความถี่ชั่วคราว กรุณารอ $waitSec วินาที")
+        }
+        pruneDeque(requestTimestamps, now, 86_400_000L)
+        for ((windowMs, limit) in REQUEST_BUDGETS) {
+            val cutoff = now - windowMs
+            val count = requestTimestamps.count { it >= cutoff }
+            if (count >= limit) {
+                val oldest = requestTimestamps.firstOrNull { it >= cutoff } ?: now
+                val waitSec = (((oldest + windowMs) - now) / 1000L).coerceAtLeast(1L)
+                throw GacRateLimitedException(waitSec, "คำขอเกินโควต้าความปลอดภัย ($limit/${windowMs / 1000}s) กรุณารอ $waitSec วินาที")
+            }
+        }
+        if (isCommand) {
+            pruneDeque(commandTimestamps, now, 3_600_000L)
+            for ((windowMs, limit) in COMMAND_BUDGETS) {
+                val cutoff = now - windowMs
+                val count = commandTimestamps.count { it >= cutoff }
+                if (count >= limit) {
+                    val oldest = commandTimestamps.firstOrNull { it >= cutoff } ?: now
+                    val waitSec = (((oldest + windowMs) - now) / 1000L).coerceAtLeast(1L)
+                    throw GacRateLimitedException(waitSec, "ส่งคำสั่งรถถี่เกินไป ($limit/${windowMs / 1000}s) กรุณารอ $waitSec วินาที")
+                }
+            }
+        }
+    }
+
+    private fun parseRetryAfterSec(header: String?): Long {
+        if (header.isNullOrBlank()) return RATE_LIMIT_COOLDOWN_SEC
+        val trimmed = header.trim()
+        trimmed.toLongOrNull()?.let {
+            return it.coerceIn(RATE_LIMIT_COOLDOWN_SEC, MAX_RATE_LIMIT_COOLDOWN_SEC)
+        }
+        return try {
+            val fmt = SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss zzz", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("GMT")
+            }
+            val parsed = fmt.parse(trimmed) ?: return RATE_LIMIT_COOLDOWN_SEC
+            val diffSec = (parsed.time - System.currentTimeMillis()) / 1000L
+            diffSec.coerceIn(RATE_LIMIT_COOLDOWN_SEC, MAX_RATE_LIMIT_COOLDOWN_SEC)
+        } catch (_: Exception) {
+            RATE_LIMIT_COOLDOWN_SEC
+        }
+    }
 
     private fun postGateway(
         host: String,
         path: String,
         wrapperJson: String,
         headers: Map<String, String>,
-        decryptKey: RSAPrivateKey
+        decryptKey: RSAPrivateKey,
+        isCommand: Boolean = false
     ): JSONObject {
         synchronized(requestLock) {
-            val now = System.currentTimeMillis()
-            if (now < rateLimitUntilMs) {
-                val waitSec = ((rateLimitUntilMs - now) / 1000L).coerceAtLeast(1L)
-                throw IllegalStateException("GAC API จำกัดความถี่ชั่วคราว กรุณารอ $waitSec วินาที")
-            }
+            var now = System.currentTimeMillis()
+            checkBudgetsLocked(now, isCommand)
             val sinceLast = now - lastRequestAtMs
-            if (sinceLast in 0 until 1000L) {
+            if (sinceLast in 0 until MIN_REQUEST_GAP_MS) {
                 try {
-                    Thread.sleep(1000L - sinceLast)
+                    Thread.sleep(MIN_REQUEST_GAP_MS - sinceLast)
                 } catch (_: InterruptedException) {}
+                now = System.currentTimeMillis()
+                checkBudgetsLocked(now, isCommand)
             }
-            lastRequestAtMs = System.currentTimeMillis()
+            lastRequestAtMs = now
+            requestTimestamps.addLast(now)
+            if (isCommand) commandTimestamps.addLast(now)
         }
 
         var conn: HttpURLConnection? = null
@@ -417,8 +622,8 @@ class GacConnectNativeClient(private val context: Context) {
             conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 instanceFollowRedirects = false
-                connectTimeout = 20000
-                readTimeout = 20000
+                connectTimeout = 20_000
+                readTimeout = 20_000
                 doOutput = true
             }
             for ((k, v) in headers) {
@@ -430,10 +635,14 @@ class GacConnectNativeClient(private val context: Context) {
 
             val status = conn.responseCode
             if (status == 429) {
-                val retryAfter = conn.getHeaderField("Retry-After")?.toLongOrNull() ?: 60L
-                rateLimitUntilMs = System.currentTimeMillis() + (retryAfter.coerceIn(5L, 600L) * 1000L)
-                throw IllegalStateException("GAC API rate limit (HTTP 429) — รอ $retryAfter วินาที")
+                val waitSec = parseRetryAfterSec(conn.getHeaderField("Retry-After"))
+                rateLimitUntilMs = System.currentTimeMillis() + (waitSec * 1000L)
+                throw GacRateLimitedException(waitSec, "GAC API จำกัดความถี่ (HTTP 429) — กรุณารอ $waitSec วินาที")
             }
+            if (status in 300..399) {
+                throw GacNetworkOrResponseException("GAC ตอบกลับ Redirect ผิดปกติ (HTTP $status) จาก $path")
+            }
+
             val stream = if (status in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
             val rawText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
 
@@ -444,21 +653,28 @@ class GacConnectNativeClient(private val context: Context) {
                     if (errObj.has("encryptData")) {
                         errObj = decryptEnvelope(errObj, decryptKey) ?: errObj
                     }
-                    val code = errObj.optString("code", "")
-                    val msg = errObj.optString("msg", errObj.optString("message", ""))
-                    if (code.isNotBlank() || msg.isNotBlank()) {
-                        detail = "$detail ($code $msg)".trim()
-                    }
+                    val code = safeResultCode(errObj.opt("code")) ?: ""
+                    if (code.isNotBlank()) detail = "$detail (result code $code)"
                 } catch (_: Exception) {}
-                throw IllegalStateException("$detail from $path")
+                throw GacNetworkOrResponseException("$detail from $path")
             }
 
-            val outer = JSONObject(rawText)
+            val outer = try {
+                JSONObject(rawText)
+            } catch (e: Exception) {
+                throw GacNetworkOrResponseException("คำตอบไม่ใช่ JSON จาก $path", e)
+            }
             if (outer.has("encryptData") || outer.has("encryptKey")) {
                 return decryptEnvelope(outer, decryptKey)
-                    ?: throw IllegalStateException("ถอดรหัสคำตอบจาก GAC ไม่สำเร็จ ($path)")
+                    ?: throw GacNetworkOrResponseException("ถอดรหัสคำตอบจาก GAC ไม่สำเร็จ ($path)")
             }
             return outer
+        } catch (e: GacException) {
+            throw e
+        } catch (e: IOException) {
+            throw GacNetworkOrResponseException("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ GAC ($host) ได้", e)
+        } catch (e: Exception) {
+            throw GacNetworkOrResponseException(e.message ?: "เกิดข้อผิดพลาดในการเชื่อมต่อ GAC", e)
         } finally {
             conn?.disconnect()
         }
@@ -470,9 +686,9 @@ class GacConnectNativeClient(private val context: Context) {
         body: Map<String, Any?>,
         authorization: String? = null
     ): JSONObject {
-        val mat = loadMaterial()
-        val cfg = getRegion(regionCode)
-        val sealed = encryptEnvelope(body, mat.mainPublic, 32)
+        val cfg = getRegionInfo(regionCode)
+        val mat = loadMaterial(cfg.profile)
+        val sealed = encryptEnvelope(body, mat.main.publicKey, 32)
         val headers = linkedMapOf(
             "user-agent" to USER_AGENT,
             "fnc-app-type" to "android",
@@ -489,7 +705,7 @@ class GacConnectNativeClient(private val context: Context) {
             headers["Authorization"] = authorization
         }
         headers["sig"] = signHeaders(headers, sealed.wrapperJson, MAIN_FIELDS, mat.mainHmac)
-        return postGateway(cfg.mainHost, "/gateway/v1$path", sealed.wrapperJson, headers, mat.mainPrivate)
+        return postGateway(cfg.mainHost, "/gateway/v1$path", sealed.wrapperJson, headers, mat.main.privateKey)
     }
 
     private fun iovCall(
@@ -497,11 +713,14 @@ class GacConnectNativeClient(private val context: Context) {
         path: String,
         body: Map<String, Any?>,
         token: String? = null,
-        sensitiveVin: String? = null
+        sensitiveVin: String? = null,
+        isCommand: Boolean = false
     ): JSONObject {
-        val mat = loadMaterial()
-        val cfg = getRegion(regionCode)
-        val sealed = encryptEnvelope(body, mat.iovPublic, 32)
+        val cfg = getRegionInfo(regionCode)
+        val mat = loadMaterial(cfg.profile)
+        val iovAppId = if (cfg.profile == "uk") "3" else "2"
+        val keySize = if (cfg.profile == "uk") 24 else 32
+        val sealed = encryptEnvelope(body, mat.iovResponse.publicKey, keySize)
         val headers = linkedMapOf(
             "user-agent" to USER_AGENT,
             "fnc-app-type" to "android",
@@ -510,7 +729,7 @@ class GacConnectNativeClient(private val context: Context) {
             "fnc-request-id" to requestId(),
             "content-type" to "application/json; charset=utf-8",
             "fnc-version" to IOV_VERSION,
-            "fnc-app-id" to IOV_APP_ID,
+            "fnc-app-id" to iovAppId,
             "fnc-timestamp" to nowMsStr(),
             "fnc-icv-timezone" to cfg.tz
         )
@@ -522,46 +741,96 @@ class GacConnectNativeClient(private val context: Context) {
             headers["fnc-sensitive-fields"] = "vin"
         }
         headers["sig"] = signHeaders(headers, sealed.wrapperJson, IOV_FIELDS, mat.iovHmac)
-        return postGateway(cfg.iovHost, "/gateway$path", sealed.wrapperJson, headers, mat.iovPrivate)
+        return postGateway(
+            cfg.iovHost,
+            "/gateway$path",
+            sealed.wrapperJson,
+            headers,
+            mat.iovResponse.privateKey,
+            isCommand = isCommand
+        )
     }
 
-    // ==================== Session Persistence & Rotation ====================
+    // ==================== Session Persistence, Compare-and-Swap & Token Validation ====================
+
+    private fun credentialPair(s: JSONObject): Pair<String, String> =
+        s.optString("token", "") to s.optString("refreshToken", "")
+
+    private fun isCompleteIovTokens(d: JSONObject?): Boolean {
+        if (d == null) return false
+        val tok = d.optString("token", "").trim()
+        val ref = d.optString("refreshToken", "").trim()
+        val exp = d.optLong("expireTime", 0L)
+        val rexp = d.optLong("rexpireTime", 0L)
+        return tok.isNotEmpty() && ref.isNotEmpty() && exp > 0L && rexp > 0L
+    }
 
     private fun loadSessionObj(): JSONObject {
-        val raw = sessionPrefs.getString(KEY_SESSION_JSON, null)
-        if (!raw.isNullOrBlank()) {
-            try {
-                return JSONObject(raw)
-            } catch (_: Exception) {}
-        }
-        return JSONObject().apply {
-            put("region", "TH")
-            put("expired", false)
+        synchronized(sessionStoreLock) {
+            val raw = sessionPrefs.getString(KEY_SESSION_JSON, null)
+            if (!raw.isNullOrBlank()) {
+                try {
+                    return JSONObject(raw)
+                } catch (_: Exception) {}
+            }
+            return JSONObject().apply {
+                put("region", "TH")
+                put("expired", false)
+            }
         }
     }
 
     private fun saveSessionObj(obj: JSONObject) {
-        sessionPrefs.edit().putString(KEY_SESSION_JSON, obj.toString()).commit()
+        synchronized(sessionStoreLock) {
+            sessionPrefs.edit().putString(KEY_SESSION_JSON, obj.toString()).commit()
+        }
+    }
+
+    /**
+     * Compare-and-swap save matching wattferry/gac-connect/session.py:
+     * Prevents a background token refresh from overwriting a newer interactive sign-in.
+     * Returns the session now authoritative in storage (either `updated` or the newer saved one).
+     */
+    private fun replaceSessionIfPairMatches(
+        expectedPair: Pair<String, String>?,
+        updated: JSONObject,
+        isSignIn: Boolean = false
+    ): JSONObject {
+        synchronized(sessionStoreLock) {
+            if (!isSignIn && expectedPair != null) {
+                val cur = loadSessionObj()
+                if (credentialPair(cur) != expectedPair) {
+                    Log.i(TAG, "Newer saved credentials replaced stale refresh; adopting newer session")
+                    return cur
+                }
+            }
+            sessionPrefs.edit().putString(KEY_SESSION_JSON, updated.toString()).commit()
+            return updated
+        }
     }
 
     fun clearSession() {
         pendingCaptcha = null
         verifyCodeTicket = null
-        sessionPrefs.edit()
-            .remove(KEY_SESSION_JSON)
-            .remove("pending_verify_ticket")
-            .remove("pending_verify_region")
-            .remove("pending_verify_mobile")
-            .remove("pending_verify_saved_ms")
-            .commit()
+        synchronized(sessionStoreLock) {
+            sessionPrefs.edit()
+                .remove(KEY_SESSION_JSON)
+                .remove("pending_verify_ticket")
+                .remove("pending_verify_region")
+                .remove("pending_verify_mobile")
+                .remove("pending_verify_saved_ms")
+                .commit()
+        }
     }
 
     fun selectVin(vin: String) {
         val clean = vin.trim()
         if (clean.isBlank()) return
-        val s = loadSessionObj()
-        s.put("vin", clean)
-        saveSessionObj(s)
+        synchronized(sessionStoreLock) {
+            val s = loadSessionObj()
+            s.put("vin", clean)
+            saveSessionObj(s)
+        }
     }
 
     fun isAuthenticated(): Boolean {
@@ -574,8 +843,7 @@ class GacConnectNativeClient(private val context: Context) {
 
     fun getSessionStatusJson(): String {
         val s = loadSessionObj()
-        val regionCode = s.optString("region", "TH")
-        val cfg = getRegion(regionCode)
+        val cfg = getRegionInfo(s.optString("region", "TH"))
         val now = System.currentTimeMillis()
         val exp = s.optLong("expireTime", 0L)
         val rexp = s.optLong("rexpireTime", 0L)
@@ -586,6 +854,7 @@ class GacConnectNativeClient(private val context: Context) {
             put("telCode", cfg.tel)
             put("mainHost", cfg.mainHost)
             put("iovHost", cfg.iovHost)
+            put("profile", cfg.profile)
             put("mobile", s.optString("mobile", ""))
             put("vin", s.optString("vin", ""))
             put("accessValid", s.optString("token", "").isNotBlank() && exp > now + 5000L)
@@ -598,40 +867,58 @@ class GacConnectNativeClient(private val context: Context) {
     private fun isSuccess(resp: JSONObject): Boolean = resp.optBoolean("success", false)
 
     private fun extractMsg(resp: JSONObject): String {
-        val m = resp.optString("msg", "")
-        if (m.isNotBlank()) return m
-        val c = resp.opt("code")?.toString() ?: ""
-        return if (c.isNotBlank()) "code $c" else "Unknown GAC response"
+        val m = resp.optString("msg", "").trim()
+        if (m.isNotEmpty()) return m
+        val c = safeResultCode(resp.opt("code")) ?: ""
+        return if (c.isNotEmpty()) "code $c" else "Unknown GAC response"
     }
 
+    /**
+     * Exact parity with wattferry/gac-connect/phone.py `local_mobile`.
+     */
     private fun localMobile(raw: String, countryTel: String): String {
         val compact = raw.replace(Regex("""[\s()\-]"""), "")
         if (!compact.matches(Regex("""^(?:\+|00)?[0-9]+$"""))) {
-            throw IllegalArgumentException("กรุณากรอกเบอร์มือถือเป็นตัวเลขเท่านั้น เช่น 0812345678")
+            throw GacLoginException("กรุณากรอกเบอร์มือถือเป็นตัวเลขเท่านั้น เช่น 0812345678")
         }
         var digits = compact
         val prefix = countryTel.removePrefix("+")
         if (compact.startsWith("+") || compact.startsWith("00")) {
             digits = if (compact.startsWith("+")) compact.substring(1) else compact.substring(2)
             if (!digits.startsWith(prefix)) {
-                throw IllegalArgumentException("รหัสประเทศในเบอร์โทรไม่ตรงกับภูมิภาค ($countryTel)")
+                throw GacLoginException("รหัสประเทศในเบอร์โทรไม่ตรงกับภูมิภาคที่เลือก ($countryTel)")
             }
             digits = digits.substring(prefix.length)
-        } else if (digits.startsWith(prefix) && digits.length > 9) {
-            digits = digits.substring(prefix.length)
+        } else if (countryTel == "+66" && digits.startsWith("66") && digits.length == 11) {
+            digits = digits.substring(2)
         }
         digits = digits.trimStart('0')
-        if (digits.length < 6) {
-            throw IllegalArgumentException("เบอร์มือถือไม่ครบถ้วน")
+        if (digits.isEmpty()) {
+            throw GacLoginException("เบอร์มือถือว่างเปล่า กรุณากรอกให้ครบถ้วน")
         }
         return digits
     }
 
-    // ==================== 3-Step Interactive Captcha + SMS Login ====================
+    // ==================== 3-Step Interactive Captcha + SMS Login (PuzzleSession Parity) ====================
+
+    private fun captchaJsonFromPending(cap: PendingCaptcha, cfg: RegionConfig): JSONObject {
+        return JSONObject().apply {
+            put("ok", true)
+            put("region", cfg.code)
+            put("mainHost", cfg.mainHost)
+            put("iovHost", cfg.iovHost)
+            put("background", cap.background)
+            put("piece", cap.piece)
+            put("width", 310)
+            put("height", 155)
+            put("pieceWidth", 47)
+            put("maxX", 263)
+        }
+    }
 
     fun startCaptcha(regionCode: String): JSONObject {
         return try {
-            val cfg = getRegion(regionCode)
+            val cfg = getRegionInfo(regionCode)
             val resp = mainCall(cfg.code, "/support/api/captcha/v1/get/sec", mapOf("captchaType" to "blockPuzzle"))
             if (!isSuccess(resp)) {
                 return JSONObject().apply {
@@ -640,7 +927,7 @@ class GacConnectNativeClient(private val context: Context) {
                 }
             }
             val data = resp.optJSONObject("data")
-                ?: throw IllegalStateException("GAC captcha response ไม่มี data")
+                ?: throw GacNetworkOrResponseException("GAC captcha response ไม่มี data")
             val cap = PendingCaptcha(
                 region = cfg.code,
                 token = data.getString("token"),
@@ -649,17 +936,12 @@ class GacConnectNativeClient(private val context: Context) {
                 piece = data.getString("jigsawImageBase64")
             )
             pendingCaptcha = cap
+            captchaJsonFromPending(cap, cfg)
+        } catch (e: GacRateLimitedException) {
             JSONObject().apply {
-                put("ok", true)
-                put("region", cfg.code)
-                put("mainHost", cfg.mainHost)
-                put("iovHost", cfg.iovHost)
-                put("background", cap.background)
-                put("piece", cap.piece)
-                put("width", 310)
-                put("height", 155)
-                put("pieceWidth", 47)
-                put("maxX", 263)
+                put("ok", false)
+                put("retryAfterSec", e.retryAfterSec)
+                put("error", e.message)
             }
         } catch (e: Exception) {
             Log.e(TAG, "startCaptcha failed", e)
@@ -670,21 +952,30 @@ class GacConnectNativeClient(private val context: Context) {
         }
     }
 
+    private fun tryFetchFreshCaptchaForRetry(cfg: RegionConfig): JSONObject? {
+        val next = startCaptcha(cfg.code)
+        return if (next.optBoolean("ok", false)) next else null
+    }
+
     fun requestSms(regionCode: String, mobileRaw: String, xOffset: Int): JSONObject {
+        val cfg = getRegionInfo(regionCode.ifBlank { pendingCaptcha?.region ?: "TH" })
         return try {
             val cap = pendingCaptcha
-                ?: return JSONObject().apply {
-                    put("ok", false)
-                    put("retryPuzzle", true)
-                    put("error", "กรุณากดโหลดภาพจิ๊กซอว์ Captcha ก่อน")
+                ?: run {
+                    val fresh = tryFetchFreshCaptchaForRetry(cfg)
+                    return JSONObject().apply {
+                        put("ok", false)
+                        put("retryPuzzle", true)
+                        if (fresh != null) put("newCaptcha", fresh)
+                        put("error", "กรุณาเลื่อนภาพจิ๊กซอว์ชุดใหม่ให้ตรงช่องว่าง แล้วกดส่ง OTP")
+                    }
                 }
-            val cfg = getRegion(regionCode.ifBlank { cap.region })
             val mobile = localMobile(mobileRaw, cfg.tel)
             val clampedX = xOffset.coerceIn(0, 263)
 
             val pointJsonPlain = "{\"x\":$clampedX,\"y\":5}"
-            val pointEnc = encryptCaptchaValue(cap.secretKey, pointJsonPlain)
-            val ticketEnc = encryptCaptchaValue(cap.secretKey, "${cap.token}---$pointJsonPlain")
+            val pointEnc = encryptCaptchaValue(cap.secretKey, pointJsonPlain, cfg.profile)
+            val ticketEnc = encryptCaptchaValue(cap.secretKey, "${cap.token}---$pointJsonPlain", cfg.profile)
 
             // Step A: Verify puzzle position
             val checkResp = mainCall(
@@ -697,10 +988,12 @@ class GacConnectNativeClient(private val context: Context) {
                 )
             )
             if (!isSuccess(checkResp)) {
+                val fresh = tryFetchFreshCaptchaForRetry(cfg)
                 return JSONObject().apply {
                     put("ok", false)
                     put("retryPuzzle", true)
-                    put("error", "ตำแหน่งจิ๊กซอว์ยังไม่ตรง (${extractMsg(checkResp)}) กรุณาโหลดภาพใหม่แล้วลองอีกครั้ง")
+                    if (fresh != null) put("newCaptcha", fresh)
+                    put("error", "ตำแหน่งจิ๊กซอว์ยังไม่ตรง (${extractMsg(checkResp)}) — โหลดภาพชุดใหม่ให้แล้ว")
                 }
             }
 
@@ -720,11 +1013,25 @@ class GacConnectNativeClient(private val context: Context) {
                     "sendType" to null
                 )
             )
+            val smsCode = safeResultCode(smsResp.opt("code"))
             val smsData = smsResp.optJSONObject("data")
             val vTicket = smsData?.optString("verifyCodeTicket", "") ?: ""
             if (!isSuccess(smsResp) || vTicket.isBlank()) {
+                // If GAC refused due to expired/invalid captcha ticket (6110/6111), refresh puzzle like PuzzleSession
+                if (smsCode in CAPTCHA_ERROR_CODES) {
+                    val fresh = tryFetchFreshCaptchaForRetry(cfg)
+                    return JSONObject().apply {
+                        put("ok", false)
+                        put("retryPuzzle", true)
+                        if (fresh != null) put("newCaptcha", fresh)
+                        put("error", "ตั๋ว Captcha หมดอายุหรือไม่ถูกต้อง ($smsCode) — โหลดภาพชุดใหม่ให้แล้ว")
+                    }
+                }
+                // Otherwise it is a LoginError (e.g. phone not registered in this region): keep state clear
                 return JSONObject().apply {
                     put("ok", false)
+                    put("retryPuzzle", false)
+                    put("loginRefused", true)
                     put("error", "ส่งรหัส SMS OTP ไม่สำเร็จ: ${extractMsg(smsResp)}")
                 }
             }
@@ -739,6 +1046,18 @@ class GacConnectNativeClient(private val context: Context) {
                 put("ok", true)
                 put("region", cfg.code)
                 put("message", "ตรวจสอบจิ๊กซอว์ผ่านแล้ว! GAC ส่งรหัส OTP ไปยัง ${cfg.tel} $mobile เรียบร้อย")
+            }
+        } catch (e: GacRateLimitedException) {
+            JSONObject().apply {
+                put("ok", false)
+                put("retryAfterSec", e.retryAfterSec)
+                put("error", e.message)
+            }
+        } catch (e: GacLoginException) {
+            JSONObject().apply {
+                put("ok", false)
+                put("loginRefused", true)
+                put("error", e.message ?: "ข้อมูลเบอร์โทรไม่ถูกต้อง")
             }
         } catch (e: Exception) {
             Log.e(TAG, "requestSms failed", e)
@@ -760,7 +1079,7 @@ class GacConnectNativeClient(private val context: Context) {
                     put("ok", false)
                     put("error", "กรุณายืนยันจิ๊กซอว์และขอรับรหัส SMS OTP ก่อน")
                 }
-            val cfg = getRegion(regionCode)
+            val cfg = getRegionInfo(regionCode)
             val mobile = localMobile(mobileRaw, cfg.tel)
             val code = codeRaw.trim()
             if (code.length < 4) {
@@ -802,37 +1121,28 @@ class GacConnectNativeClient(private val context: Context) {
                 put("expired", false)
             }
 
-            // 2. Exchange mainToken -> SSO ticket -> IoV session
+            // 2. Exchange mainToken -> SSO ticket -> IoV session (validates complete token pair)
             establishIovSession(cfg.code, session)
 
-            // 3. Rotate account token once (keeps session alive even if user re-signs official AION app)
+            // 3. Persist new sign-in session unconditionally (sign_in = true)
+            replaceSessionIfPairMatches(null, session, isSignIn = true)
+
+            // 4. Best-effort account token rotation (so later phone-app sign-in won't kill IoV session)
             try {
-                if (session.optString("mainRefreshToken", "").isNotBlank()) {
-                    val rot = mainCall(
-                        cfg.code,
-                        "/iam/api/user/token/refresh/sec",
-                        mapOf("refreshToken" to session.optString("mainRefreshToken", "")),
-                        authorization = session.optString("mainToken", "")
-                    )
-                    val rd = rot.optJSONObject("data")
-                    if (isSuccess(rot) && rd != null && rd.optString("token", "").isNotBlank()) {
-                        session.put("mainToken", rd.getString("token"))
-                        if (rd.optString("refreshToken", "").isNotBlank()) {
-                            session.put("mainRefreshToken", rd.getString("refreshToken"))
-                        }
-                    }
+                if (refreshAccountToken(session, expectedPair = credentialPair(session))) {
+                    // Updated session already persisted inside refreshAccountToken
                 }
             } catch (e: Exception) {
-                Log.w(TAG, "Best-effort main token rotation skipped: ${e.message}")
+                Log.w(TAG, "Best-effort account token rotation skipped: ${e.message}")
             }
 
-            // 4. Fetch bound vehicles automatically
+            // 5. Fetch bound vehicles automatically using accountCall
+            val latestSession = loadSessionObj()
             var vehicles = JSONArray()
             try {
-                val vehRes = listVehiclesInternal(cfg.code, session.optString("mainToken", ""))
-                vehicles = vehRes
-                session.put("vehicles", vehicles)
-                if (vehicles.length() > 0 && session.optString("vin", "").isBlank()) {
+                vehicles = listVehiclesInternal(cfg.code, latestSession)
+                latestSession.put("vehicles", vehicles)
+                if (vehicles.length() > 0 && latestSession.optString("vin", "").isBlank()) {
                     var picked = vehicles.getJSONObject(0)
                     for (i in 0 until vehicles.length()) {
                         if (vehicles.getJSONObject(i).optBoolean("isDefault", false)) {
@@ -840,13 +1150,13 @@ class GacConnectNativeClient(private val context: Context) {
                             break
                         }
                     }
-                    session.put("vin", picked.optString("vin", ""))
+                    latestSession.put("vin", picked.optString("vin", ""))
                 }
+                replaceSessionIfPairMatches(credentialPair(latestSession), latestSession, isSignIn = true)
             } catch (e: Exception) {
                 Log.w(TAG, "Initial vehicle list failed: ${e.message}")
             }
 
-            saveSessionObj(session)
             verifyCodeTicket = null
             pendingCaptcha = null
             sessionPrefs.edit()
@@ -859,10 +1169,16 @@ class GacConnectNativeClient(private val context: Context) {
             JSONObject().apply {
                 put("ok", true)
                 put("region", cfg.code)
-                put("mobile", session.optString("mobile", ""))
-                put("vin", session.optString("vin", ""))
+                put("mobile", latestSession.optString("mobile", ""))
+                put("vin", latestSession.optString("vin", ""))
                 put("vehicles", vehicles)
                 put("message", "ล็อกอิน GAC International (${cfg.code}) สำเร็จ! พบรถ ${vehicles.length()} คัน")
+            }
+        } catch (e: GacRateLimitedException) {
+            JSONObject().apply {
+                put("ok", false)
+                put("retryAfterSec", e.retryAfterSec)
+                put("error", e.message)
             }
         } catch (e: Exception) {
             Log.e(TAG, "loginSms failed", e)
@@ -875,7 +1191,7 @@ class GacConnectNativeClient(private val context: Context) {
 
     private fun establishIovSession(regionCode: String, session: JSONObject) {
         val mainToken = session.optString("mainToken", "")
-        if (mainToken.isBlank()) throw IllegalStateException("ไม่มี Account Token")
+        if (mainToken.isBlank()) throw GacLoginException("ไม่มี Account Token")
 
         val ssoTicketResp = mainCall(
             regionCode,
@@ -890,30 +1206,100 @@ class GacConnectNativeClient(private val context: Context) {
             else -> ""
         }
         if (!isSuccess(ssoTicketResp) || ticket.isBlank()) {
-            throw IllegalStateException("แลก SSO Ticket ไม่สำเร็จ: ${extractMsg(ssoTicketResp)}")
+            val code = safeResultCode(ssoTicketResp.opt("code"))
+            throw GacLoginException("แลก SSO Ticket ไม่สำเร็จ: ${extractMsg(ssoTicketResp)}", code)
         }
 
         val iovResp = iovCall(regionCode, "/sso/login", mapOf("ticket" to ticket))
         val d = iovResp.optJSONObject("data")
-        val iovTok = d?.optString("token", "") ?: ""
-        val iovRef = d?.optString("refreshToken", "") ?: ""
-        val exp = d?.optLong("expireTime", 0L) ?: 0L
-        val rexp = d?.optLong("rexpireTime", 0L) ?: 0L
-        if (iovResp.optBoolean("success", true) == false || iovTok.isBlank() || iovRef.isBlank() || exp <= 0L) {
-            throw IllegalStateException("เปิดเซสชัน IoV รถยนต์ไม่สำเร็จ: ${extractMsg(iovResp)}")
+        val explicitlyFalse = iovResp.has("success") && !iovResp.optBoolean("success", true)
+        if (explicitlyFalse || !isCompleteIovTokens(d)) {
+            val code = safeResultCode(iovResp.opt("code"))
+            throw GacLoginException("เปิดเซสชัน IoV รถยนต์ไม่สำเร็จ: ${extractMsg(iovResp)}", code)
         }
-        session.put("token", iovTok)
-        session.put("refreshToken", iovRef)
-        session.put("expireTime", exp)
-        session.put("rexpireTime", rexp)
+        session.put("token", d!!.getString("token"))
+        session.put("refreshToken", d.getString("refreshToken"))
+        session.put("expireTime", d.getLong("expireTime"))
+        session.put("rexpireTime", d.getLong("rexpireTime"))
         session.put("expired", false)
     }
 
+    private fun refreshAccountToken(session: JSONObject, expectedPair: Pair<String, String>?): Boolean {
+        val region = session.optString("region", "TH")
+        val mainTok = session.optString("mainToken", "")
+        val mainRef = session.optString("mainRefreshToken", "")
+        if (mainTok.isBlank() || mainRef.isBlank()) return false
+
+        val resp = mainCall(
+            region,
+            "/iam/api/user/token/refresh/sec",
+            mapOf("refreshToken" to mainRef),
+            authorization = mainTok
+        )
+        val d = resp.optJSONObject("data")
+        val newMainTok = d?.optString("token", "")?.trim().orEmpty()
+        if (!isSuccess(resp) || newMainTok.isEmpty()) {
+            Log.i(TAG, "Account token refresh refused (code ${safeResultCode(resp.opt("code"))})")
+            return false
+        }
+        val newMainRef = d?.optString("refreshToken", "")?.trim().takeUnless { it.isNullOrEmpty() } ?: mainRef
+        session.put("mainToken", newMainTok)
+        session.put("mainRefreshToken", newMainRef)
+        replaceSessionIfPairMatches(expectedPair, session, isSignIn = false)
+        return true
+    }
+
+    private fun accountCall(regionCode: String, path: String, body: Map<String, Any?>, session: JSONObject): JSONObject {
+        val expectedPair = credentialPair(session)
+        var resp = mainCall(regionCode, path, body, authorization = session.optString("mainToken", ""))
+        val code = safeResultCode(resp.opt("code"))
+        // 4402/4421: expired account token -> refresh once and retry.
+        // 4423: signed in on another phone -> NEVER refresh (don't steal session).
+        if (code in ACCOUNT_TOKEN_EXPIRED && session.optString("mainRefreshToken", "").isNotBlank()) {
+            if (refreshAccountToken(session, expectedPair)) {
+                resp = mainCall(regionCode, path, body, authorization = session.optString("mainToken", ""))
+            }
+        }
+        return resp
+    }
+
+    private fun renewFromAccount(session: JSONObject, expectedPair: Pair<String, String>): Boolean {
+        val region = session.optString("region", "TH")
+        if (session.optString("mainToken", "").isBlank() || session.optString("mainRefreshToken", "").isBlank()) {
+            return false
+        }
+        for (attempt in 0..1) {
+            try {
+                establishIovSession(region, session)
+                replaceSessionIfPairMatches(expectedPair, session, isSignIn = false)
+                Log.i(TAG, "Renewed IoV session from saved account session")
+                return true
+            } catch (e: GacLoginException) {
+                if (e.code == ACCOUNT_SIGNED_IN_ELSEWHERE) {
+                    return false
+                }
+                if (attempt == 0) {
+                    // Network/rate-limit errors propagate out so we don't wipe credentials while offline
+                    if (!refreshAccountToken(session, expectedPair)) return false
+                } else {
+                    return false
+                }
+            }
+        }
+        return false
+    }
+
+    /**
+     * Exact parity with wattferry/gac-connect/client.py `_ensure_token` & `_refresh`:
+     * - Transient network/timeout/HTTP 5xx/429 errors NEVER wipe or expire the saved session!
+     * - Only `rexpireTime <= now` or `ACCOUNT.0015` triggers `renewFromAccount()`.
+     * - Only explicit auth rejection marks `expired = true` via compare-and-swap.
+     */
     private fun ensureIovToken(staleToken: String? = null): JSONObject {
         synchronized(refreshLock) {
             val s = loadSessionObj()
             if (s.optBoolean("expired", false)) {
-                throw IllegalStateException("Session หมดอายุแล้ว กรุณาล็อกอินใหม่")
+                throw GacAuthExpiredException("Session หมดอายุแล้ว กรุณาล็อกอินใหม่")
             }
             val now = System.currentTimeMillis()
             val curTok = s.optString("token", "")
@@ -922,75 +1308,73 @@ class GacConnectNativeClient(private val context: Context) {
             if (staleToken == null && accessValid) return s
             if (staleToken != null && curTok != staleToken && accessValid) return s
 
+            val expectedPair = credentialPair(s)
             val region = s.optString("region", "TH")
             val refTok = s.optString("refreshToken", "")
             val rexp = s.optLong("rexpireTime", 0L)
-            if (refTok.isNotBlank() && rexp > now) {
-                try {
-                    val resp = iovCall(region, "/refresh/token", mapOf("refreshToken" to refTok))
-                    val code = resp.optString("code", "")
-                    val d = resp.optJSONObject("data")
-                    val nt = d?.optString("token", "") ?: ""
-                    val nr = d?.optString("refreshToken", "") ?: ""
-                    val ne = d?.optLong("expireTime", 0L) ?: 0L
-                    val nre = d?.optLong("rexpireTime", 0L) ?: 0L
-                    if (code != "ACCOUNT.0015" && nt.isNotBlank() && nr.isNotBlank() && ne > 0L) {
-                        s.put("token", nt)
-                        s.put("refreshToken", nr)
-                        s.put("expireTime", ne)
-                        s.put("rexpireTime", nre)
-                        s.put("expired", false)
-                        saveSessionObj(s)
-                        return s
-                    }
-                } catch (e: Exception) {
-                    Log.w(TAG, "IoV refresh failed, attempting account SSO renewal: ${e.message}")
-                }
-            }
 
-            // Fallback: renew IoV session from saved mainToken
-            for (attempt in 0..1) {
-                try {
-                    establishIovSession(region, s)
-                    saveSessionObj(s)
-                    return s
-                } catch (e: Exception) {
-                    if (attempt == 0 && s.optString("mainRefreshToken", "").isNotBlank()) {
-                        try {
-                            val rot = mainCall(
-                                region,
-                                "/iam/api/user/token/refresh/sec",
-                                mapOf("refreshToken" to s.optString("mainRefreshToken", "")),
-                                authorization = s.optString("mainToken", "")
-                            )
-                            val rd = rot.optJSONObject("data")
-                            if (isSuccess(rot) && rd != null && rd.optString("token", "").isNotBlank()) {
-                                s.put("mainToken", rd.getString("token"))
-                                if (rd.optString("refreshToken", "").isNotBlank()) {
-                                    s.put("mainRefreshToken", rd.getString("refreshToken"))
-                                }
-                                saveSessionObj(s)
-                                continue
-                            }
-                        } catch (_: Exception) {}
-                    }
+            try {
+                if (refTok.isBlank() || rexp <= now) {
+                    throw GacAuthExpiredException("Refresh token หมดอายุแล้ว")
                 }
+                val resp = iovCall(region, "/refresh/token", mapOf("refreshToken" to refTok))
+                val code = safeResultCode(resp.opt("code"))
+                if (code == ERR_REFRESH_SPENT) {
+                    throw GacAuthExpiredException("Refresh token ถูกใช้งานแล้วหรือถูกออกจากระบบจากเครื่องอื่น")
+                }
+                if (resp.has("success") && !resp.optBoolean("success", true)) {
+                    throw GacNetworkOrResponseException("GAC ปฏิเสธการต่ออายุ Token (code $code) — คงเซสชันเดิมไว้")
+                }
+                val d = resp.optJSONObject("data")
+                if (!isCompleteIovTokens(d)) {
+                    throw GacNetworkOrResponseException("คำตอบต่ออายุ Token ไม่สมบูรณ์ — คงเซสชันเดิมไว้")
+                }
+                s.put("token", d!!.getString("token"))
+                s.put("refreshToken", d.getString("refreshToken"))
+                s.put("expireTime", d.getLong("expireTime"))
+                s.put("rexpireTime", d.getLong("rexpireTime"))
+                s.put("expired", false)
+                return replaceSessionIfPairMatches(expectedPair, s, isSignIn = false)
+            } catch (e: GacAuthExpiredException) {
+                if (renewFromAccount(s, expectedPair)) {
+                    return loadSessionObj()
+                }
+                // Only mark expired after definite auth rejection (never on network/rate-limit error)
+                val dead = JSONObject(s.toString()).apply {
+                    put("token", "")
+                    put("refreshToken", "")
+                    remove("expireTime")
+                    remove("rexpireTime")
+                    put("expired", true)
+                }
+                val settled = replaceSessionIfPairMatches(expectedPair, dead, isSignIn = false)
+                if (!settled.optBoolean("expired", true)) {
+                    return settled
+                }
+                throw GacAuthExpiredException("Session หมดอายุแล้ว กรุณาล็อกอิน GAC ใหม่อีกครั้ง")
             }
-
-            s.put("token", "")
-            s.put("refreshToken", "")
-            s.put("expired", true)
-            saveSessionObj(s)
-            throw IllegalStateException("Session หมดอายุแล้ว กรุณาล็อกอิน GAC ใหม่อีกครั้ง")
         }
     }
 
-    // ==================== Vehicle List & Telemetry ====================
+    // ==================== Vehicle List & Telemetry (models.py v0.5.0 Parity) ====================
 
-    private fun listVehiclesInternal(regionCode: String, mainToken: String): JSONArray {
-        val resp = mainCall(regionCode, "/icv/api/my-vehicle/list/sec", emptyMap(), authorization = mainToken)
+    private fun listVehiclesInternal(regionCode: String, session: JSONObject): JSONArray {
+        val resp = accountCall(regionCode, "/icv/api/my-vehicle/list/sec", emptyMap(), session)
+        val code = safeResultCode(resp.opt("code"))
         if (!isSuccess(resp)) {
-            throw IllegalStateException("ดึงรายชื่อรถไม่สำเร็จ: ${extractMsg(resp)}")
+            if (code == ACCOUNT_SIGNED_IN_ELSEWHERE) {
+                throw GacAccountSessionEndedException(
+                    "บัญชี GAC ถูกล็อกอินบนมือถือเครื่องอื่น (4423) — ข้อมูลสถานะรถยังคงใช้งานต่อได้",
+                    code
+                )
+            }
+            if (code in ACCOUNT_TOKEN_EXPIRED) {
+                throw GacAccountSessionEndedException(
+                    "Account session หมดอายุ (code $code) — ข้อมูลสถานะรถยังคงใช้งานต่อได้",
+                    code
+                )
+            }
+            throw GacNetworkOrResponseException("ดึงรายชื่อรถไม่สำเร็จ: ${extractMsg(resp)}")
         }
         val d = resp.optJSONObject("data") ?: JSONObject()
         val list = JSONArray()
@@ -1001,10 +1385,11 @@ class GacConnectNativeClient(private val context: Context) {
                 val rec = arr.optJSONObject(i) ?: continue
                 val vin = rec.optString("vin", rec.optString("vinCode", "")).trim()
                 if (vin.isBlank() || !seenVins.add(vin)) continue
+                val rawModel = rec.optString("vehStyleName", rec.optString("vehicleType", "AION"))
                 list.put(JSONObject().apply {
                     put("vin", vin)
                     put("plate", rec.optString("plateNo", ""))
-                    put("model", rec.optString("vehStyleName", rec.optString("vehicleType", "AION")))
+                    put("model", resolveModelName(rawModel))
                     put("color", rec.optString("vehicleColor", ""))
                     put("imgUrl", rec.optString("vehicleImg", rec.optString("modelImgUrl", "")))
                     put("isDefault", rec.optBoolean("defaultFlag", false))
@@ -1018,19 +1403,18 @@ class GacConnectNativeClient(private val context: Context) {
         return try {
             val s = loadSessionObj()
             val region = s.optString("region", "TH")
-            val mainToken = s.optString("mainToken", "")
-            if (mainToken.isBlank()) {
+            if (s.optString("mainToken", "").isBlank()) {
                 return JSONObject().apply {
                     put("ok", false)
                     put("error", "ยังไม่ได้ล็อกอิน GAC Cloud")
                 }
             }
-            val arr = listVehiclesInternal(region, mainToken)
+            val arr = listVehiclesInternal(region, s)
             s.put("vehicles", arr)
             if (arr.length() > 0 && s.optString("vin", "").isBlank()) {
                 s.put("vin", arr.getJSONObject(0).optString("vin", ""))
             }
-            saveSessionObj(s)
+            replaceSessionIfPairMatches(credentialPair(s), s, isSignIn = false)
             JSONObject().apply {
                 put("ok", true)
                 put("vehicles", arr)
@@ -1048,7 +1432,7 @@ class GacConnectNativeClient(private val context: Context) {
         var region = s.optString("region", "TH")
         var usedTok = s.optString("token", "")
         var resp = iovCall(region, path, body, token = usedTok, sensitiveVin = vin)
-        if (resp.optString("code", "") == "SDK.GATE.0007") {
+        if (safeResultCode(resp.opt("code")) == ERR_TOKEN_INVALID) {
             s = ensureIovToken(staleToken = usedTok)
             region = s.optString("region", "TH")
             usedTok = s.optString("token", "")
@@ -1062,18 +1446,38 @@ class GacConnectNativeClient(private val context: Context) {
         return if (arr.length() > 0) arr.optJSONObject(0) ?: JSONObject() else JSONObject()
     }
 
-    private fun validFlag(obj: JSONObject, flagKey: String): Boolean {
+    private fun optFiniteDouble(obj: JSONObject, key: String): Double? {
+        if (!obj.has(key) || obj.isNull(key)) return null
+        val v = obj.opt(key)
+        if (v is Boolean) return null
+        val d = when (v) {
+            is Number -> v.toDouble()
+            is String -> v.toDoubleOrNull() ?: Double.NaN
+            else -> Double.NaN
+        }
+        return if (d.isFinite()) d else null
+    }
+
+    private fun optExactInt(obj: JSONObject, key: String): Int? {
+        val d = optFiniteDouble(obj, key) ?: return null
+        return if (d == Math.rint(d)) d.toInt() else null
+    }
+
+    /** False ONLY for explicit false / 0; missing or other values do not hide a reading (`models.py::_not_invalid`). */
+    private fun notInvalid(obj: JSONObject, flagKey: String): Boolean {
         if (!obj.has(flagKey) || obj.isNull(flagKey)) return true
         val v = obj.opt(flagKey)
         if (v is Boolean) return v
-        if (v is Number) return v.toInt() != 0
+        if (v is Number) return v.toDouble() != 0.0
         return true
     }
 
-    private fun optFiniteDouble(obj: JSONObject, key: String): Double? {
-        if (!obj.has(key) || obj.isNull(key)) return null
-        val v = obj.optDouble(key, Double.NaN)
-        return if (v.isFinite()) v else null
+    /** True if missing, else explicit true / 1 (`models.py::_enabled`). */
+    private fun enabledFlag(obj: JSONObject, flagKey: String): Boolean {
+        if (!obj.has(flagKey) || obj.isNull(flagKey)) return true
+        val v = obj.opt(flagKey)
+        if (v is Boolean) return v
+        return optExactInt(obj, flagKey) == 1
     }
 
     private fun anyOpen(res: JSONObject, arrayKey: String, subKey: String): Boolean? {
@@ -1082,14 +1486,50 @@ class GacConnectNativeClient(private val context: Context) {
         var allZero = true
         for (i in 0 until arr.length()) {
             val item = arr.optJSONObject(i) ?: continue
-            if (!validFlag(item, "${subKey}Flag")) continue
-            val mode = if (item.has(subKey) && !item.isNull(subKey)) item.optInt(subKey, -1) else -1
-            if (mode < 0) continue
+            if (!notInvalid(item, "${subKey}Flag")) continue
+            val mode = optExactInt(item, subKey) ?: continue
             anyFound = true
             if (mode > 0) return true
             if (mode != 0) allZero = false
         }
         return if (anyFound && allZero) false else null
+    }
+
+    private fun decodeDoorLocks(doorsArr: JSONArray?, modelName: String?): Boolean? {
+        if (doorsArr == null || doorsArr.length() == 0) return null
+        val byDoor = HashMap<Int, Int?>()
+        val codes = ArrayList<Int?>()
+        var validFourNumbers = doorsArr.length() == 4
+        for (i in 0 until doorsArr.length()) {
+            val dObj = doorsArr.optJSONObject(i)
+            val lockCode = dObj?.let { optExactInt(it, "lock") }
+            codes.add(lockCode)
+            val doorNum = dObj?.let { optExactInt(it, "door") }
+            if (doorNum == null || doorNum !in 1..4 || byDoor.containsKey(doorNum)) {
+                validFourNumbers = false
+            } else {
+                byDoor[doorNum] = lockCode
+            }
+        }
+        if (codes.any { it == 1 }) return false
+        if (!validFourNumbers || byDoor.size != 4) return null
+        if (codes.all { it == 0 }) return true
+        val normModel = (modelName ?: "").trim().lowercase(Locale.US)
+        if (normModel == "aion ut" || normModel.startsWith("aion ut ")) {
+            if (byDoor[1] == 0 && byDoor[2] == 0 && byDoor[3] == -1 && byDoor[4] == -1) return true
+        }
+        return null
+    }
+
+    private fun resolveActiveModelName(session: JSONObject, vin: String): String? {
+        val arr = session.optJSONArray("vehicles") ?: return null
+        for (i in 0 until arr.length()) {
+            val v = arr.optJSONObject(i) ?: continue
+            if (v.optString("vin", "") == vin) {
+                return v.optString("model", "").takeIf { it.isNotBlank() }
+            }
+        }
+        return null
     }
 
     fun getStatus(vinArg: String?): JSONObject {
@@ -1104,7 +1544,7 @@ class GacConnectNativeClient(private val context: Context) {
             }
             if (vin != s.optString("vin", "")) {
                 s.put("vin", vin)
-                saveSessionObj(s)
+                replaceSessionIfPairMatches(credentialPair(s), s, isSignIn = false)
             }
 
             val resp = iovRead(
@@ -1113,17 +1553,17 @@ class GacConnectNativeClient(private val context: Context) {
                 mapOf("vin" to vin)
             )
             if (resp.has("success") && !resp.optBoolean("success", true)) {
-                val code = resp.opt("code")?.toString() ?: ""
+                val code = safeResultCode(resp.opt("code")) ?: ""
                 return JSONObject().apply {
                     put("ok", false)
                     put("error", "GAC ปฏิเสธการอ่านสถานะรถ (${extractMsg(resp)} / code $code)")
                 }
             }
             val data = resp.optJSONObject("data")
-                ?: throw IllegalStateException("ไม่มี data ในผลลัพธ์สถานะรถ")
+                ?: throw GacNetworkOrResponseException("ไม่มี data ในผลลัพธ์สถานะรถ")
             val resultsArr = data.optJSONArray("results")
             if (resultsArr == null || resultsArr.length() == 0) {
-                throw IllegalStateException("รถยังไม่ได้ส่งรายงานสถานะ (results empty)")
+                throw GacNetworkOrResponseException("รถยังไม่ได้ส่งรายงานสถานะ (results empty)")
             }
             val res = resultsArr.getJSONObject(0)
 
@@ -1135,67 +1575,96 @@ class GacConnectNativeClient(private val context: Context) {
             val pos = firstItem(res, "positionAccessors")
             val air = firstItem(res, "airConditionAccessors")
             val fridge = firstItem(res, "refrigeratorAccessors")
+            val powerAcc = firstItem(res, "powerAccessors")
+            val activeModel = resolveActiveModelName(s, vin)
 
+            // SoC 0..1 -> %
             val rawSoc = optFiniteDouble(drv, "remainElectricityPercentage")
             val socPct = if (rawSoc != null && rawSoc in 0.0..1.0) Math.round(rawSoc * 1000.0) / 10.0 else null
-            val rangeKm = if (validFlag(drv, "remainVoyageCourseFlag")) optFiniteDouble(drv, "remainVoyageCourse") else null
+            val rangeKm = if (notInvalid(drv, "remainVoyageCourseFlag")) {
+                optFiniteDouble(drv, "remainVoyageCourse")?.takeIf { it >= 0.0 }
+            } else null
             val odometerKm = optFiniteDouble(drv, "totalVoyageCourse")?.takeIf { it > 0.0 }
-            val consumptionKwh100 = (
-                optFiniteDouble(drv, "averageEnergyConsumption")
-                    ?: optFiniteDouble(drv, "avgPowerConsumption")
-                    ?: optFiniteDouble(drv, "energyConsumption")
-                )?.takeIf { it in 5.0..60.0 }
 
-            val chgStatus = if (chg.has("chargingStatus") && !chg.isNull("chargingStatus")) chg.optInt("chargingStatus", -1) else -1
-            val isCharging = when (chgStatus) {
+            // Exact wattferry models.py field: averageElectricityConsumption (unit code 0 = kWh/100 km)
+            val consUnit = if (drv.has("electricityConsumptionUnit") && !drv.isNull("electricityConsumptionUnit")) {
+                optExactInt(drv, "electricityConsumptionUnit")
+            } else 0
+            val consumptionKwh100: Double? = when {
+                drv.has("averageElectricityConsumption") -> {
+                    if (consUnit == 0) {
+                        optFiniteDouble(drv, "averageElectricityConsumption")?.takeIf { it in 0.0..200.0 }
+                    } else null
+                }
+                else -> (
+                    optFiniteDouble(drv, "averageEnergyConsumption")
+                        ?: optFiniteDouble(drv, "avgPowerConsumption")
+                        ?: optFiniteDouble(drv, "energyConsumption")
+                    )?.takeIf { it in 0.0..200.0 }
+            }
+
+            // Charging (chargingStatus codes from models.py v0.5.0)
+            val chgStatus = optExactInt(chg, "chargingStatus") ?: -1
+            val isCharging: Boolean? = when (chgStatus) {
                 2 -> true
                 0, 1, 4, 7, 23, 27 -> false
                 else -> null
             }
-            val curA = if (validFlag(chg, "chargingCurrentFlag")) {
-                optFiniteDouble(chg, "chargingCurrent")?.takeIf { it >= 0.0 && it < 1638.0 }
+            val chargeEnded: Boolean? = when (chgStatus) {
+                0, 4, 23 -> true
+                1, 2, 7, 27 -> false
+                else -> null
+            }
+            val chgModeCode = optExactInt(chg, "chargingMode")
+            val chargingMode: String? = when (chgModeCode) {
+                0 -> "free"
+                1 -> "once"
+                2 -> "loop"
+                else -> null
+            }
+            val curA = if (notInvalid(chg, "chargingCurrentFlag")) {
+                optFiniteDouble(chg, "chargingCurrent")?.takeIf { it >= 0.0 && it < CURRENT_UNKNOWN_THRESHOLD }
             } else null
-            val voltV = if (!chg.has("chargingVoltageFlag") || chg.optInt("chargingVoltageFlag", 1) == 1) {
+            val voltV = if (enabledFlag(chg, "chargingVoltageFlag")) {
                 optFiniteDouble(chg, "chargingVoltage")?.takeIf { it > 0.0 }
             } else null
             val powerKw = if (curA != null && voltV != null) Math.round((voltV * curA / 1000.0) * 100.0) / 100.0 else null
-            var estMin = if (validFlag(chg, "estimatedChargedDurationFlag")) {
-                optFiniteDouble(chg, "estimatedChargedDuration")?.toInt()
+            var estMin = if (notInvalid(chg, "estimatedChargedDurationFlag")) {
+                optFiniteDouble(chg, "estimatedChargedDuration")?.let { Math.round(it).toInt() }
             } else null
-            if (estMin != null && (estMin >= 10080 || (estMin > 0 && estMin % 60000 == 0))) {
-                estMin /= 60000
+            if (estMin != null && (estMin >= MAX_CHARGE_MINUTES || (estMin > 0 && estMin % 60000 == 0))) {
+                estMin = Math.round(estMin / 60000.0).toInt()
             }
-            if (estMin != null && (estMin < 0 || estMin >= 10080)) estMin = null
+            if (estMin != null && (estMin < 0 || estMin >= MAX_CHARGE_MINUTES)) estMin = null
 
-            val cabinTemp = if (validFlag(env, "temperatureInsideCarFlag")) optFiniteDouble(env, "temperatureInsideCar") else null
+            // Environment & Battery
+            val cabinTemp = if (notInvalid(env, "temperatureInsideCarFlag")) optFiniteDouble(env, "temperatureInsideCar") else null
             val outsideTemp = optFiniteDouble(env, "temperatureOutsideCar")
             val pm25 = optFiniteDouble(env, "pm25")?.takeIf { it >= 0.0 }
-            val auxVoltage = optFiniteDouble(bat, "voltage")?.takeIf { it > 0.0 }
+            val auxVoltage = optFiniteDouble(bat, "voltage")?.takeIf { it >= 0.0 }
             val batTemp = optFiniteDouble(bat, "temperature")
 
-            // Locks & Doors (1..4: FL, FR, RL, RR)
+            // Power state (powerAccessors.powerMode: 0 off, 1 stationary on, 2 driving/Power Hold)
+            val powerMode = optExactInt(powerAcc, "powerMode")
+            val powerOn: Boolean? = when (powerMode) {
+                0 -> false
+                1, 2 -> true
+                else -> null
+            }
+
+            // Doors & Locks (exact models.py rules)
             val doorsArr = res.optJSONArray("doorAccessors")
-            var anyUnlocked = false
-            val lockedCodes = ArrayList<Int>()
+            val isLocked = decodeDoorLocks(doorsArr, activeModel)
             val doorOpenMap = hashMapOf("fl" to false, "fr" to false, "rl" to false, "rr" to false)
             if (doorsArr != null) {
                 for (i in 0 until doorsArr.length()) {
                     val dObj = doorsArr.optJSONObject(i) ?: continue
-                    val lk = dObj.optInt("lock", -1)
-                    if (lk == 1) anyUnlocked = true
-                    if (lk >= 0) lockedCodes.add(lk)
-                    val dNum = dObj.optInt("door", -1)
-                    val dKey = when (dNum) { 1 -> "fl"; 2 -> "fr"; 3 -> "rl"; 4 -> "rr"; else -> null }
-                    if (dKey != null && validFlag(dObj, "openModeFlag")) {
-                        val om = dObj.optInt("openMode", -1)
-                        if (om > 0) doorOpenMap[dKey] = true
+                    val dKey = when (optExactInt(dObj, "door")) { 1 -> "fl"; 2 -> "fr"; 3 -> "rl"; 4 -> "rr"; else -> null }
+                    if (dKey != null && notInvalid(dObj, "openModeFlag")) {
+                        val om = optExactInt(dObj, "openMode")
+                        if (om != null && om > 0) doorOpenMap[dKey] = true
                     }
                 }
-            }
-            val isLocked: Boolean? = when {
-                anyUnlocked -> false
-                lockedCodes.size == 4 && lockedCodes.all { it == 0 } -> true
-                else -> null
             }
 
             // Trunk / Hood via hatchAccessors (hatch == 1 -> hood, others -> trunk)
@@ -1205,27 +1674,62 @@ class GacConnectNativeClient(private val context: Context) {
             if (hatchArr != null) {
                 for (i in 0 until hatchArr.length()) {
                     val hObj = hatchArr.optJSONObject(i) ?: continue
-                    val hId = hObj.optInt("hatch", -1)
-                    val om = hObj.optInt("openMode", -1)
-                    if ((validFlag(hObj, "openModeFlag") || om == 0) && om > 0) {
+                    val hId = optExactInt(hObj, "hatch") ?: continue
+                    val om = optExactInt(hObj, "openMode") ?: continue
+                    if ((notInvalid(hObj, "openModeFlag") || om == 0) && om > 0) {
                         if (hId == 1) hoodOpen = true else trunkOpen = true
                     }
                 }
             }
 
             val winOpen = anyOpen(res, "windowAccessors", "openMode")
-            val pluggedIn = when (cgr.optInt("plug", -1)) { 1 -> true; 0 -> false; else -> null }
+            val pluggedIn = when (optExactInt(cgr, "plug")) { 1 -> true; 0 -> false; else -> null }
 
-            // AC
+            // Lights (light 2 = dipped headlights, -1 reads as off)
+            var headlightsOn: Boolean? = null
+            val lightArr = res.optJSONArray("lightAccessors")
+            if (lightArr != null) {
+                for (i in 0 until lightArr.length()) {
+                    val lObj = lightArr.optJSONObject(i) ?: continue
+                    if (optExactInt(lObj, "light") == 2) {
+                        headlightsOn = when (optExactInt(lObj, "open")) { 1 -> true; 0, -1 -> false; else -> null }
+                        break
+                    }
+                }
+            }
+
+            // Brake fluid alarm
+            var brakeFluidLow: Boolean? = null
+            val brakeArr = res.optJSONArray("brakeAccessors")
+            if (brakeArr != null && brakeArr.length() > 0) {
+                var foundList = false
+                var alarmFound = false
+                for (i in 0 until brakeArr.length()) {
+                    val alarms = brakeArr.optJSONObject(i)?.optJSONArray("alarms") ?: continue
+                    foundList = true
+                    for (j in 0 until alarms.length()) {
+                        val reason = alarms.optJSONObject(j)?.let { optExactInt(it, "alarmReason") }
+                        if (reason != null && reason > 0) alarmFound = true
+                    }
+                }
+                if (foundList) brakeFluidLow = alarmFound
+            }
+
+            // AC (models.py rules)
             val comp = optFiniteDouble(air, "enableAirCompressor")
             val fan = optFiniteDouble(air, "windStrength")
-            val acOn: Boolean? = if (comp == 1.0 || (fan != null && fan > 0.0)) true else if (comp == 0.0 && fan == 0.0) false else null
+            val knownAc = listOfNotNull(comp?.takeIf { it >= 0.0 }, fan?.takeIf { it >= 0.0 })
+            val acOn: Boolean? = when {
+                knownAc.isEmpty() -> null
+                comp == 1.0 || (fan != null && fan > 0.0) -> true
+                knownAc.size == 2 -> false
+                else -> null
+            }
             val acTargetTemp = optFiniteDouble(air, "temperature")
 
             // Fridge
             val fridgeFitted = fridge.length() > 0
-            val fridgeModeCode = fridge.optInt("workingMode", -1)
-            val fridgeMode = when (fridgeModeCode) {
+            val fridgeMode = when (optExactInt(fridge, "workingMode")) {
                 1 -> "refrigerate"
                 2 -> "heat"
                 3 -> "off"
@@ -1233,26 +1737,39 @@ class GacConnectNativeClient(private val context: Context) {
                 else -> null
             }
             val fridgeTemp = optFiniteDouble(fridge, "refrigeratorTemperature")
-            val keepMode = when (fridge.optInt("leavingVehicleStatus", -1)) { 1 -> "timed"; 0 -> "unlimited"; else -> null }
-            val keepMin = if (keepMode == "timed") fridge.optInt("surplusTime", -1).takeIf { it >= 0 } else null
+            val keepMode = when (optExactInt(fridge, "leavingVehicleStatus")) { 1 -> "timed"; 0 -> "unlimited"; else -> null }
+            val keepMin = if (keepMode == "timed") optExactInt(fridge, "surplusTime")?.takeIf { it >= 0 } else null
 
-            // TPMS (1..4: FL, FR, RL, RR)
+            // TPMS with duplicate index guard & paired (-1, -1) placeholder handling
             val tpmsObj = JSONObject()
             val tyreArr = res.optJSONArray("tyreAccessors")
             val tyreSlotMap = mapOf(1 to "fl", 2 to "fr", 3 to "rl", 4 to "rr")
+            val seenTyres = HashSet<Int>()
+            val dupTyres = HashSet<Int>()
             if (tyreArr != null) {
                 for (i in 0 until tyreArr.length()) {
                     val tObj = tyreArr.optJSONObject(i) ?: continue
-                    val idx = tObj.optInt("tyre", -1)
-                    val slot = tyreSlotMap[idx] ?: continue
-                    val pOk = !tObj.has("pressureFlag") || tObj.optInt("pressureFlag", 1) == 1
-                    val tOk = !tObj.has("temperatureFlag") || tObj.optInt("temperatureFlag", 1) == 1
-                    val kpa = if (pOk) optFiniteDouble(tObj, "pressure")?.takeIf { it >= 0.0 } else null
-                    val tc = if (tOk) optFiniteDouble(tObj, "temperature") else null
+                    val idx = optExactInt(tObj, "tyre") ?: continue
+                    if (idx !in 1..4) continue
+                    val slot = tyreSlotMap.getValue(idx)
+                    if (!seenTyres.add(idx)) {
+                        dupTyres.add(idx)
+                        tpmsObj.remove(slot)
+                        continue
+                    }
+                    if (idx in dupTyres) continue
+                    var kpa = optFiniteDouble(tObj, "pressure")
+                    var tc = optFiniteDouble(tObj, "temperature")
+                    if (kpa == -1.0 && tc == -1.0) {
+                        tc = null
+                    }
+                    if (!enabledFlag(tObj, "pressureFlag") || (kpa != null && kpa < 0.0)) kpa = null
+                    if (!enabledFlag(tObj, "temperatureFlag")) tc = null
                     val itemOut = JSONObject()
                     if (kpa != null) {
                         itemOut.put("pressureKpa", kpa)
                         itemOut.put("psi", Math.round((kpa * 0.1450377) * 10.0) / 10.0)
+                        itemOut.put("bar", Math.round((kpa / 100.0) * 100.0) / 100.0)
                     }
                     if (tc != null) itemOut.put("tempC", Math.round(tc))
                     tpmsObj.put(slot, itemOut)
@@ -1270,11 +1787,15 @@ class GacConnectNativeClient(private val context: Context) {
                 put("vin", vin)
                 put("online", onlineBool)
                 put("updatedMs", data.optLong("updateTime", System.currentTimeMillis()))
+                if (powerOn != null) put("powerOn", powerOn)
+                if (powerMode != null) put("powerMode", powerMode)
                 if (socPct != null) put("soc", socPct)
                 if (rangeKm != null) put("rangeKm", Math.round(rangeKm))
                 if (odometerKm != null) put("odometerKm", Math.round(odometerKm))
                 if (consumptionKwh100 != null) put("consumptionKwh100", Math.round(consumptionKwh100 * 10.0) / 10.0)
                 if (isCharging != null) put("isCharging", isCharging)
+                if (chargeEnded != null) put("chargeEnded", chargeEnded)
+                if (chargingMode != null) put("chargingMode", chargingMode)
                 if (pluggedIn != null) put("pluggedIn", pluggedIn)
                 if (powerKw != null) put("chargePowerKw", powerKw)
                 if (voltV != null) put("hvVoltage", voltV)
@@ -1285,6 +1806,8 @@ class GacConnectNativeClient(private val context: Context) {
                 if (outsideTemp != null) put("outsideTempC", outsideTemp)
                 if (pm25 != null) put("pm25", Math.round(pm25))
                 if (isLocked != null) put("isLocked", isLocked)
+                if (headlightsOn != null) put("headlightsOn", headlightsOn)
+                if (brakeFluidLow != null) put("brakeFluidLow", brakeFluidLow)
                 put("doors", JSONObject().apply {
                     put("fl", doorOpenMap["fl"] ?: false)
                     put("fr", doorOpenMap["fr"] ?: false)
@@ -1302,24 +1825,38 @@ class GacConnectNativeClient(private val context: Context) {
                 if (keepMode != null) put("fridgeKeepMode", keepMode)
                 if (keepMin != null) put("fridgeKeepMinutes", keepMin)
                 put("tpms", tpmsObj)
-                optFiniteDouble(pos, "latitude")?.let { put("latitude", it) }
-                optFiniteDouble(pos, "longitude")?.let { put("longitude", it) }
+                optFiniteDouble(pos, "latitude")?.takeIf { it in -90.0..90.0 }?.let { put("latitude", it) }
+                optFiniteDouble(pos, "longitude")?.takeIf { it in -180.0..180.0 }?.let { put("longitude", it) }
             }
 
             JSONObject().apply {
                 put("ok", true)
                 put("status", statusOut)
             }
+        } catch (e: GacAuthExpiredException) {
+            JSONObject().apply {
+                put("ok", false)
+                put("authExpired", true)
+                put("error", e.message ?: "Session หมดอายุ กรุณาล็อกอินใหม่")
+            }
+        } catch (e: GacRateLimitedException) {
+            JSONObject().apply {
+                put("ok", false)
+                put("rateLimited", true)
+                put("retryAfterSec", e.retryAfterSec)
+                put("error", e.message)
+            }
         } catch (e: Exception) {
             Log.e(TAG, "getStatus failed", e)
             JSONObject().apply {
                 put("ok", false)
+                put("transient", true)
                 put("error", e.message ?: "ไม่สามารถดึงสถานะรถจาก GAC ได้")
             }
         }
     }
 
-    // ==================== Remote Commands ====================
+    // ==================== Remote Commands (commands.py Parity) ====================
 
     private fun jsonObjectToMap(obj: JSONObject?): Map<String, Any?> {
         if (obj == null) return emptyMap()
@@ -1371,7 +1908,7 @@ class GacConnectNativeClient(private val context: Context) {
                     "$pfx/air_condition/open" to linkedMapOf(
                         "identifier" to linkedMapOf("vin" to vin, "grade" to 2, "duration" to dur),
                         "operations" to listOf(
-                            linkedMapOf("enableAutoMode" to 1, "temperature" to temp, "temperatureUnit" to 0)
+                            linkedMapOf("enableAutoMode" to 1, "temperature" to Math.round(temp * 2.0) / 2.0, "temperatureUnit" to 0)
                         )
                     )
                 }
@@ -1384,7 +1921,7 @@ class GacConnectNativeClient(private val context: Context) {
                     "$pfx/air_condition/open" to linkedMapOf(
                         "identifier" to linkedMapOf("vin" to vin, "grade" to 2),
                         "operations" to listOf(
-                            linkedMapOf("temperature" to temp, "temperatureUnit" to 0)
+                            linkedMapOf("temperature" to Math.round(temp * 2.0) / 2.0, "temperatureUnit" to 0)
                         )
                     )
                 }
@@ -1417,9 +1954,10 @@ class GacConnectNativeClient(private val context: Context) {
                 else -> throw IllegalArgumentException("ไม่รองรับคำสั่ง $commandName")
             }
 
-            val resp = iovCall(region, path, body, token = tok, sensitiveVin = vin)
-            val codeStr = resp.opt("code")?.toString() ?: ""
-            if (codeStr == "SDK.GATE.0007") {
+            // Commands are NEVER auto-retried (a duplicate could double-actuate)
+            val resp = iovCall(region, path, body, token = tok, sensitiveVin = vin, isCommand = true)
+            val codeStr = safeResultCode(resp.opt("code")) ?: ""
+            if (codeStr == ERR_TOKEN_INVALID) {
                 synchronized(refreshLock) {
                     val cur = loadSessionObj()
                     if (cur.optString("token", "") == tok) {
@@ -1427,7 +1965,7 @@ class GacConnectNativeClient(private val context: Context) {
                         saveSessionObj(cur)
                     }
                 }
-                throw IllegalStateException("Token หมดอายุ กรุณากดซิงค์ใหม่อีกครั้ง")
+                throw GacNetworkOrResponseException("Token หมดอายุ กรุณากดซิงค์ใหม่อีกครั้งแล้วสั่งงานใหม่")
             }
 
             val explicitlyFalse = resp.has("success") && !resp.optBoolean("success", true)
@@ -1436,12 +1974,14 @@ class GacConnectNativeClient(private val context: Context) {
                 (codeStr in SUCCESS_CODES && !explicitlyFalse)
 
             if (!accepted) {
-                val hint = if (codeStr == "13005") {
-                    " (เงื่อนไขรถไม่ครบ เช่น รถยังไม่ดับเครื่อง/ยังไม่ล็อกประตู หรือแบตเตอรี่ต่ำ)"
-                } else ""
+                val reason = RESULT_REASONS[codeStr]
+                val suffix = path.substringAfter("/access_gateway/", "")
+                val hint = if (codeStr == "13005") CONDITIONS_13005_TH[suffix]?.let { " ($it)" } ?: "" else ""
+                val detail = if (reason != null) "$reason (code $codeStr)" else "${extractMsg(resp)} / code $codeStr"
                 return JSONObject().apply {
                     put("ok", false)
-                    put("error", "รถปฏิเสธคำสั่ง (${extractMsg(resp)} / code $codeStr)$hint")
+                    put("code", codeStr)
+                    put("error", "รถปฏิเสธคำสั่ง: $detail$hint")
                 }
             }
 

@@ -45,7 +45,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.0.0).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.1.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -431,7 +431,7 @@ class CockpitController(
             "com.spotify.music",
             "com.google.android.apps.youtube.music",
             "com.google.android.youtube",
-            "com.aionauto.www",
+            "com.android.vending",
             "com.xatori.plugshare"
         )
         val raw = prefs.getString("quick_apps_compose_v2", null)
@@ -1342,16 +1342,22 @@ class CockpitController(
 
     private fun loadInitialGacAuth(): GacAuthUiState {
         val s = JSONObject(gacClient.getSessionStatusJson())
+        val regCode = s.optString("region", "TH")
+        val cfg = gacClient.getRegionInfo(regCode)
         val vehicles = parseGacVehicles(s.optJSONArray("vehicles"))
         return GacAuthUiState(
             authenticated = s.optBoolean("authenticated", false),
-            region = s.optString("region", "TH"),
-            telCode = s.optString("telCode", "+66"),
+            region = cfg.code,
+            telCode = cfg.tel,
+            mainHost = cfg.mainHost,
             phone = s.optString("mobile", ""),
             activeVin = s.optString("vin", ""),
             vehicles = vehicles
         )
     }
+
+    fun getSupportedGacRegions(): List<GacConnectNativeClient.RegionConfig> =
+        gacClient.getSupportedRegions()
 
     private fun parseGacVehicles(arr: JSONArray?): List<GacVehicleOption> {
         if (arr == null) return emptyList()
@@ -1373,35 +1379,54 @@ class CockpitController(
     private fun syncGacSessionToUi() {
         val s = JSONObject(gacClient.getSessionStatusJson())
         val authed = s.optBoolean("authenticated", false)
+        val regCode = s.optString("region", _gacAuth.value.region)
+        val cfg = gacClient.getRegionInfo(regCode)
+        val vehicles = parseGacVehicles(s.optJSONArray("vehicles"))
+        val activeVin = s.optString("vin", _gacAuth.value.activeVin)
         _gacAuth.update {
             it.copy(
                 authenticated = authed,
-                region = s.optString("region", it.region),
-                telCode = s.optString("telCode", it.telCode),
-                activeVin = s.optString("vin", it.activeVin),
-                vehicles = parseGacVehicles(s.optJSONArray("vehicles"))
+                region = cfg.code,
+                telCode = cfg.tel,
+                mainHost = cfg.mainHost,
+                activeVin = activeVin,
+                vehicles = vehicles
             )
         }
+        val activeVehicle = vehicles.firstOrNull { it.vin == activeVin } ?: vehicles.firstOrNull()
         _vehicle.update {
             it.copy(
+                vin = activeVin.ifBlank { it.vin },
+                modelName = activeVehicle?.model?.takeIf { m -> m.isNotBlank() } ?: it.modelName,
                 isCloudConnected = authed,
                 modeLabel = if (authed) "GAC Cloud" else "Demo"
             )
         }
     }
 
-    fun updateGacRegion(region: String) {
-        val tel = when (region) {
-            "SG" -> "+65"
-            "MY" -> "+60"
-            "ID" -> "+62"
-            "PH" -> "+63"
-            "VN" -> "+84"
-            "AU" -> "+61"
-            "NZ" -> "+64"
-            else -> "+66"
+    private fun matchColorCodeFromApi(apiColor: String): String? {
+        val c = apiColor.trim().lowercase(Locale.US)
+        if (c.isEmpty()) return null
+        return when {
+            c.contains("orange") || c.contains("ส้ม") -> "VOLCANO_ORANGE"
+            c.contains("grey") || c.contains("gray") || c.contains("เทา") -> "ICELAND_GREY"
+            c.contains("sand") || c.contains("gold") || c.contains("beige") || c.contains("ทราย") -> "SAHARA_SAND"
+            c.contains("silver") || c.contains("เงิน") -> "AURORA_SILVER"
+            c.contains("white") || c.contains("ขาว") -> "ALPINE_WHITE"
+            c.contains("black") || c.contains("ดำ") -> "ONYX_BLACK"
+            else -> null
         }
-        _gacAuth.update { it.copy(region = region, telCode = tel) }
+    }
+
+    fun updateGacRegion(region: String) {
+        val cfg = gacClient.getRegionInfo(region)
+        _gacAuth.update {
+            it.copy(
+                region = cfg.code,
+                telCode = cfg.tel,
+                mainHost = cfg.mainHost
+            )
+        }
     }
 
     fun updateGacPhone(phone: String) {
@@ -1426,23 +1451,33 @@ class CockpitController(
         }
     }
 
-    fun startGacCaptcha() {
+    fun startGacCaptcha(isRetry: Boolean = false) {
         val reg = _gacAuth.value.region
         _gacAuth.update {
-            it.copy(captchaLoading = true, statusMessage = "กำลังโหลดภาพ Snap Captcha จาก GAC ($reg)...", isError = false)
+            it.copy(
+                captchaLoading = true,
+                statusMessage = if (isRetry) "กำลังโหลดภาพจิ๊กซอว์ชุดใหม่..." else "กำลังโหลดภาพ Snap Captcha จาก GAC ($reg)...",
+                isError = false
+            )
         }
         scope.launch(Dispatchers.IO) {
             val res = gacClient.startCaptcha(reg)
             if (res.optBoolean("ok", false)) {
                 val bg = decodeBase64Image(res.optString("background", ""))
                 val piece = decodeBase64Image(res.optString("piece", ""))
-                _gacAuth.update {
-                    it.copy(
+                _gacAuth.update { cur ->
+                    val nextAttempt = if (isRetry) cur.captchaAttempt + 1 else 1
+                    cur.copy(
                         captchaLoading = false,
                         captchaBackground = bg,
                         captchaPiece = piece,
                         captchaSliderX = 0,
-                        statusMessage = "เลื่อนชิ้นจิ๊กซอว์ให้ตรงช่องว่าง แล้วกด \"ยืนยัน Captcha & ส่ง OTP\"",
+                        captchaAttempt = nextAttempt,
+                        statusMessage = if (nextAttempt > 1) {
+                            "ตำแหน่งยังไม่ตรง — ภาพชุดใหม่พร้อมแล้ว (ครั้งที่ $nextAttempt)"
+                        } else {
+                            "เลื่อนชิ้นจิ๊กซอว์ให้ตรงช่องว่าง แล้วกด \"ยืนยัน Captcha & ส่ง OTP\""
+                        },
                         isError = false
                     )
                 }
@@ -1460,8 +1495,12 @@ class CockpitController(
 
     fun submitGacCaptchaAndSendOtp() {
         val st = _gacAuth.value
-        if (st.phone.trim().length < 8) {
+        if (st.phone.trim().length < 6) {
             _gacAuth.update { it.copy(statusMessage = "กรุณากรอกเบอร์มือถือบัญชี AION ก่อน", isError = true) }
+            return
+        }
+        if (st.captchaBackground == null) {
+            startGacCaptcha(isRetry = false)
             return
         }
         _gacAuth.update { it.copy(busy = true, statusMessage = "กำลังตรวจตำแหน่งจิ๊กซอว์และส่ง SMS OTP...", isError = false) }
@@ -1477,6 +1516,33 @@ class CockpitController(
                     )
                 }
                 showToast("ส่งรหัส SMS OTP แล้ว")
+            } else if (res.optBoolean("retryPuzzle", false)) {
+                val newCap = res.optJSONObject("newCaptcha")
+                if (newCap != null && newCap.optBoolean("ok", false)) {
+                    val bg = decodeBase64Image(newCap.optString("background", ""))
+                    val piece = decodeBase64Image(newCap.optString("piece", ""))
+                    _gacAuth.update { cur ->
+                        val nextAttempt = cur.captchaAttempt + 1
+                        cur.copy(
+                            busy = false,
+                            captchaBackground = bg,
+                            captchaPiece = piece,
+                            captchaSliderX = 0,
+                            captchaAttempt = nextAttempt,
+                            statusMessage = "ตำแหน่งจิ๊กซอว์ยังไม่ตรงช่อง — โหลดภาพชุดใหม่แล้ว (ครั้งที่ $nextAttempt)",
+                            isError = true
+                        )
+                    }
+                } else {
+                    _gacAuth.update {
+                        it.copy(
+                            busy = false,
+                            statusMessage = res.optString("error", "ตรวจสอบ Captcha ไม่สำเร็จ"),
+                            isError = true
+                        )
+                    }
+                    startGacCaptcha(isRetry = true)
+                }
             } else {
                 _gacAuth.update {
                     it.copy(
@@ -1484,9 +1550,6 @@ class CockpitController(
                         statusMessage = res.optString("error", "ตรวจสอบ Captcha / ส่ง OTP ไม่สำเร็จ"),
                         isError = true
                     )
-                }
-                if (res.optBoolean("retryPuzzle", false)) {
-                    startGacCaptcha()
                 }
             }
         }
@@ -1530,8 +1593,19 @@ class CockpitController(
 
     fun selectGacVehicle(vin: String) {
         gacClient.selectVin(vin)
+        val picked = _gacAuth.value.vehicles.firstOrNull { it.vin == vin }
+        val matchedColor = picked?.color?.let { matchColorCodeFromApi(it) }
         _gacAuth.update { it.copy(activeVin = vin) }
-        _vehicle.update { it.copy(vin = vin) }
+        _vehicle.update { cur ->
+            cur.copy(
+                vin = vin,
+                modelName = picked?.model?.takeIf { it.isNotBlank() } ?: cur.modelName,
+                colorCode = matchedColor ?: cur.colorCode
+            )
+        }
+        if (matchedColor != null) {
+            prefs.edit().putString("vehicle_color_code", matchedColor).apply()
+        }
         fetchGacVehicleStatusNow()
     }
 
@@ -1597,7 +1671,19 @@ class CockpitController(
                     )
                 }
             } else {
-                _vehicle.update { it.copy(lastSyncText = "ซิงค์ไม่สำเร็จ $stamp") }
+                _vehicle.update { cur ->
+                    val stillAuthed = gacClient.isAuthenticated()
+                    val text = when {
+                        res.optBoolean("authExpired", false) || !stillAuthed -> "กรุณาล็อกอินใหม่ • $stamp"
+                        res.optBoolean("rateLimited", false) -> "จำกัดความถี่ • รอ ${res.optLong("retryAfterSec", 60)}วิ"
+                        else -> "รอกล่องต่อเน็ต • $stamp"
+                    }
+                    cur.copy(
+                        lastSyncText = text,
+                        isCloudConnected = stillAuthed,
+                        modeLabel = if (stillAuthed) "GAC Cloud" else "Demo"
+                    )
+                }
             }
         }
     }
@@ -1711,7 +1797,7 @@ class CockpitController(
 
     fun triggerMockGitUpdate() {
         val cur = _updater.value.currentVersion
-        val next = "2.1.0"
+        val next = "2.2.0"
         _updater.update {
             it.copy(
                 status = "update_available",

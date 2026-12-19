@@ -27,6 +27,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +39,7 @@ import androidx.compose.ui.window.DialogProperties
 import com.gacaion.vlauncher.CockpitController
 import com.gacaion.vlauncher.model.*
 import java.util.Locale
+import kotlin.math.absoluteValue
 import kotlin.math.roundToInt
 
 @Composable
@@ -651,10 +653,10 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
     val st by controller.gacAuth.collectAsState()
 
     CockpitDialogShell(
-        title = "เข้าสู่ระบบ GAC AION Cloud",
-        subtitle = "ยืนยันตัวตนด้วยเบอร์มือถือ + Snap Captcha (เลื่อนจิ๊กซอว์) + SMS OTP เท่านั้น",
-        widthFraction = 0.72f,
-        maxHeightDp = 640,
+        title = "เข้าสู่ระบบ GAC International",
+        subtitle = "เชื่อมต่อเซิร์ฟเวอร์ GAC International โดยตรง (ไม่ต้องติดตั้งแอป AION บนกล่อง) • เบอร์โทร + จิ๊กซอว์ + SMS OTP",
+        widthFraction = 0.74f,
+        maxHeightDp = 660,
         onDismiss = controller::closeDialogs
     ) {
         Column(
@@ -707,12 +709,19 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                     OutlinedButton(onClick = { regMenu = true }) {
                         Text("${st.region} (${st.telCode})")
                     }
-                    DropdownMenu(expanded = regMenu, onDismissRequest = { regMenu = false }) {
-                        listOf("TH", "SG", "MY", "ID", "PH", "VN", "AU", "NZ").forEach { r ->
-                            DropdownMenuItem(text = { Text(r) }, onClick = {
-                                controller.updateGacRegion(r)
-                                regMenu = false
-                            })
+                    DropdownMenu(
+                        expanded = regMenu,
+                        onDismissRequest = { regMenu = false },
+                        modifier = Modifier.heightIn(max = 320.dp)
+                    ) {
+                        controller.getSupportedGacRegions().forEach { r ->
+                            DropdownMenuItem(
+                                text = { Text("${r.labelTh} (${r.tel})") },
+                                onClick = {
+                                    controller.updateGacRegion(r.code)
+                                    regMenu = false
+                                }
+                            )
                         }
                     }
                 }
@@ -732,8 +741,19 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                 }
             }
 
-            // Step 2: Interactive Snap Block-Puzzle Captcha
+            // Step 2: Interactive Snap Block-Puzzle Captcha (pixel-exact 310x155 / 47x155 geometry)
             if (st.captchaBackground != null) {
+                val density = LocalDensity.current.density
+                val currentSliderX by rememberUpdatedState(st.captchaSliderX)
+                var dragFloatX by remember(st.captchaAttempt, st.captchaBackground) {
+                    mutableFloatStateOf(st.captchaSliderX.toFloat())
+                }
+                LaunchedEffect(st.captchaSliderX) {
+                    if ((dragFloatX - st.captchaSliderX).absoluteValue >= 1f) {
+                        dragFloatX = st.captchaSliderX.toFloat()
+                    }
+                }
+
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -743,14 +763,37 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    Row(
+                        modifier = Modifier.width(310.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            if (st.captchaAttempt > 1) "จิ๊กซอว์ยืนยัน (ครั้งที่ ${st.captchaAttempt})" else "จิ๊กซอว์ยืนยัน",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = p.textSecondary
+                        )
+                        Text(
+                            "X = ${st.captchaSliderX} px",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = p.primary
+                        )
+                    }
+
                     Box(
                         modifier = Modifier
-                            .width(310.dp)
-                            .height(155.dp)
+                            .size(width = 310.dp, height = 155.dp)
                             .clip(RoundedCornerShape(10.dp))
-                            .pointerInput(Unit) {
-                                detectHorizontalDragGestures { _, dragAmount ->
-                                    controller.updateCaptchaSlider(st.captchaSliderX + dragAmount.roundToInt())
+                            .pointerInput(st.captchaAttempt, st.captchaBackground, density) {
+                                detectHorizontalDragGestures(
+                                    onDragStart = {
+                                        dragFloatX = currentSliderX.toFloat()
+                                    }
+                                ) { _, dragAmount ->
+                                    dragFloatX = (dragFloatX + dragAmount / density).coerceIn(0f, 263f)
+                                    controller.updateCaptchaSlider(dragFloatX.roundToInt())
                                 }
                             }
                     ) {
@@ -758,15 +801,15 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                             bitmap = st.captchaBackground!!,
                             contentDescription = "Snap Captcha Background",
                             contentScale = ContentScale.FillBounds,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.size(width = 310.dp, height = 155.dp)
                         )
                         if (st.captchaPiece != null) {
                             Image(
                                 bitmap = st.captchaPiece!!,
                                 contentDescription = "Puzzle Piece",
-                                contentScale = ContentScale.FillHeight,
+                                contentScale = ContentScale.FillBounds,
                                 modifier = Modifier
-                                    .height(155.dp)
+                                    .size(width = 47.dp, height = 155.dp)
                                     .offset { IntOffset(st.captchaSliderX.dp.roundToPx(), 0) }
                             )
                         }
@@ -782,7 +825,10 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                         }
                         Slider(
                             value = st.captchaSliderX.toFloat(),
-                            onValueChange = { controller.updateCaptchaSlider(it.roundToInt()) },
+                            onValueChange = {
+                                dragFloatX = it
+                                controller.updateCaptchaSlider(it.roundToInt())
+                            },
                             valueRange = 0f..263f,
                             modifier = Modifier.weight(1f)
                         )
@@ -796,7 +842,7 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                             onClick = { controller.submitGacCaptchaAndSendOtp() },
                             enabled = !st.busy
                         ) { Text("📨 ยืนยัน Captcha & ส่ง SMS OTP") }
-                        OutlinedButton(onClick = { controller.startGacCaptcha() }) { Text("↻ ภาพใหม่") }
+                        OutlinedButton(onClick = { controller.startGacCaptcha(isRetry = false) }) { Text("↻ ภาพใหม่") }
                     }
                 }
             }
