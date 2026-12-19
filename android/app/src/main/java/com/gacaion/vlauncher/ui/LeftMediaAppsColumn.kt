@@ -6,7 +6,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -27,6 +29,12 @@ import com.gacaion.vlauncher.model.InstalledAppInfo
 import com.gacaion.vlauncher.model.MediaState
 import com.gacaion.vlauncher.model.SplitPresetItem
 
+/**
+ * Left Column (34% width):
+ * 1. Media Player Card with Media Source Switcher chips (Spotify / YT Music / YouTube / active sessions)
+ * 2. Compact 3-Column Horizontal Split-Screen Presets Row (frees vertical room for Quick Apps!)
+ * 3. Proportional 3x2 Quick Apps Grid with `+ เพิ่ม` and `แอปทั้งหมด` header buttons
+ */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun LeftMediaAppsColumn(
@@ -36,6 +44,7 @@ fun LeftMediaAppsColumn(
     quickAppSlots: List<String>,
     installedApps: List<InstalledAppInfo>,
     onMediaAction: (String) -> Unit,
+    onSelectMediaSource: (String, Boolean) -> Unit,
     onVolumeChange: (Int) -> Unit,
     onVolumeStep: (Int) -> Unit,
     onOpenMediaApp: () -> Unit,
@@ -54,9 +63,9 @@ fun LeftMediaAppsColumn(
 
     Column(
         modifier = modifier.fillMaxHeight(),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // 1. Media Player Card (Spotify / YouTube Music via MediaSession + AudioManager)
+        // 1. Media Player Card (Source Switcher + Metadata + Transport + Volume)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
@@ -64,9 +73,94 @@ fun LeftMediaAppsColumn(
             border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
         ) {
             Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                modifier = Modifier.padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
+                // Media Source Switcher Bar
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        media.sources.forEach { src ->
+                            val bg = if (src.selected) p.primaryContainer else p.surfaceHigh
+                            val fg = if (src.selected) p.onPrimaryContainer else p.textSecondary
+                            Row(
+                                modifier = Modifier
+                                    .height(26.dp)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(bg)
+                                    .border(
+                                        width = if (src.selected) 1.dp else 0.dp,
+                                        color = if (src.selected) p.primary else Color.Transparent,
+                                        shape = RoundedCornerShape(99.dp)
+                                    )
+                                    .combinedClickable(
+                                        onClick = { onSelectMediaSource(src.packageName, false) },
+                                        onLongClick = { onSelectMediaSource(src.packageName, true) }
+                                    )
+                                    .padding(horizontal = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (src.hasActiveSession) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(6.dp)
+                                            .clip(CircleShape)
+                                            .background(p.success)
+                                    )
+                                }
+                                Text(
+                                    text = src.label,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (src.selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = fg,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    if (!media.permissionGranted) {
+                        Text(
+                            text = "เปิดสิทธิ์",
+                            fontSize = 9.5.sp,
+                            color = p.warning,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(p.warningContainer)
+                                .clickable { onOpenMediaPermission() }
+                                .padding(horizontal = 7.dp, vertical = 4.dp)
+                        )
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(p.surfaceHigh)
+                            .clickable { onOpenMediaApp() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Rounded.OpenInFull,
+                            contentDescription = "ขยายแอปสื่อ",
+                            tint = p.textPrimary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                    }
+                }
+
+                // Artwork + Track Info
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -74,11 +168,9 @@ fun LeftMediaAppsColumn(
                 ) {
                     Box(
                         modifier = Modifier
-                            .size(56.dp)
+                            .size(52.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                Brush.linearGradient(listOf(p.primaryContainer, p.surfaceHigh))
-                            )
+                            .background(Brush.linearGradient(listOf(p.primaryContainer, p.surfaceHigh)))
                             .clickable { onOpenMediaApp() },
                         contentAlignment = Alignment.Center
                     ) {
@@ -90,46 +182,14 @@ fun LeftMediaAppsColumn(
                                 modifier = Modifier.fillMaxSize()
                             )
                         } else {
-                            Icon(
-                                Icons.Rounded.MusicNote,
-                                contentDescription = null,
-                                tint = p.primary,
-                                modifier = Modifier.size(28.dp)
-                            )
+                            Icon(Icons.Rounded.MusicNote, null, tint = p.primary, modifier = Modifier.size(26.dp))
                         }
                     }
 
-                    Column(modifier = Modifier.weight(1f)) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = media.sourceName,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = p.primary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-                            if (!media.permissionGranted) {
-                                Text(
-                                    text = "เปิดสิทธิ์",
-                                    fontSize = 10.sp,
-                                    color = p.warning,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(p.warningContainer)
-                                        .clickable { onOpenMediaPermission() }
-                                        .padding(horizontal = 6.dp, vertical = 1.dp)
-                                )
-                            }
-                        }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                         Text(
                             text = media.title,
-                            fontSize = 14.sp,
+                            fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = p.textPrimary,
                             maxLines = 1,
@@ -142,20 +202,12 @@ fun LeftMediaAppsColumn(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
-                    }
-
-                    IconButton(
-                        onClick = onOpenMediaApp,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(p.surfaceHigh)
-                    ) {
-                        Icon(
-                            Icons.Rounded.OpenInFull,
-                            contentDescription = "ขยายแอปสื่อ",
-                            tint = p.textPrimary,
-                            modifier = Modifier.size(16.dp)
+                        Text(
+                            text = media.sourceName,
+                            fontSize = 9.sp,
+                            color = p.primary,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1
                         )
                     }
                 }
@@ -178,16 +230,16 @@ fun LeftMediaAppsColumn(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Text(formatMs(media.positionMs), fontSize = 10.sp, color = p.textMuted)
-                        Text(formatMs(media.durationMs), fontSize = 10.sp, color = p.textMuted)
+                        Text(formatMs(media.positionMs), fontSize = 9.5.sp, color = p.textMuted)
+                        Text(formatMs(media.durationMs), fontSize = 9.5.sp, color = p.textMuted)
                     }
                 }
 
-                // Transport Controls + Volume Slider
+                // Transport Controls + Volume Slider (well-proportioned touch targets)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     IconButton(
                         onClick = { onMediaAction("prev") },
@@ -222,14 +274,10 @@ fun LeftMediaAppsColumn(
                         Icon(Icons.Rounded.SkipNext, null, tint = p.textPrimary, modifier = Modifier.size(20.dp))
                     }
 
-                    Spacer(modifier = Modifier.width(4.dp))
+                    Spacer(modifier = Modifier.width(2.dp))
 
-                    // Real AudioManager Volume Control
-                    IconButton(
-                        onClick = { onVolumeStep(-1) },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(Icons.Rounded.VolumeDown, null, tint = p.textSecondary, modifier = Modifier.size(18.dp))
+                    IconButton(onClick = { onVolumeStep(-1) }, modifier = Modifier.size(26.dp)) {
+                        Icon(Icons.Rounded.VolumeDown, null, tint = p.textSecondary, modifier = Modifier.size(17.dp))
                     }
                     Slider(
                         value = media.volumePercent.toFloat(),
@@ -244,24 +292,21 @@ fun LeftMediaAppsColumn(
                             inactiveTrackColor = p.track
                         )
                     )
-                    IconButton(
-                        onClick = { onVolumeStep(1) },
-                        modifier = Modifier.size(28.dp)
-                    ) {
-                        Icon(Icons.Rounded.VolumeUp, null, tint = p.textSecondary, modifier = Modifier.size(18.dp))
+                    IconButton(onClick = { onVolumeStep(1) }, modifier = Modifier.size(26.dp)) {
+                        Icon(Icons.Rounded.VolumeUp, null, tint = p.textSecondary, modifier = Modifier.size(17.dp))
                     }
                     Text(
                         "${media.volumePercent}%",
-                        fontSize = 10.sp,
+                        fontSize = 9.5.sp,
                         color = p.textSecondary,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.width(28.dp)
+                        modifier = Modifier.width(27.dp)
                     )
                 }
             }
         }
 
-        // 2. Split-Screen Presets Card
+        // 2. Compact 3-Column Horizontal Split-Screen Presets Card (leaves plenty of room for Quick Apps!)
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(18.dp),
@@ -269,8 +314,8 @@ fun LeftMediaAppsColumn(
             border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
         ) {
             Column(
-                modifier = Modifier.padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -278,14 +323,14 @@ fun LeftMediaAppsColumn(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        "แบ่ง 2 หน้าจอ (Split-Screen)",
-                        fontSize = 12.sp,
+                        "แบ่ง 2 หน้าจอ",
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = p.textPrimary
                     )
                     Text(
                         "⚙️ จัดการ",
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = p.primary,
                         modifier = Modifier
@@ -296,73 +341,81 @@ fun LeftMediaAppsColumn(
                     )
                 }
 
-                splitPresets.take(3).forEach { preset ->
-                    val leftApp = appsByPkg[preset.leftPkg]
-                    val rightApp = appsByPkg[preset.rightPkg]
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .background(p.surfaceHigh)
-                            .clickable { onLaunchSplit(preset) }
-                            .padding(horizontal = 8.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        MiniAppDot(leftApp, preset.leftName, p)
-                        MiniAppDot(rightApp, preset.rightName, p)
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                preset.label,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = p.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                "${preset.leftName} + ${preset.rightName}",
-                                fontSize = 9.5.sp,
-                                color = p.textMuted,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        // Quick Ratio Cycle Chip (50/50 -> 60/40 -> 40/60)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    splitPresets.take(3).forEach { preset ->
+                        val leftApp = appsByPkg[preset.leftPkg]
+                        val rightApp = appsByPkg[preset.rightPkg]
                         val nextRatio = when (preset.leftPercent) {
                             50 -> 60
                             60 -> 40
                             else -> 50
                         }
-                        Text(
-                            preset.ratioLabel,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = p.primary,
+                        Column(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
-                                .background(p.surface)
-                                .clickable { onSplitRatioChange(preset.id, nextRatio) }
-                                .padding(horizontal = 6.dp, vertical = 3.dp)
-                        )
-                        // Swap Left <-> Right
-                        Icon(
-                            Icons.Rounded.SwapHoriz,
-                            contentDescription = "สลับซ้าย-ขวา",
-                            tint = p.textSecondary,
-                            modifier = Modifier
-                                .size(22.dp)
-                                .clip(CircleShape)
-                                .background(p.surface)
-                                .clickable { onSwapSplit(preset.id) }
-                                .padding(3.dp)
-                        )
+                                .weight(1f)
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(p.surfaceHigh)
+                                .clickable { onLaunchSplit(preset) }
+                                .padding(horizontal = 7.dp, vertical = 6.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    MiniAppDot(leftApp, preset.leftName, p)
+                                    MiniAppDot(rightApp, preset.rightName, p)
+                                }
+                                Icon(
+                                    Icons.Rounded.SwapHoriz,
+                                    contentDescription = "สลับซ้าย-ขวา",
+                                    tint = p.textSecondary,
+                                    modifier = Modifier
+                                        .size(18.dp)
+                                        .clip(CircleShape)
+                                        .background(p.surface)
+                                        .clickable { onSwapSplit(preset.id) }
+                                        .padding(2.dp)
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    preset.label,
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = p.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    preset.ratioLabel,
+                                    fontSize = 8.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = p.primary,
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(5.dp))
+                                        .background(p.surface)
+                                        .clickable { onSplitRatioChange(preset.id, nextRatio) }
+                                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
         }
 
-        // 3. Quick Apps Card (6 large 3x2 customizable slots)
+        // 3. Quick Apps Card (6 proportional 3x2 customizable tiles that never clip!)
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -374,8 +427,8 @@ fun LeftMediaAppsColumn(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                    .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -384,31 +437,47 @@ fun LeftMediaAppsColumn(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Text(
                             "แอปด่วน",
-                            fontSize = 12.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = p.textPrimary
                         )
                         Text(
-                            "(กดค้างลบ • แตะ + เพิ่ม)",
-                            fontSize = 10.sp,
+                            "(กดค้างลบ)",
+                            fontSize = 9.5.sp,
                             color = p.textMuted
                         )
                     }
-                    Text(
-                        "แอปทั้งหมด",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = p.primary,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(p.surfaceHigh)
-                            .clickable { onOpenAppDrawer() }
-                            .padding(horizontal = 8.dp, vertical = 3.dp)
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(
+                            "+ เพิ่ม",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = p.onPrimaryContainer,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(p.primaryContainer)
+                                .clickable {
+                                    val emptyIdx = quickAppSlots.indexOfFirst { it.isBlank() }.let { if (it >= 0) it else 0 }
+                                    onPickQuickSlot(emptyIdx)
+                                }
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                        Text(
+                            "แอปทั้งหมด",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = p.primary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(p.surfaceHigh)
+                                .clickable { onOpenAppDrawer() }
+                                .padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
                 }
 
                 val slots = quickAppSlots.take(6).let {
@@ -416,14 +485,14 @@ fun LeftMediaAppsColumn(
                 }
                 Column(
                     modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     for (row in 0..1) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             for (col in 0..2) {
                                 val idx = row * 3 + col
@@ -433,12 +502,13 @@ fun LeftMediaAppsColumn(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxHeight()
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .heightIn(min = 44.dp)
+                                        .clip(RoundedCornerShape(12.dp))
                                         .background(if (pkg.isBlank()) p.surfaceLowest else p.surfaceHigh)
                                         .border(
                                             1.dp,
                                             if (pkg.isBlank()) p.outline.copy(alpha = 0.7f) else Color.Transparent,
-                                            RoundedCornerShape(14.dp)
+                                            RoundedCornerShape(12.dp)
                                         )
                                         .combinedClickable(
                                             onClick = {
@@ -448,58 +518,51 @@ fun LeftMediaAppsColumn(
                                                 if (pkg.isNotBlank()) onClearQuickSlot(idx) else onPickQuickSlot(idx)
                                             }
                                         )
-                                        .padding(6.dp),
+                                        .padding(horizontal = 7.dp, vertical = 5.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (pkg.isBlank()) {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                                         ) {
-                                            Icon(
-                                                Icons.Rounded.Add,
-                                                contentDescription = "เพิ่มแอป",
-                                                tint = p.primary,
-                                                modifier = Modifier.size(26.dp)
-                                            )
-                                            Text("เพิ่มแอป", fontSize = 10.sp, color = p.textMuted)
+                                            Icon(Icons.Rounded.Add, contentDescription = "เพิ่มแอป", tint = p.primary, modifier = Modifier.size(18.dp))
+                                            Text("เพิ่ม", fontSize = 10.5.sp, color = p.textMuted, fontWeight = FontWeight.Medium)
                                         }
                                     } else {
-                                        Column(
-                                            horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
                                             if (app?.icon != null) {
                                                 Image(
                                                     bitmap = app.icon,
                                                     contentDescription = app.label,
                                                     modifier = Modifier
-                                                        .size(38.dp)
-                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .size(30.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
                                                 )
                                             } else {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(38.dp)
-                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .size(30.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
                                                         .background(p.primaryContainer),
                                                     contentAlignment = Alignment.Center
                                                 ) {
-                                                    Icon(
-                                                        Icons.Rounded.Apps,
-                                                        contentDescription = null,
-                                                        tint = p.primary,
-                                                        modifier = Modifier.size(22.dp)
-                                                    )
+                                                    Icon(Icons.Rounded.Apps, null, tint = p.primary, modifier = Modifier.size(18.dp))
                                                 }
                                             }
                                             Text(
                                                 text = app?.label ?: shortPkgName(pkg),
                                                 fontSize = 10.5.sp,
-                                                fontWeight = FontWeight.Medium,
+                                                fontWeight = FontWeight.SemiBold,
                                                 color = p.textPrimary,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis
+                                                maxLines = 2,
+                                                lineHeight = 12.sp,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f)
                                             )
                                         }
                                     }
@@ -520,20 +583,20 @@ private fun MiniAppDot(app: InstalledAppInfo?, fallbackName: String, p: CockpitP
             bitmap = app.icon,
             contentDescription = app.label,
             modifier = Modifier
-                .size(24.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .size(20.dp)
+                .clip(RoundedCornerShape(5.dp))
         )
     } else {
         Box(
             modifier = Modifier
-                .size(24.dp)
-                .clip(RoundedCornerShape(6.dp))
+                .size(20.dp)
+                .clip(RoundedCornerShape(5.dp))
                 .background(p.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 fallbackName.take(1).uppercase(),
-                fontSize = 11.sp,
+                fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.primary
             )

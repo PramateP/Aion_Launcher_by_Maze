@@ -4631,10 +4631,11 @@ button, input, select {
 .cockpit-body > .cockpit-grid {
   flex: 1;
   min-width: 0;
-  grid-template-columns: 34fr 33fr 33fr;
+  grid-template-columns: 34fr 34fr 32fr;
 }
 
 .quick-rail {
+  display: none !important;
   width: 62px;
   flex-shrink: 0;
   display: flex;

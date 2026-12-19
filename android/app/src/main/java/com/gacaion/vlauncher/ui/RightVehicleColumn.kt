@@ -81,26 +81,26 @@ fun RightVehicleColumn(
                 .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // 1. SoC % Ring + Range paired with Compact 4-Wheel TPMS Diagram
+            // 1. SoC % Ring + Range paired with Compact 4-Wheel TPMS Diagram (no RL/RR clipping!)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(126.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    .height(114.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 // Circular SoC % + Range
                 Row(
                     modifier = Modifier
-                        .weight(0.50f)
+                        .weight(0.47f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(14.dp))
                         .background(p.surfaceHigh)
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
                 ) {
                     Box(
-                        modifier = Modifier.size(74.dp),
+                        modifier = Modifier.size(66.dp),
                         contentAlignment = Alignment.Center
                     ) {
                         val sweep = ((vehicle.socPct.coerceIn(0.0, 100.0) / 100.0) * 360.0).toFloat()
@@ -115,52 +115,52 @@ fun RightVehicleColumn(
                                 startAngle = -90f,
                                 sweepAngle = 360f,
                                 useCenter = false,
-                                style = Stroke(width = 12f, cap = StrokeCap.Round)
+                                style = Stroke(width = 11f, cap = StrokeCap.Round)
                             )
                             drawArc(
                                 color = ringColor,
                                 startAngle = -90f,
                                 sweepAngle = sweep,
                                 useCenter = false,
-                                style = Stroke(width = 12f, cap = StrokeCap.Round)
+                                style = Stroke(width = 11f, cap = StrokeCap.Round)
                             )
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 "${vehicle.socPct.roundToInt()}%",
-                                fontSize = 18.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = p.textPrimary
                             )
-                            Text("SoC", fontSize = 9.sp, color = p.textMuted)
+                            Text("SoC", fontSize = 8.5.sp, color = p.textMuted)
                         }
                     }
 
                     Column(
                         modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                        verticalArrangement = Arrangement.spacedBy(1.dp)
                     ) {
-                        Text("ระยะทางคงเหลือ", fontSize = 9.5.sp, color = p.textMuted, maxLines = 1)
+                        Text("ระยะวิ่งคงเหลือ", fontSize = 9.sp, color = p.textMuted, maxLines = 1)
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
                                 "${vehicle.rangeKm}",
-                                fontSize = 20.sp,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = p.primary
                             )
-                            Text("กม.", fontSize = 10.sp, color = p.textSecondary, modifier = Modifier.padding(bottom = 3.dp))
+                            Text("กม.", fontSize = 9.5.sp, color = p.textSecondary, modifier = Modifier.padding(bottom = 2.dp))
                         }
                         if (vehicle.isCharging) {
                             Text(
                                 "⚡ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)} kW",
-                                fontSize = 10.sp,
+                                fontSize = 9.5.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = p.success
                             )
                         } else {
                             Text(
                                 vehicle.modeLabel,
-                                fontSize = 9.5.sp,
+                                fontSize = 9.sp,
                                 color = p.textMuted,
                                 maxLines = 1
                             )
@@ -171,7 +171,7 @@ fun RightVehicleColumn(
                 // Compact 4-Wheel TPMS Diagram (tap to switch PSI / BAR / kPa)
                 Column(
                     modifier = Modifier
-                        .weight(0.50f)
+                        .weight(0.53f)
                         .fillMaxHeight()
                         .clip(RoundedCornerShape(14.dp))
                         .background(p.surfaceHigh)
@@ -184,8 +184,8 @@ fun RightVehicleColumn(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("ลมยาง TPMS", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = p.textSecondary)
-                        Text(vehicle.tpmsUnit, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                        Text("ลมยาง TPMS", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = p.textSecondary)
+                        Text(vehicle.tpmsUnit, fontSize = 8.5.sp, fontWeight = FontWeight.Bold, color = p.primary)
                     }
 
                     Row(
@@ -204,27 +204,26 @@ fun RightVehicleColumn(
                         }
 
                         // Mini top-down chassis outline
-                        Canvas(modifier = Modifier.size(width = 34.dp, height = 66.dp)) {
+                        Canvas(modifier = Modifier.size(width = 30.dp, height = 58.dp)) {
                             val stroke = p.primary.copy(alpha = 0.7f)
                             drawRoundRect(
                                 color = p.surface,
-                                topLeft = Offset(5f, 4f),
-                                size = Size(size.width - 10f, size.height - 8f),
-                                cornerRadius = CornerRadius(10f, 10f)
+                                topLeft = Offset(5f, 3f),
+                                size = Size(size.width - 10f, size.height - 6f),
+                                cornerRadius = CornerRadius(9f, 9f)
                             )
                             drawRoundRect(
                                 color = stroke,
-                                topLeft = Offset(5f, 4f),
-                                size = Size(size.width - 10f, size.height - 8f),
-                                cornerRadius = CornerRadius(10f, 10f),
+                                topLeft = Offset(5f, 3f),
+                                size = Size(size.width - 10f, size.height - 6f),
+                                cornerRadius = CornerRadius(9f, 9f),
                                 style = Stroke(width = 2f)
                             )
-                            // 4 wheels
                             val wCol = p.success
-                            drawRoundRect(wCol, Offset(0f, 12f), Size(5f, 14f), CornerRadius(2f, 2f))
-                            drawRoundRect(wCol, Offset(size.width - 5f, 12f), Size(5f, 14f), CornerRadius(2f, 2f))
-                            drawRoundRect(wCol, Offset(0f, size.height - 26f), Size(5f, 14f), CornerRadius(2f, 2f))
-                            drawRoundRect(wCol, Offset(size.width - 5f, size.height - 26f), Size(5f, 14f), CornerRadius(2f, 2f))
+                            drawRoundRect(wCol, Offset(0f, 10f), Size(5f, 13f), CornerRadius(2f, 2f))
+                            drawRoundRect(wCol, Offset(size.width - 5f, 10f), Size(5f, 13f), CornerRadius(2f, 2f))
+                            drawRoundRect(wCol, Offset(0f, size.height - 23f), Size(5f, 13f), CornerRadius(2f, 2f))
+                            drawRoundRect(wCol, Offset(size.width - 5f, size.height - 23f), Size(5f, 13f), CornerRadius(2f, 2f))
                         }
 
                         Column(
@@ -370,7 +369,7 @@ fun RightVehicleColumn(
                 SmallMetricCell(Modifier.weight(1f), "แบต 12V", String.format(Locale.US, "%.1fV", vehicle.aux12v), p)
                 SmallMetricCell(Modifier.weight(1f), "อุณหภูมิแบต", String.format(Locale.US, "%.1f°C", vehicle.batteryTempC), p)
                 SmallMetricCell(Modifier.weight(1f), "ภายนอก", String.format(Locale.US, "%.0f°C", vehicle.outsideTempC), p)
-                SmallMetricCell(Modifier.weight(1f), "ห้องโดยสาร", String.format(Locale.US, "%.1f°C", vehicle.cabinTempC), p)
+                SmallMetricCell(Modifier.weight(1f), "ในรถ", String.format(Locale.US, "%.1f°C", vehicle.cabinTempC), p)
             }
 
             // 5. Trip A / Trip B Cards (Reset & Save History) + Last Updated Footer
@@ -454,14 +453,19 @@ private fun MiniTireCell(
         else -> String.format(Locale.US, "%.1f", tire.psi)
     }
     Column(horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start) {
-        Text(pos, fontSize = 8.5.sp, color = p.textMuted)
         Text(
             formatted,
             fontSize = 12.5.sp,
+            lineHeight = 14.sp,
             fontWeight = FontWeight.ExtraBold,
             color = if (isLow) p.warning else p.textPrimary
         )
-        Text("${tire.tempC}°C", fontSize = 8.5.sp, color = p.textMuted)
+        Text(
+            "$pos · ${tire.tempC}°",
+            fontSize = 8.5.sp,
+            lineHeight = 10.sp,
+            color = p.textMuted
+        )
     }
 }
 
@@ -546,34 +550,30 @@ private fun TripCompactCard(
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Text(
-                "Reset",
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = p.textSecondary,
+            Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(7.dp))
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(p.surface)
-                    .clickable { onReset() }
-                    .padding(vertical = 3.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-            )
-            Text(
-                "บันทึก",
-                fontSize = 9.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = p.onPrimary,
+                    .clickable { onReset() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("Reset", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+            }
+            Box(
                 modifier = Modifier
                     .weight(1f)
-                    .clip(RoundedCornerShape(7.dp))
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(p.primary)
-                    .clickable { onSave() }
-                    .padding(vertical = 3.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
-            )
+                    .clickable { onSave() },
+                contentAlignment = Alignment.Center
+            ) {
+                Text("บันทึก", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = p.onPrimary)
+            }
         }
     }
 }

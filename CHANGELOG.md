@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.2.0] - 2026-12-19
+
+### Fixed & Changed (GAC SMS `1001`, Dark Cockpit Navigation Map, Media Switcher, Full-Width Layout)
+- **Fix GAC Login SMS OTP Error `1001` (`1004002015`)**:
+  - อัปเดต `fnc-fnc-os-version-type` จาก `2.0.25` เป็น **`2.0.33`** ในทั้ง `GacConnectNativeClient.kt` และ `gac-bridge/start-launcher-server.ps1` (ตามสาเหตุที่ยืนยันใน `wattferry/gac-connect` Issue #6 & PR #7) และเพิ่มช่อง **"เวอร์ชันแอป"** ให้แก้เองได้บนหน้า Login
+  - แสดงคำแนะนำชัดเจนเมื่อเซิร์ฟเวอร์ตอบ `1004002015` / `(1001)`
+- **Dark Cockpit Navigation Map + Native Turn-by-Turn & Arrival SoC % HUD (`assets/cockpit_map.html`, `CenterMapsColumn.kt`)**:
+  - แก้ปัญหา `"The Google Maps Embed API must be used in an iframe."` โดยเปลี่ยนเป็น `cockpit_map.html` (Dark Slippy Map `CartoDB Dark Matter @2x` พร้อม fallback `OpenStreetMap` โหมดมืด + เส้นทางสีฟ้า + หมุด `⚡` สถานีชาร์จ EV จาก Overpass API + ลูกศรนำทางหมุนตามทิศ)
+  - รองรับการกรอก **Google Maps API Key** เพิ่มเติมในหน้าตั้งค่าแผนที่ เพื่อสลับเป็น Google Maps JS v3 + **`TrafficLayer` สภาพจราจรสด** ได้ทันทีโดยไม่ต้อง rebuild APK
+  - เพิ่มป้ายบอกเลี้ยวสีเขียวด้านซ้ายบน, เสียงพูดบอกทางภาษาไทย (`TextToSpeech`), ปุ่มควบคุมลอย (`⤢`, `🔊/🔇`, `🧭`, `⚡`, `+`/`−`, `▲ กลับไปที่เส้นทาง`), ป้ายความเร็ว `กม./ชม.` และการ์ดสรุปเส้นทางด้านล่าง (`นาที • กม. · ถึง HH:mm • ถึงปลายทางเหลือ ~XX%` คำนวณจาก `% SoC` และ `kWh/100 กม.` จริงของรถ)
+- **Media Source Switcher (`MediaPlaybackListenerService.kt`, `LeftMediaAppsColumn.kt`)**:
+  - เพิ่มแถบชิปสลับแหล่งเล่นเพลง (`Spotify`, `YT Music`, `YouTube` และแอปเสียงที่กำลังเปิดใช้งาน) เพื่อล็อกการควบคุมไปยังแอปที่เลือกหรือเปิดแอปทันที
+- **Remove Left Rail & Fix 14.6-Inch Proportions (`CockpitScreen.kt`, `LeftMediaAppsColumn.kt`, `RightVehicleColumn.kt`, `CockpitDialogs.kt`)**:
+  - นำแถบแนวตั้งด้านซ้ายสุด (`Vertical Quick Rail`) ออก และย้ายปุ่มทางลัด/ระยะขอบล่าง (`dp`) ไปไว้ด้านขวาบนของ Top Bar ทำให้ 3 คอลัมน์กว้างขึ้น (`34% | 34% | 32%`)
+  - เปลี่ยน Split-Screen Presets เป็น 3 คอลัมน์แนวนอนขนาดกะทัดรัด เพื่อให้ **แอปด่วน `3×2`** มีความสูงพอดี ไม่บีบไอคอนหรือข้อความ
+  - ปรับ **TPMS 4 ล้อ** ให้แสดงครบ `FL/FR/RL/RR` ไม่ตัดขอบล่าง, เปลี่ยนป้าย `ห้องโดยสาร` เป็น `ในรถ`, ปรับปุ่ม `Reset` / `บันทึก` สูง `30dp` และจัดความสูงปุ่ม/ช่องกรอกหน้า GAC Login เท่ากัน **`52dp`**
+  - ซิงค์ `web/` (`http://localhost:8787`) ให้ซ่อนแถบซ้าย, แสดง `cockpit_map.html` และอัปเดตเวอร์ชันเป็น `v2.2.0`
+
+---
+
 ## [2.1.0] - 2026-12-19
 
 ### Added & Changed (Standalone `wattferry/gac-connect` v0.5.0 Parity & Zero AION App Dependency)

@@ -33,10 +33,21 @@ data class WeatherState(
     val updatedAt: String = ""
 )
 
+data class MediaSourceOption(
+    val id: String,
+    val label: String,
+    val packageName: String,
+    val installed: Boolean = false,
+    val hasActiveSession: Boolean = false,
+    val selected: Boolean = false
+)
+
 data class MediaState(
     val hasSession: Boolean = false,
     val permissionGranted: Boolean = false,
     val packageName: String = "",
+    val selectedSourcePkg: String = "com.spotify.music",
+    val sources: List<MediaSourceOption> = emptyList(),
     val sourceName: String = "SPOTIFY / YT MUSIC",
     val title: String = "พร้อมเล่นเพลง",
     val artist: String = "แตะเพื่อเปิด Spotify หรือ YouTube Music",
@@ -47,9 +58,34 @@ data class MediaState(
     val volumePercent: Int = 65
 )
 
+data class MapPlaceCandidate(
+    val name: String,
+    val subtitle: String,
+    val lat: Double,
+    val lng: Double
+)
+
+data class NavRouteStep(
+    val instructionTh: String,
+    val maneuverArrow: String,
+    val roadName: String,
+    val distanceMeters: Double,
+    val lat: Double,
+    val lng: Double
+)
+
+data class EvStationPin(
+    val name: String,
+    val lat: Double,
+    val lng: Double
+)
+
 data class MapsNavState(
     val isMapsInstalled: Boolean = false,
+    val googleMapsApiKey: String = "",
     val searchQuery: String = "",
+    val searching: Boolean = false,
+    val searchResults: List<MapPlaceCandidate> = emptyList(),
     val homeLabel: String = "บ้าน",
     val homeDestination: String = "",
     val workLabel: String = "ที่ทำงาน",
@@ -58,6 +94,28 @@ data class MapsNavState(
     val navTitle: String = "",
     val navText: String = "",
     val navEta: String = "",
+    val routeActive: Boolean = false,
+    val routeLoading: Boolean = false,
+    val destName: String = "",
+    val destLat: Double = 0.0,
+    val destLng: Double = 0.0,
+    val routeRemainKm: Double = 0.0,
+    val routeRemainMin: Int = 0,
+    val routeEtaTime: String = "",
+    val arrivalSocPct: Int? = null,
+    val nextArrow: String = "↑",
+    val nextDistText: String = "",
+    val nextRoadText: String = "",
+    val routePointsJson: String = "[]",
+    val routeSeq: Int = 0,
+    val evPinsJson: String = "[]",
+    val showEvPins: Boolean = true,
+    val voiceMuted: Boolean = false,
+    val followCar: Boolean = true,
+    val northUp: Boolean = false,
+    val zoomLevel: Float = 15.5f,
+    val mapCommandSeq: Int = 0,
+    val mapCommand: String = "",
     val lat: Double = 13.7563,
     val lng: Double = 100.5018,
     val hasGps: Boolean = false,
@@ -228,6 +286,7 @@ data class GacAuthUiState(
     val region: String = "TH",
     val telCode: String = "+66",
     val mainHost: String = "sg-app-api.gac-international.com",
+    val clientAppVersion: String = "2.0.33",
     val phone: String = "",
     val otpCode: String = "",
     val activeVin: String = "",
@@ -244,7 +303,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.1.0",
+    val currentVersion: String = "2.2.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",

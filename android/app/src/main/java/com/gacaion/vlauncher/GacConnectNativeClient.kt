@@ -80,7 +80,8 @@ class GacConnectNativeClient(private val context: Context) {
         private const val MATERIAL_INTL_ASSET = "gac_material.pem"
         private const val MATERIAL_UK_ASSET = "gac_material_uk.pem"
 
-        private const val APP_VERSION = "2.0.25"
+        private const val DEFAULT_APP_VERSION = "2.0.33"
+        private const val KEY_CLIENT_APP_VERSION = "client_app_version"
         private const val MAIN_APP_ID = "app-android"
         private const val IOV_VERSION = "v1"
         private const val USER_AGENT = "Dart/3.7 (dart:io)"
@@ -693,7 +694,7 @@ class GacConnectNativeClient(private val context: Context) {
             "user-agent" to USER_AGENT,
             "fnc-app-type" to "android",
             "locale" to "en",
-            "fnc-fnc-os-version-type" to APP_VERSION,
+            "fnc-fnc-os-version-type" to getClientAppVersion(),
             "fnc-app-id" to MAIN_APP_ID,
             "fnc-timestamp" to nowMsStr(),
             "region" to cfg.code,
@@ -725,7 +726,7 @@ class GacConnectNativeClient(private val context: Context) {
             "user-agent" to USER_AGENT,
             "fnc-app-type" to "android",
             "locale" to "en",
-            "fnc-fnc-os-version-type" to APP_VERSION,
+            "fnc-fnc-os-version-type" to getClientAppVersion(),
             "fnc-request-id" to requestId(),
             "content-type" to "application/json; charset=utf-8",
             "fnc-version" to IOV_VERSION,
@@ -841,6 +842,17 @@ class GacConnectNativeClient(private val context: Context) {
         return hasIov || hasMain
     }
 
+    fun getClientAppVersion(): String {
+        val saved = sessionPrefs.getString(KEY_CLIENT_APP_VERSION, null)?.trim().orEmpty()
+        if (saved.isBlank() || saved == "2.0.25") return DEFAULT_APP_VERSION
+        return saved
+    }
+
+    fun setClientAppVersion(version: String) {
+        val clean = version.trim().ifBlank { DEFAULT_APP_VERSION }
+        sessionPrefs.edit().putString(KEY_CLIENT_APP_VERSION, clean).apply()
+    }
+
     fun getSessionStatusJson(): String {
         val s = loadSessionObj()
         val cfg = getRegionInfo(s.optString("region", "TH"))
@@ -855,6 +867,7 @@ class GacConnectNativeClient(private val context: Context) {
             put("mainHost", cfg.mainHost)
             put("iovHost", cfg.iovHost)
             put("profile", cfg.profile)
+            put("clientAppVersion", getClientAppVersion())
             put("mobile", s.optString("mobile", ""))
             put("vin", s.optString("vin", ""))
             put("accessValid", s.optString("token", "").isNotBlank() && exp > now + 5000L)
@@ -1027,12 +1040,19 @@ class GacConnectNativeClient(private val context: Context) {
                         put("error", "ตั๋ว Captcha หมดอายุหรือไม่ถูกต้อง ($smsCode) — โหลดภาพชุดใหม่ให้แล้ว")
                     }
                 }
-                // Otherwise it is a LoginError (e.g. phone not registered in this region): keep state clear
+                // Otherwise it is a LoginError (e.g. phone not registered or stale client version 1004002015)
+                val rawMsg = extractMsg(smsResp)
+                val isVersionGate = smsCode == "1004002015" || rawMsg.contains("(1001)")
+                val extraHint = if (isVersionGate) {
+                    " (รหัส ${smsCode ?: "1004002015"}: ตรวจสอบช่องเวอร์ชันแอป GAC ด้านบนให้ตรงกับแอปทางการล่าสุด เช่น 2.0.33 หรือสูงกว่า)"
+                } else if (!smsCode.isNullOrBlank()) {
+                    " (รหัส $smsCode)"
+                } else ""
                 return JSONObject().apply {
                     put("ok", false)
                     put("retryPuzzle", false)
                     put("loginRefused", true)
-                    put("error", "ส่งรหัส SMS OTP ไม่สำเร็จ: ${extractMsg(smsResp)}")
+                    put("error", "ส่งรหัส SMS OTP ไม่สำเร็จ: $rawMsg$extraHint")
                 }
             }
             verifyCodeTicket = vTicket

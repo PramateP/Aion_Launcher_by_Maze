@@ -142,10 +142,10 @@ fun CockpitScreen(controller: CockpitController) {
                         )
                     }
 
-                    // RIGHT: Live Weather (Temp, Rain %, Tomorrow Range) + Theme Toggle
+                    // RIGHT: Live Weather (Temp, Rain %, Tomorrow Range) + Compact Utilities + Theme Toggle
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -154,21 +154,50 @@ fun CockpitScreen(controller: CockpitController) {
                                 .clickable { controller.refreshWeatherNow() }
                                 .padding(horizontal = 10.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            Text("${weather.emoji} ${weather.tempC}°C", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                            Text("💧 ฝน ${weather.rainProbPct}%", fontSize = 11.sp, color = p.primary, fontWeight = FontWeight.Medium)
+                            Text("${weather.emoji} ${weather.tempC}°C", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                            Text("💧 ${weather.rainProbPct}%", fontSize = 11.sp, color = p.primary, fontWeight = FontWeight.Medium)
                             Text(
                                 "พรุ่งนี้ ${weather.tomorrowMinC}–${weather.tomorrowMaxC}°C",
-                                fontSize = 11.sp,
+                                fontSize = 10.5.sp,
                                 color = p.textSecondary
                             )
                         }
 
+                        // Compact Accessibility Shortcut (replaces removed left rail button)
+                        IconButton(
+                            onClick = { controller.triggerAccessibilityShortcut() },
+                            modifier = Modifier
+                                .size(32.dp)
+                                .clip(CircleShape)
+                                .background(p.surfaceHigh)
+                        ) {
+                            Icon(
+                                Icons.Rounded.AccessibilityNew,
+                                contentDescription = "ทางลัด Home/Back/Split",
+                                tint = p.textSecondary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                        }
+
+                        // Compact Bottom Safe Inset Cycle (replaces removed left rail button)
+                        Text(
+                            "${bottomSafeDp}dp",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = p.textSecondary,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(p.surfaceHigh)
+                                .clickable { controller.cycleBottomSafePadding() }
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                        )
+
                         IconButton(
                             onClick = { controller.toggleTheme() },
                             modifier = Modifier
-                                .size(34.dp)
+                                .size(32.dp)
                                 .clip(CircleShape)
                                 .background(p.surfaceHigh)
                         ) {
@@ -176,73 +205,21 @@ fun CockpitScreen(controller: CockpitController) {
                                 if (p.isDark) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
                                 contentDescription = "สลับธีม",
                                 tint = p.textPrimary,
-                                modifier = Modifier.size(18.dp)
+                                modifier = Modifier.size(17.dp)
                             )
                         }
                     }
                 }
             }
 
-            // ==================== MAIN BODY: VERTICAL QUICK RAIL + 3 COLUMNS (RHD) ====================
+            // ==================== MAIN BODY: FULL-WIDTH 3 COLUMNS (RHD, NO LEFT RAIL) ====================
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // Far-Left Vertical Quick Rail (Home, App Drawer, + Add App, Accessibility Shortcut)
-                Surface(
-                    modifier = Modifier
-                        .width(64.dp)
-                        .fillMaxHeight(),
-                    shape = RoundedCornerShape(18.dp),
-                    color = p.railBg,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(vertical = 10.dp, horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        RailButton(
-                            icon = Icons.Rounded.Home,
-                            label = "หน้าแรก",
-                            active = activeDialog == ActiveDialog.NONE,
-                            onClick = { controller.closeDialogs() }
-                        )
-                        RailButton(
-                            icon = Icons.Rounded.Apps,
-                            label = "แอป",
-                            active = activeDialog == ActiveDialog.APP_DRAWER,
-                            onClick = { controller.openDialog(ActiveDialog.APP_DRAWER) }
-                        )
-                        RailButton(
-                            icon = Icons.Rounded.AddBox,
-                            label = "เพิ่มแอป",
-                            active = activeDialog == ActiveDialog.QUICK_APP_PICKER,
-                            onClick = { controller.openQuickAppPickerForSlot(null) }
-                        )
-
-                        Spacer(modifier = Modifier.weight(1f))
-
-                        RailButton(
-                            icon = Icons.Rounded.AccessibilityNew,
-                            label = "ทางลัด",
-                            active = false,
-                            onClick = { controller.triggerAccessibilityShortcut() }
-                        )
-                        RailButton(
-                            icon = Icons.Rounded.Height,
-                            label = "${bottomSafeDp}dp",
-                            active = false,
-                            onClick = { controller.cycleBottomSafePadding() }
-                        )
-                    }
-                }
-
-                // LEFT COLUMN (~34%): Media Player + Split-Screen Presets + Quick Apps
+                // LEFT COLUMN (34%): Media Player (with Source Switcher) + Split-Screen + Quick Apps (3x2)
                 LeftMediaAppsColumn(
                     modifier = Modifier.weight(0.34f),
                     media = media,
@@ -250,6 +227,7 @@ fun CockpitScreen(controller: CockpitController) {
                     quickAppSlots = quickAppSlots,
                     installedApps = installedApps,
                     onMediaAction = controller::mediaControl,
+                    onSelectMediaSource = controller::selectMediaSource,
                     onVolumeChange = controller::setVolumePercent,
                     onVolumeStep = controller::adjustVolume,
                     onOpenMediaApp = controller::openActiveMediaApp,
@@ -264,22 +242,31 @@ fun CockpitScreen(controller: CockpitController) {
                     onOpenAppDrawer = { controller.openDialog(ActiveDialog.APP_DRAWER) }
                 )
 
-                // CENTER COLUMN (~33%): Real Google Maps Navigation
+                // CENTER COLUMN (34%): Dark Cockpit Navigation Map + Arrival SoC % HUD
                 CenterMapsColumn(
-                    modifier = Modifier.weight(0.33f),
+                    modifier = Modifier.weight(0.34f),
                     maps = maps,
                     isOnline = network.online && network.transport != "none",
                     onSearchQueryChange = controller::updateMapSearchQuery,
-                    onLaunchMapsWindowed = controller::launchMapsWindowed,
+                    onSearchPlaces = { q -> controller.searchPlacesInPane(q, autoStartFirst = false) },
+                    onClearSearchResults = controller::clearMapSearchResults,
+                    onStartRouteTo = controller::startInPaneNavigation,
+                    onCancelRoute = controller::cancelInPaneNavigation,
+                    onToggleVoiceMute = controller::toggleMapVoiceMuted,
+                    onToggleEvPins = controller::toggleMapEvPins,
+                    onToggleNorthUp = controller::toggleMapNorthUp,
+                    onRecenter = controller::recenterMap,
+                    onZoomStep = controller::sendMapZoom,
+                    onUserPanned = controller::onMapUserPanned,
                     onLaunchMapsFullscreen = controller::launchMapsFullscreen,
                     onQuickShortcut = controller::navigateQuickShortcut,
                     onOpenHomeWorkConfig = { controller.openDialog(ActiveDialog.HOME_WORK_CONFIG) },
                     onToggleMockDrive = controller::toggleMockDrive
                 )
 
-                // RIGHT COLUMN (~33%): Consolidated AION V Status (RHD Driver Side)
+                // RIGHT COLUMN (32%): Consolidated AION V Status (RHD Driver Side)
                 RightVehicleColumn(
-                    modifier = Modifier.weight(0.33f),
+                    modifier = Modifier.weight(0.32f),
                     vehicle = vehicle,
                     vehicleBitmaps = vehicleBitmaps,
                     tripA = tripA,
@@ -352,40 +339,6 @@ private fun TopStatusPill(
             color = fg,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
-        )
-    }
-}
-
-@Composable
-private fun RailButton(
-    icon: ImageVector,
-    label: String,
-    active: Boolean,
-    onClick: () -> Unit
-) {
-    val p = LocalCockpitPalette.current
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (active) p.primaryContainer else Color.Transparent)
-            .clickable { onClick() }
-            .padding(vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(2.dp)
-    ) {
-        Icon(
-            icon,
-            contentDescription = label,
-            tint = if (active) p.primary else p.textSecondary,
-            modifier = Modifier.size(22.dp)
-        )
-        Text(
-            label,
-            fontSize = 9.5.sp,
-            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-            color = if (active) p.onPrimaryContainer else p.textMuted,
-            maxLines = 1
         )
     }
 }

@@ -2,6 +2,7 @@ package com.gacaion.vlauncher.ui
 
 import android.annotation.SuppressLint
 import android.graphics.Rect
+import android.webkit.JavascriptInterface
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -28,8 +29,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -37,54 +40,103 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import com.gacaion.vlauncher.model.MapPlaceCandidate
 import com.gacaion.vlauncher.model.MapsNavState
-import java.net.URLEncoder
+import org.json.JSONObject
 import java.util.Locale
 import kotlin.math.roundToInt
 
+/**
+ * Center Dark Cockpit Navigation Map + Native Turn-by-Turn & Arrival SoC % HUD.
+ * Replaces the broken iframe embed URL with a self-contained Dark Slippy Map (CartoDB/OSM fallback)
+ * and optional Google Maps JS v3 + live TrafficLayer when a Google Maps API Key is configured.
+ */
 @OptIn(ExperimentalFoundationApi::class)
-@SuppressLint("SetJavaScriptEnabled")
+@SuppressLint("SetJavaScriptEnabled", "JavascriptInterface")
 @Composable
 fun CenterMapsColumn(
     modifier: Modifier = Modifier,
     maps: MapsNavState,
     isOnline: Boolean,
     onSearchQueryChange: (String) -> Unit,
-    onLaunchMapsWindowed: (Rect, String, Boolean) -> Unit,
+    onSearchPlaces: (String) -> Unit,
+    onClearSearchResults: () -> Unit,
+    onStartRouteTo: (Double, Double, String) -> Unit,
+    onCancelRoute: () -> Unit,
+    onToggleVoiceMute: () -> Unit,
+    onToggleEvPins: () -> Unit,
+    onToggleNorthUp: () -> Unit,
+    onRecenter: () -> Unit,
+    onZoomStep: (Float) -> Unit,
+    onUserPanned: () -> Unit,
     onLaunchMapsFullscreen: (String, Boolean) -> Unit,
     onQuickShortcut: (String, Rect?) -> Unit,
     onOpenHomeWorkConfig: () -> Unit,
     onToggleMockDrive: () -> Unit
 ) {
     val p = LocalCockpitPalette.current
+    val ctx = LocalContext.current
     var stageBounds by remember { mutableStateOf(Rect(360, 80, 920, 680)) }
-    var activeEmbedUrl by remember {
-        mutableStateOf("https://maps.google.com/maps?q=${maps.lat},${maps.lng}&hl=th&z=14&output=embed")
+    var webViewRef by remember { mutableStateOf<WebView?>(null) }
+    var pageLoaded by remember { mutableStateOf(false) }
+
+    val mapHtml = remember {
+        try {
+            ctx.assets.open("cockpit_map.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } catch (_: Exception) {
+            ""
+        }
     }
 
-    LaunchedEffect(maps.hasGps, maps.lat, maps.lng) {
-        if (maps.hasGps && maps.searchQuery.isBlank()) {
-            activeEmbedUrl = String.format(
-                Locale.US,
-                "https://maps.google.com/maps?q=%.5f,%.5f&hl=th&z=15&output=embed",
-                maps.lat,
-                maps.lng
+    val latestOnUserPanned by rememberUpdatedState(onUserPanned)
+    val latestOnStartRoute by rememberUpdatedState(onStartRouteTo)
+
+    LaunchedEffect(pageLoaded, maps.googleMapsApiKey) {
+        if (pageLoaded) {
+            val escaped = JSONObject.quote(maps.googleMapsApiKey.trim())
+            webViewRef?.evaluateJavascript("window.cockpitMapSetApiKey($escaped);", null)
+        }
+    }
+
+    LaunchedEffect(pageLoaded, maps.lat, maps.lng, maps.headingDeg, maps.followCar, maps.northUp) {
+        if (pageLoaded) {
+            val payload = JSONObject().apply {
+                put("lat", maps.lat)
+                put("lng", maps.lng)
+                put("heading", if (maps.northUp) 0.0 else maps.headingDeg.toDouble())
+                put("follow", maps.followCar)
+                put("northUp", maps.northUp)
+            }.toString()
+            webViewRef?.evaluateJavascript("window.cockpitMapUpdate(${JSONObject.quote(payload)});", null)
+        }
+    }
+
+    LaunchedEffect(pageLoaded, maps.routeSeq) {
+        if (pageLoaded) {
+            val fit = maps.routeActive
+            webViewRef?.evaluateJavascript(
+                "window.cockpitMapSetRoute(${JSONObject.quote(maps.routePointsJson)}, $fit);",
+                null
             )
         }
     }
 
-    fun triggerEmbedSearch(q: String) {
-        val clean = q.trim()
-        activeEmbedUrl = if (clean.isBlank()) {
-            String.format(
-                Locale.US,
-                "https://maps.google.com/maps?q=%.5f,%.5f&hl=th&z=15&output=embed",
-                maps.lat,
-                maps.lng
+    LaunchedEffect(pageLoaded, maps.evPinsJson, maps.showEvPins) {
+        if (pageLoaded) {
+            webViewRef?.evaluateJavascript(
+                "window.cockpitMapSetChargers(${JSONObject.quote(maps.evPinsJson)}, ${maps.showEvPins});",
+                null
             )
-        } else {
-            val enc = URLEncoder.encode(clean, "UTF-8")
-            "https://maps.google.com/maps?q=$enc&hl=th&z=15&output=embed"
+        }
+    }
+
+    LaunchedEffect(pageLoaded, maps.mapCommandSeq) {
+        if (pageLoaded && maps.mapCommandSeq > 0) {
+            when (maps.mapCommand) {
+                "recenter" -> webViewRef?.evaluateJavascript("window.cockpitMapRecenter();", null)
+                "zoom_in" -> webViewRef?.evaluateJavascript("window.cockpitMapZoomStep(0.75);", null)
+                "zoom_out" -> webViewRef?.evaluateJavascript("window.cockpitMapZoomStep(-0.75);", null)
+            }
         }
     }
 
@@ -97,111 +149,80 @@ fun CenterMapsColumn(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // 1. Search Bar + Windowed/Fullscreen Real Google Maps Buttons
+            // 1. Search Bar + Home / Work / EV Shortcuts
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .weight(1f)
-                        .height(38.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .height(34.dp)
+                        .clip(RoundedCornerShape(10.dp))
                         .background(p.surfaceHigh)
-                        .padding(horizontal = 10.dp),
+                        .padding(horizontal = 9.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Icon(Icons.Rounded.Search, null, tint = p.textMuted, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Rounded.Search, null, tint = p.textMuted, modifier = Modifier.size(16.dp))
                     BasicTextField(
                         value = maps.searchQuery,
                         onValueChange = onSearchQueryChange,
                         singleLine = true,
-                        textStyle = TextStyle(color = p.textPrimary, fontSize = 12.5.sp),
+                        textStyle = TextStyle(color = p.textPrimary, fontSize = 12.sp),
                         cursorBrush = SolidColor(p.primary),
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                         keyboardActions = KeyboardActions(onSearch = {
-                            triggerEmbedSearch(maps.searchQuery)
-                            if (maps.searchQuery.isNotBlank()) {
-                                onLaunchMapsWindowed(stageBounds, maps.searchQuery, true)
-                            }
+                            onSearchPlaces(maps.searchQuery)
                         }),
                         modifier = Modifier.weight(1f),
                         decorationBox = { inner ->
                             if (maps.searchQuery.isEmpty()) {
-                                Text("ค้นหาจุดหมายใน Google Maps...", color = p.textMuted, fontSize = 12.sp, maxLines = 1)
+                                Text("ค้นหาจุดหมาย...", color = p.textMuted, fontSize = 11.5.sp, maxLines = 1)
                             }
                             inner()
                         }
                     )
-                    if (maps.searchQuery.isNotEmpty()) {
+                    if (maps.searching || maps.routeLoading) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(14.dp),
+                            strokeWidth = 2.dp,
+                            color = p.primary
+                        )
+                    } else if (maps.searchQuery.isNotEmpty()) {
                         Icon(
                             Icons.Rounded.Close,
                             contentDescription = "ล้าง",
                             tint = p.textMuted,
                             modifier = Modifier
-                                .size(16.dp)
+                                .size(15.dp)
                                 .clickable {
                                     onSearchQueryChange("")
-                                    triggerEmbedSearch("")
+                                    onClearSearchResults()
                                 }
                         )
                     }
                 }
 
-                // Launch Real Google Maps in Center Bounds / Split
-                FilledTonalIconButton(
-                    onClick = { onLaunchMapsWindowed(stageBounds, maps.searchQuery, false) },
-                    modifier = Modifier.size(38.dp),
-                    colors = IconButtonDefaults.filledTonalIconButtonColors(
-                        containerColor = p.primaryContainer,
-                        contentColor = p.onPrimaryContainer
-                    )
-                ) {
-                    Icon(Icons.Rounded.PictureInPictureAlt, contentDescription = "เปิด Maps กรอบกลาง", modifier = Modifier.size(18.dp))
-                }
-
-                // Expand Real Google Maps Fullscreen
-                FilledIconButton(
-                    onClick = { onLaunchMapsFullscreen(maps.searchQuery, maps.searchQuery.isNotBlank()) },
-                    modifier = Modifier.size(38.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = p.primary,
-                        contentColor = p.onPrimary
-                    )
-                ) {
-                    Icon(Icons.Rounded.OpenInFull, contentDescription = "เปิด Maps เต็มจอ", modifier = Modifier.size(18.dp))
-                }
-            }
-
-            // 2. Quick Nav Shortcuts: บ้าน | ที่ทำงาน | สถานีชาร์จใกล้ฉัน | Edit
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
                 QuickNavChip(
-                    modifier = Modifier.weight(1f),
                     icon = "🏠",
-                    label = if (maps.homeDestination.isBlank()) "บ้าน (ตั้งค่า)" else "บ้าน",
+                    label = "บ้าน",
                     onClick = { onQuickShortcut("home", stageBounds) },
                     onLongClick = onOpenHomeWorkConfig
                 )
                 QuickNavChip(
-                    modifier = Modifier.weight(1f),
                     icon = "🏢",
-                    label = if (maps.workDestination.isBlank()) "ที่ทำงาน (ตั้งค่า)" else "ที่ทำงาน",
+                    label = "งาน",
                     onClick = { onQuickShortcut("work", stageBounds) },
                     onLongClick = onOpenHomeWorkConfig
                 )
                 QuickNavChip(
-                    modifier = Modifier.weight(1.15f),
                     icon = "⚡",
-                    label = "สถานีชาร์จใกล้ฉัน",
+                    label = "ชาร์จ",
                     accent = true,
                     onClick = { onQuickShortcut("ev", stageBounds) },
                     onLongClick = {}
@@ -214,17 +235,17 @@ fun CenterMapsColumn(
                         .clickable { onOpenHomeWorkConfig() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Icon(Icons.Rounded.EditLocationAlt, contentDescription = "ตั้งค่าบ้าน/ที่ทำงาน", tint = p.textSecondary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Settings, contentDescription = "ตั้งค่าแผนที่", tint = p.textSecondary, modifier = Modifier.size(16.dp))
                 }
             }
 
-            // 3. Map Stage (Live Embedded Google Maps WebView + Real Navigation Telemetry Overlay / Offline Radar)
+            // 2. Dark Map Stage + Floating Navigation HUD
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
                     .clip(RoundedCornerShape(14.dp))
-                    .background(p.surfaceLowest)
+                    .background(Color(0xFF0B1218))
                     .border(1.dp, p.outline, RoundedCornerShape(14.dp))
                     .onGloballyPositioned { coords ->
                         val b = coords.boundsInWindow()
@@ -236,26 +257,48 @@ fun CenterMapsColumn(
                         )
                     }
             ) {
-                if (isOnline) {
+                if (isOnline && mapHtml.isNotBlank()) {
                     AndroidView(
                         modifier = Modifier.fillMaxSize(),
-                        factory = { ctx ->
-                            WebView(ctx).apply {
+                        factory = { context ->
+                            WebView(context).apply {
+                                setBackgroundColor(android.graphics.Color.parseColor("#0B1218"))
                                 settings.javaScriptEnabled = true
                                 settings.domStorageEnabled = true
+                                settings.allowFileAccess = true
+                                settings.mixedContentMode = WebSettings.MIXED_CONTENT_ALWAYS_ALLOW
                                 settings.cacheMode = WebSettings.LOAD_DEFAULT
-                                webViewClient = WebViewClient()
-                                loadUrl(activeEmbedUrl)
-                            }
-                        },
-                        update = { wv ->
-                            if (wv.url != activeEmbedUrl) {
-                                wv.loadUrl(activeEmbedUrl)
+                                settings.userAgentString = "Mozilla/5.0 (Linux; Android 13; AION-V-Cockpit) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+                                addJavascriptInterface(
+                                    object {
+                                        @JavascriptInterface
+                                        fun onUserPanned() {
+                                            post { latestOnUserPanned() }
+                                        }
+
+                                        @JavascriptInterface
+                                        fun onChargerClicked(lat: Double, lng: Double, name: String) {
+                                            post { latestOnStartRoute(lat, lng, name) }
+                                        }
+
+                                        @JavascriptInterface
+                                        fun onGoogleAuthError() {
+                                            // Silent graceful fallback to Dark Slippy Map already handled in JS
+                                        }
+                                    },
+                                    "AionMapHost"
+                                )
+                                webViewClient = object : WebViewClient() {
+                                    override fun onPageFinished(view: WebView?, url: String?) {
+                                        pageLoaded = true
+                                    }
+                                }
+                                webViewRef = this
+                                loadDataWithBaseURL("https://aion-cockpit.local/", mapHtml, "text/html", "UTF-8", null)
                             }
                         }
                     )
                 } else {
-                    // Offline GPS Radar Canvas Fallback
                     OfflineGpsRadar(
                         lat = maps.lat,
                         lng = maps.lng,
@@ -264,102 +307,292 @@ fun CenterMapsColumn(
                     )
                 }
 
-                // Live Turn-by-Turn & ETA Overlay (from Google Maps NotificationListener)
-                if (maps.navActive) {
+                // Top-Left Green Maneuver Card (Matches reference photo)
+                if (maps.routeActive || maps.navActive) {
+                    val arrow = if (maps.routeActive) maps.nextArrow else "↑"
+                    val primaryLine = if (maps.routeActive) {
+                        maps.nextDistText.ifBlank { "กำลังนำทาง" }
+                    } else {
+                        maps.navTitle.ifBlank { "กำลังนำทาง" }
+                    }
+                    val subLine = if (maps.routeActive) maps.nextRoadText else maps.navText
+
                     Surface(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .padding(8.dp)
-                            .fillMaxWidth(0.92f),
+                            .widthIn(max = 210.dp),
                         shape = RoundedCornerShape(12.dp),
-                        color = Color(0xE60B1520),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, p.success)
+                        color = Color(0xEB0E7F4F),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x664ADE80))
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        Column(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            horizontalAlignment = Alignment.Start
                         ) {
-                            Icon(Icons.Rounded.Navigation, null, tint = p.success, modifier = Modifier.size(20.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                if (maps.navTitle.isNotBlank()) {
-                                    Text(maps.navTitle, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
-                                if (maps.navText.isNotBlank()) {
-                                    Text(maps.navText, color = Color(0xFFC5D5E4), fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Text(arrow, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    primaryLine,
+                                    color = Color.White,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            if (maps.navEta.isNotBlank()) {
-                                Text(maps.navEta, color = p.success, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            if (subLine.isNotBlank()) {
+                                Text(
+                                    subLine,
+                                    color = Color(0xFFD6FFE8),
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }
                 }
 
-                // Bottom Telemetry Strip: Live GPS Speed + Compass + Open Real Maps CTA
+                // Search Results Dropdown Overlay
+                if (maps.searchResults.isNotEmpty()) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(8.dp)
+                            .fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = Color(0xF2101A24),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, p.primary)
+                    ) {
+                        Column(modifier = Modifier.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("เลือกจุดหมายเพื่อเริ่มนำทาง", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                                Icon(
+                                    Icons.Rounded.Close,
+                                    null,
+                                    tint = Color(0xFFB8C9D9),
+                                    modifier = Modifier.size(16.dp).clickable { onClearSearchResults() }
+                                )
+                            }
+                            maps.searchResults.forEach { c ->
+                                PlaceResultRow(c) {
+                                    onStartRouteTo(c.lat, c.lng, c.name)
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Right-Side Floating Translucent Control Buttons
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    MapFabButton(Icons.Rounded.OpenInFull, "เปิด Google Maps เต็มจอ") {
+                        val destQuery = if (maps.routeActive) "${maps.destLat},${maps.destLng}" else maps.searchQuery
+                        onLaunchMapsFullscreen(destQuery, maps.routeActive || maps.searchQuery.isNotBlank())
+                    }
+                    MapFabButton(
+                        if (maps.voiceMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                        "เสียงนำทาง",
+                        tint = if (maps.voiceMuted) Color(0xFFFFB74D) else Color.White
+                    ) { onToggleVoiceMute() }
+                    MapFabButton(
+                        Icons.Rounded.Explore,
+                        "ทิศแผนที่",
+                        tint = if (maps.northUp) Color(0xFF29E3FF) else Color.White
+                    ) { onToggleNorthUp() }
+                    MapFabButton(
+                        Icons.Rounded.EvStation,
+                        "สถานีชาร์จ EV",
+                        tint = if (maps.showEvPins) Color(0xFF29E3FF) else Color(0xFF7D90A3)
+                    ) { onToggleEvPins() }
+                }
+
+                // Right Zoom Buttons (+ / -) + Recenter Pill above bottom card
+                val bottomHudClearance = if (maps.routeActive) 80.dp else 46.dp
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 8.dp, bottom = bottomHudClearance),
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        MapMiniCircle("+") { onZoomStep(1f) }
+                        MapMiniCircle("−") { onZoomStep(-1f) }
+                    }
+                    if (!maps.followCar) {
+                        Row(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(Color(0xE60E1822))
+                                .border(1.dp, Color(0x6629E3FF), RoundedCornerShape(99.dp))
+                                .clickable { onRecenter() }
+                                .padding(horizontal = 9.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text("▲", color = Color(0xFF29E3FF), fontSize = 10.sp)
+                            Text("กลับไปที่เส้นทาง", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+
+                // Bottom-Left Live GPS Speed Pill (+ Mock Drive toggle on tap)
                 Surface(
                     modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    shape = RoundedCornerShape(12.dp),
+                        .align(Alignment.BottomStart)
+                        .padding(start = 8.dp, bottom = bottomHudClearance)
+                        .clickable { onToggleMockDrive() },
+                    shape = RoundedCornerShape(10.dp),
                     color = Color(0xD90E1620),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4467D4F0))
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (maps.mockDriveActive) Color(0xFFFFB74D) else Color(0x4467D4F0)
+                    )
                 ) {
                     Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "${maps.speedKmh.roundToInt()}",
+                            color = Color.White,
+                            fontSize = 17.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                        Text(
+                            "กม./ชม.",
+                            color = Color(0xFFAEC0D1),
+                            fontSize = 9.sp,
+                            modifier = Modifier.padding(bottom = 2.dp)
+                        )
+                        Text(
+                            headingShort(maps.headingDeg),
+                            color = Color(0xFF67D4F0),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(bottom = 2.dp, start = 2.dp)
+                        )
+                    }
+                }
+
+                // Bottom Route Summary Card (Matches Reference Photo: [✕] 7 นาที • 3.9 กม. · ถึง 07:30 • ถึงปลายทางเหลือ ~66% [↗])
+                if (maps.routeActive) {
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(8.dp),
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xEB0E1620),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x4429E3FF))
                     ) {
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0x33FFFFFF))
+                                    .clickable { onCancelRoute() },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.Close, contentDescription = "ยกเลิกนำทาง", tint = Color.White, modifier = Modifier.size(18.dp))
+                            }
+
+                            Column(
+                                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
                                 Text(
-                                    text = "${maps.speedKmh.roundToInt()}",
-                                    color = Color(0xFF67D4F0),
-                                    fontSize = 20.sp,
+                                    "${maps.routeRemainMin} นาที",
+                                    color = Color(0xFF4ADE80),
+                                    fontSize = 15.sp,
                                     fontWeight = FontWeight.ExtraBold
                                 )
                                 Text(
-                                    text = "KM/H",
-                                    color = Color(0xFFAEC0D1),
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(bottom = 3.dp)
+                                    "${String.format(Locale.US, "%.1f", maps.routeRemainKm)} กม. · ถึง ${maps.routeEtaTime}",
+                                    color = Color(0xFFD1DFE9),
+                                    fontSize = 10.5.sp,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
+                                maps.arrivalSocPct?.let { soc ->
+                                    Text(
+                                        "ถึงปลายทางเหลือ ~$soc%",
+                                        color = if (soc < 15) Color(0xFFFF8A65) else Color(0xFF4ADE80),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
                             }
-                            Text(
-                                text = headingLabel(maps.headingDeg),
-                                color = Color(0xFFE0ECF5),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
 
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                text = if (maps.mockDriveActive) "■ หยุด" else "▶ ทดสอบ",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (maps.mockDriveActive) Color(0xFFFFB74D) else Color(0xFFCEE3F0),
+                            Box(
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0x33FFFFFF))
-                                    .clickable { onToggleMockDrive() }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(0xFF29E3FF))
+                                    .clickable {
+                                        onLaunchMapsFullscreen("${maps.destLat},${maps.destLng}", true)
+                                    },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(Icons.Rounded.OpenInNew, contentDescription = "เปิดใน Google Maps", tint = Color(0xFF002B38), modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+                } else {
+                    // Compact idle footer strip when no active route
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(8.dp),
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xCC0E1620),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x3367D4F0))
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                if (maps.googleMapsApiKey.isNotBlank()) "Google Maps • Traffic Live" else "Dark Cockpit Map • แตะ ⚡ นำทางจุดชาร์จ",
+                                color = Color(0xFF9FB4C7),
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
                             Text(
-                                text = "↗ แอปจริง",
-                                fontSize = 10.5.sp,
+                                "↗ Google Maps",
+                                color = Color(0xFF29E3FF),
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold,
-                                color = Color(0xFF003544),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(Color(0xFF67D4F0))
+                                    .clip(RoundedCornerShape(6.dp))
                                     .clickable { onLaunchMapsFullscreen(maps.searchQuery, maps.searchQuery.isNotBlank()) }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
                             )
                         }
                     }
@@ -369,10 +602,64 @@ fun CenterMapsColumn(
     }
 }
 
+@Composable
+private fun PlaceResultRow(c: MapPlaceCandidate, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0x22FFFFFF))
+            .clickable { onClick() }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(Icons.Rounded.Place, null, tint = Color(0xFF29E3FF), modifier = Modifier.size(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(c.name, color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(c.subtitle, color = Color(0xFF9FB4C7), fontSize = 9.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun MapFabButton(
+    icon: ImageVector,
+    contentDescription: String,
+    tint: Color = Color.White,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .background(Color(0xCC0E1620))
+            .border(1.dp, Color(0x33FFFFFF), CircleShape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(17.dp))
+    }
+}
+
+@Composable
+private fun MapMiniCircle(text: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier
+            .size(28.dp)
+            .clip(CircleShape)
+            .background(Color(0xCC0E1620))
+            .border(1.dp, Color(0x33FFFFFF), CircleShape)
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+    }
+}
+
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun QuickNavChip(
-    modifier: Modifier = Modifier,
     icon: String,
     label: String,
     accent: Boolean = false,
@@ -381,8 +668,8 @@ private fun QuickNavChip(
 ) {
     val p = LocalCockpitPalette.current
     Row(
-        modifier = modifier
-            .height(32.dp)
+        modifier = Modifier
+            .height(34.dp)
             .clip(RoundedCornerShape(10.dp))
             .background(if (accent) p.primaryContainer else p.surfaceHigh)
             .combinedClickable(onClick = onClick, onLongClick = onLongClick)
@@ -390,15 +677,14 @@ private fun QuickNavChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Center
     ) {
-        Text(icon, fontSize = 12.sp)
-        Spacer(Modifier.width(4.dp))
+        Text(icon, fontSize = 11.5.sp)
+        Spacer(Modifier.width(3.dp))
         Text(
             label,
             fontSize = 10.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (accent) p.onPrimaryContainer else p.textPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+            maxLines = 1
         )
     }
 }
@@ -444,9 +730,9 @@ private fun OfflineGpsRadar(
     }
 }
 
-private fun headingLabel(deg: Float): String {
+private fun headingShort(deg: Float): String {
     val dirs = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
     val norm = ((deg % 360f) + 360f) % 360f
     val idx = ((norm / 45f).roundToInt()) % 8
-    return "🧭 ${dirs[idx]} ${norm.roundToInt()}°"
+    return dirs[idx]
 }

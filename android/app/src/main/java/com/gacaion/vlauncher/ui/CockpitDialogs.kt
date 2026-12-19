@@ -484,18 +484,19 @@ private fun AppDropdownPicker(
     }
 }
 
-// ==================== 4. HOME / WORK LOCATION CONFIG ====================
+// ==================== 4. HOME / WORK LOCATION & GOOGLE MAPS API CONFIG ====================
 @Composable
 private fun HomeWorkConfigDialog(controller: CockpitController) {
     val maps by controller.maps.collectAsState()
     var home by remember { mutableStateOf(maps.homeDestination) }
     var work by remember { mutableStateOf(maps.workDestination) }
+    var apiKey by remember { mutableStateOf(maps.googleMapsApiKey) }
     val gpsCoord = String.format(Locale.US, "%.5f,%.5f", maps.lat, maps.lng)
 
     CockpitDialogShell(
-        title = "ตั้งค่าพิกัด บ้าน / ที่ทำงาน",
-        subtitle = "ระบุชื่อสถานที่, ที่อยู่ หรือพิกัด Lat,Lng สำหรับปุ่มนำทางด่วนบนการ์ด Google Maps",
-        widthFraction = 0.62f,
+        title = "ตั้งค่าพิกัด บ้าน / ที่ทำงาน & แผนที่",
+        subtitle = "ระบุพิกัดนำทางด่วน และสามารถใส่ Google Maps API Key เพื่อเปิดชั้นจราจรสด (เว้นว่างใช้แผนที่มืดในตัวได้ทันที)",
+        widthFraction = 0.66f,
         onDismiss = controller::closeDialogs
     ) {
         OutlinedTextField(
@@ -505,6 +506,7 @@ private fun HomeWorkConfigDialog(controller: CockpitController) {
             placeholder = { Text("เช่น 13.7563,100.5018 หรือ ชื่อหมู่บ้าน") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            shape = RoundedCornerShape(12.dp),
             trailingIcon = {
                 TextButton(onClick = { home = gpsCoord }) { Text("ใช้ GPS นี้") }
             }
@@ -516,17 +518,31 @@ private fun HomeWorkConfigDialog(controller: CockpitController) {
             placeholder = { Text("เช่น สีลม, กรุงเทพฯ หรือ พิกัด Lat,Lng") },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
+            shape = RoundedCornerShape(12.dp),
             trailingIcon = {
                 TextButton(onClick = { work = gpsCoord }) { Text("ใช้ GPS นี้") }
             }
         )
+        OutlinedTextField(
+            value = apiKey,
+            onValueChange = { apiKey = it },
+            label = { Text("🔑 Google Maps API Key (ทางเลือก)") },
+            placeholder = { Text("เว้นว่างใช้ Dark Cockpit Map ในตัว (ฟรี ไม่ต้องใช้ Key)") },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
+            shape = RoundedCornerShape(12.dp),
+            visualTransformation = PasswordVisualTransformation()
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
             TextButton(onClick = controller::closeDialogs) { Text("ยกเลิก") }
             Spacer(Modifier.width(8.dp))
-            Button(onClick = {
-                controller.saveHomeWorkLocations(home, work)
-                controller.closeDialogs()
-            }) { Text("💾 บันทึกพิกัดถาวร") }
+            Button(
+                shape = RoundedCornerShape(12.dp),
+                onClick = {
+                    controller.saveHomeWorkLocations(home, work, apiKey)
+                    controller.closeDialogs()
+                }
+            ) { Text("💾 บันทึกการตั้งค่า") }
         }
     }
 }
@@ -702,12 +718,20 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                 }
             }
 
-            // Step 1: Region + Mobile + Load Snap Captcha
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Step 1: Region + Mobile + GAC Client Version + Load Snap Captcha (aligned 52.dp heights!)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 var regMenu by remember { mutableStateOf(false) }
                 Box {
-                    OutlinedButton(onClick = { regMenu = true }) {
-                        Text("${st.region} (${st.telCode})")
+                    OutlinedButton(
+                        onClick = { regMenu = true },
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.height(52.dp)
+                    ) {
+                        Text("${st.region} (${st.telCode})", fontWeight = FontWeight.Bold)
                     }
                     DropdownMenu(
                         expanded = regMenu,
@@ -731,11 +755,23 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                     label = { Text("เบอร์มือถือบัญชี AION") },
                     placeholder = { Text("เช่น 0812345678") },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f)
+                )
+                OutlinedTextField(
+                    value = st.clientAppVersion,
+                    onValueChange = controller::updateGacClientAppVersion,
+                    label = { Text("เวอร์ชันแอป") },
+                    placeholder = { Text("2.0.33") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.width(106.dp)
                 )
                 Button(
                     onClick = { controller.startGacCaptcha() },
-                    enabled = !st.captchaLoading && !st.busy
+                    enabled = !st.captchaLoading && !st.busy,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.height(52.dp)
                 ) {
                     Text(if (st.captchaLoading) "กำลังโหลด..." else "🧩 โหลด Captcha")
                 }
@@ -847,19 +883,26 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                 }
             }
 
-            // Step 3: OTP Code Verification
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            // Step 3: OTP Code Verification (uniform 52.dp height)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 OutlinedTextField(
                     value = st.otpCode,
                     onValueChange = controller::updateGacOtp,
                     label = { Text("รหัส OTP จาก SMS") },
                     placeholder = { Text("4–6 หลัก") },
                     singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f)
                 )
                 Button(
                     onClick = { controller.verifyGacOtpAndLogin() },
-                    enabled = !st.busy
+                    enabled = !st.busy,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.height(52.dp)
                 ) { Text("✅ ยืนยัน OTP") }
             }
 

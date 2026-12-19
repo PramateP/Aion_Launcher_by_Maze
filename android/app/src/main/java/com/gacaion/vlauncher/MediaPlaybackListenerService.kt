@@ -57,14 +57,52 @@ class MediaPlaybackListenerService : NotificationListenerService() {
             private set
 
         @Volatile
+        var preferredSourcePkg: String = ""
+
+        @Volatile
         private var cachedArtworkKey: String = ""
 
         @Volatile
         private var cachedArtworkBase64: String = ""
 
+        fun getActiveSessionPackages(context: Context): List<String> {
+            val svc = instance ?: return emptyList()
+            if (!isListenerEnabled(context)) return emptyList()
+            return try {
+                val component = ComponentName(context, MediaPlaybackListenerService::class.java)
+                val list = svc.mediaSessionManager?.getActiveSessions(component) ?: emptyList()
+                list.mapNotNull { it.packageName?.takeIf { p -> p.isNotBlank() } }.distinct()
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }
+
+        fun selectMediaSource(context: Context, packageName: String, launchIfInactive: Boolean = true): Boolean {
+            val pkg = packageName.trim()
+            if (pkg.isBlank()) return false
+            preferredSourcePkg = pkg
+            val svc = instance
+            if (svc != null && isListenerEnabled(context)) {
+                try {
+                    val component = ComponentName(context, MediaPlaybackListenerService::class.java)
+                    val list = svc.mediaSessionManager?.getActiveSessions(component) ?: emptyList()
+                    val matched = list.firstOrNull { it.packageName == pkg }
+                    if (matched != null) {
+                        svc.attachController(matched)
+                        svc.emitSnapshot()
+                        return true
+                    }
+                } catch (_: Exception) {}
+            }
+            if (!launchIfInactive) return false
+            return openActiveMediaApp(context, fallbackPkg = pkg)
+        }
+
         fun openActiveMediaApp(context: Context, fallbackPkg: String = "com.spotify.music"): Boolean {
             return try {
-                val targetPkg = activePackageName.takeIf { it.isNotBlank() } ?: fallbackPkg
+                val targetPkg = fallbackPkg.takeIf { it.isNotBlank() && it != "com.spotify.music" }
+                    ?: activePackageName.takeIf { it.isNotBlank() }
+                    ?: fallbackPkg
                 val pm = context.packageManager
                 val intent = pm.getLaunchIntentForPackage(targetPkg)
                     ?: pm.getLaunchIntentForPackage("com.spotify.music")
@@ -141,6 +179,8 @@ class MediaPlaybackListenerService : NotificationListenerService() {
                 put("hasSession", false)
                 put("permissionGranted", perm)
                 put("packageName", "")
+                put("preferredPackage", preferredSourcePkg)
+                put("activeSessionPackages", org.json.JSONArray(getActiveSessionPackages(context)))
                 put("sourceName", if (perm) "พร้อมรับเสียง Spotify / YT Music" else "โหมดจำลอง (รออนุญาต Media Listener)")
                 put("title", "")
                 put("artist", "")
@@ -333,6 +373,9 @@ class MediaPlaybackListenerService : NotificationListenerService() {
 
     private fun pickPreferredController(controllers: List<MediaController>): MediaController? {
         if (controllers.isEmpty()) return null
+        if (preferredSourcePkg.isNotBlank()) {
+            controllers.firstOrNull { it.packageName == preferredSourcePkg }?.let { return it }
+        }
         val playingPreferred = controllers.firstOrNull {
             it.packageName in PREFERRED_PACKAGES && it.playbackState?.state == PlaybackState.STATE_PLAYING
         }
@@ -424,6 +467,8 @@ class MediaPlaybackListenerService : NotificationListenerService() {
             put("hasSession", true)
             put("permissionGranted", permGranted)
             put("packageName", pkg)
+            put("preferredPackage", preferredSourcePkg)
+            put("activeSessionPackages", org.json.JSONArray(getActiveSessionPackages(this@MediaPlaybackListenerService)))
             put("sourceName", friendlySourceName(pkg))
             put("title", title)
             put("artist", artist)

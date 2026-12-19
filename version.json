@@ -1,7 +1,7 @@
 {
-  "versionName": "2.1.0",
-  "versionCode": 9,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.1.0.apk",
+  "versionName": "2.2.0",
+  "versionCode": 10,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.2.0.apk",
   "publishedAt": "2026-12-19",
-  "releaseNotes": "- ปรับโปรโตคอล GAC International ให้ตรงกับ wattferry/gac-connect v0.5.0 และ ha-gac-connect 100% แบบ Standalone (ไม่ต้องติดตั้งแอป AION บนกล่อง AI Box หรือ PC)\n- แก้บั๊ก Session หลุดเมื่อกล่องเปิดก่อนเน็ตมา: Error จากเน็ต/Timeout/429 จะไม่ล้าง Token เดิมอีกต่อไป + Compare-and-Swap ป้องกัน Background refresh เขียนทับการล็อกอินใหม่ + ตรวจครบทั้ง token/refreshToken/expireTime/rexpireTime\n- แก้ชื่อฟิลด์อัตราสิ้นเปลืองไฟเป็น averageElectricityConsumption (หน่วย kWh/100 กม. เมื่อ electricityConsumptionUnit == 0) + กฎล็อกประตู 4 บานและ TPMS\n- แก้บั๊ก Snap Captcha บน Jetpack Compose: ขนาดภาพ 310×155 / ชิ้นจิ๊กซอว์ 47×155 (ContentScale.FillBounds), แก้ pixel/dp drag scaling & stale closure, แสดงพิกัด X (px) และโหลดภาพใหม่อัตโนมัติเมื่อ 6110/6111\n- เพิ่มรองรับ 24 ภูมิภาค (LISTED_REGIONS + VN + GB UK profile พร้อม gac_material_uk.pem) และระบบ Rate Limiter (1s gap, rolling budgets, Retry-After)\n- ลบการอ้างอิง com.aionauto.www และปุ่มเปิดแอป AION ออกทั้งหมด พร้อมเพิ่ม /api/gac/* บนเซิร์ฟเวอร์ PC (http://localhost:8787)"
+  "releaseNotes": "- แก้ไขปัญหา GAC Login SMS OTP รหัส 1001 (1004002015): อัปเดต header fnc-fnc-os-version-type เป็น 2.0.33 (ตาม wattferry/gac-connect PR #7) พร้อมช่องแก้ไขเวอร์ชันแอปได้เองบนหน้าล็อกอิน\n- เปลี่ยนแผนที่ตรงกลางจาก iframe/WebView เดิมที่ขึ้น Error เป็น Dark Cockpit Navigation Map Engine (assets/cockpit_map.html) พร้อมป้ายนำทางสีเขียวด้านซ้ายบน, เสียงนำทางภาษาไทย (TTS), หมุดสถานีชาร์จ EV (Overpass), การ์ดสรุปเวลา/ระยะทาง/ถึงปลายทางเหลือ ~XX% และรองรับใส่ Google Maps API Key เพื่อเปิดชั้นจราจรสด\n- คืนแถบสลับแหล่งเล่นเพลง (Media Source Switcher: Spotify / YT Music / YouTube + active sessions) บนการ์ด Media Control\n- เอาแถบแนวตั้งด้านซ้ายสุด (Vertical Quick Rail) ออกตามที่ต้องการ เพื่อเพิ่มพื้นที่ให้ทั้ง 3 คอลัมน์เต็มหน้าจอ 14.6 นิ้ว\n- ปรับอัตราส่วนปุ่มและการ์ดให้สมดุล: Split-Screen 3 คอลัมน์แนวนอน, แอปด่วน 3×2 ไม่โดนบีบ, ลมยาง TPMS ไม่ตัดขอบ RL/RR, ปุ่ม Reset/บันทึก และความสูงช่องกรอกหน้า GAC Login เท่ากัน 52dp"
 }

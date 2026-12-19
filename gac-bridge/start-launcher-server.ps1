@@ -1,4 +1,4 @@
-﻿# AION V Cockpit Launcher - Local Preview & Standalone GAC Connect Server
+# AION V Cockpit Launcher - Local Preview & Standalone GAC Connect Server
 # Built with native Windows .NET HttpListener + wattferry/gac-connect v0.5.0 crypto (Zero external dependencies!)
 
 param(
@@ -417,7 +417,7 @@ function Invoke-GacMain([string]$RegionCode, [string]$Path, [string]$BodyJson, [
         "user-agent" = "Dart/3.7 (dart:io)"
         "fnc-app-type" = "android"
         "locale" = "en"
-        "fnc-fnc-os-version-type" = "2.0.25"
+        "fnc-fnc-os-version-type" = "2.0.33"
         "fnc-app-id" = "app-android"
         "fnc-timestamp" = $ts
         "region" = $cfg.code
@@ -447,7 +447,7 @@ function Invoke-GacIov([string]$RegionCode, [string]$Path, [string]$BodyJson, [s
         "user-agent" = "Dart/3.7 (dart:io)"
         "fnc-app-type" = "android"
         "locale" = "en"
-        "fnc-fnc-os-version-type" = "2.0.25"
+        "fnc-fnc-os-version-type" = "2.0.33"
         "fnc-request-id" = $rid
         "content-type" = "application/json; charset=utf-8"
         "fnc-version" = "v1"
