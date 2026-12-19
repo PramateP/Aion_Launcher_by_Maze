@@ -11,8 +11,8 @@ android {
         applicationId = "com.gacaion.vlauncher"
         minSdk = 26 // Supports Android 8.0 through Android 13/14 AI Boxes (CarlinKit / Ottocast)
         targetSdk = 34
-        versionCode = 6
-        versionName = "1.5.0"
+        versionCode = 7
+        versionName = "1.6.0"
     }
 
     val keystoreFile = rootProject.file("aion-v-release.jks")
@@ -46,6 +46,10 @@ android {
     kotlinOptions {
         jvmTarget = "17"
     }
+}
+
+dependencies {
+    implementation("androidx.core:core:1.13.1")
 }
 
 // Automatically sync latest web/ UI assets into Android APK assets before every build

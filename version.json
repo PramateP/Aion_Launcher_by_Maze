@@ -1,0 +1,7 @@
+{
+  "versionName": "1.6.0",
+  "versionCode": 7,
+  "apkFile": "AION-V-Cockpit-Launcher-v1.6.0.apk",
+  "publishedAt": "2026-12-19",
+  "releaseNotes": "- เพิ่มฟีเจอร์ Git App Updater เช็กเวอร์ชันใหม่จาก GitHub Releases / Branch Metadata\n- รองรับดาวน์โหลดไฟล์ .apk พร้อมแถบความคืบหน้า (%) และติดตั้งผ่าน FileProvider บนกล่อง Android AI Box\n- รองรับตั้งค่า Owner / Repo / Branch / Private Token และโหมดจำลองทดสอบบน PC"
+}

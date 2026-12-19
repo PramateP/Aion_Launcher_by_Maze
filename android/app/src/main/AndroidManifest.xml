@@ -31,11 +31,12 @@
     <!-- 5. Keep GAC Cloud Sync & GPS alive in background without AI Box killing the Launcher -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- 6. List, launch & uninstall apps on Android AI Box -->
+    <!-- 6. List, launch, uninstall & self-update apps on Android AI Box -->
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
         <intent><action android:name="android.intent.action.MAIN" /></intent>
@@ -104,5 +105,16 @@
         <service
             android:name=".FloatingQuickAssistService"
             android:exported="false" />
+
+        <!-- FileProvider for OTA APK installation via Intent.ACTION_VIEW -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_provider_paths" />
+        </provider>
     </application>
 </manifest>

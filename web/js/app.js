@@ -2969,3 +2969,284 @@ document.getElementById('btn-refresh-network').addEventListener('click', () => {
 
 netManager.subscribe(renderNetworkUI);
 netManager.start();
+
+// ==================== GIT APP UPDATER (OTA CHECK, DOWNLOAD & INSTALL) ====================
+const updaterModal = document.getElementById('git-updater-modal');
+const updaterPillBtn = document.getElementById('btn-app-updater');
+const updaterBadgeDot = document.getElementById('updater-badge-dot');
+const updaterStatusChip = document.getElementById('updater-status-chip');
+const updaterCurrentVerEl = document.getElementById('updater-current-ver');
+const updaterLatestVerEl = document.getElementById('updater-latest-ver');
+const updaterLatestCard = document.getElementById('updater-latest-card');
+const updaterEnvMetaEl = document.getElementById('updater-env-meta');
+const updaterSourceMetaEl = document.getElementById('updater-source-meta');
+const updaterNotesBody = document.getElementById('updater-notes-body');
+const updaterApkMeta = document.getElementById('updater-apk-meta');
+const updaterPermBanner = document.getElementById('updater-perm-banner');
+const updaterProgressWrap = document.getElementById('updater-progress-wrap');
+const updaterProgressLabel = document.getElementById('updater-progress-label');
+const updaterProgressPct = document.getElementById('updater-progress-pct');
+const updaterProgressFill = document.getElementById('updater-progress-fill');
+const updaterProgressBytes = document.getElementById('updater-progress-bytes');
+const btnCheckGitUpdate = document.getElementById('btn-check-git-update');
+const btnDownloadInstallApk = document.getElementById('btn-download-install-apk');
+const btnInstallReadyApk = document.getElementById('btn-install-ready-apk');
+const btnOpenGitRelease = document.getElementById('btn-open-git-release');
+const btnMockGitUpdate = document.getElementById('btn-mock-git-update');
+
+let lastGitUpdateInfo = null;
+let gitAutoCheckTimer = null;
+
+function formatBytesMb(bytes) {
+  const n = Number(bytes) || 0;
+  if (n <= 0) return '';
+  return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function populateUpdaterConfigForm() {
+  const cfg = androidBridge.loadGitUpdaterConfig();
+  document.getElementById('upd-owner').value = cfg.owner || 'PramateP';
+  document.getElementById('upd-repo').value = cfg.repo || 'Aion_Launcher_by_Maze';
+  document.getElementById('upd-branch').value = cfg.branch || 'main';
+  document.getElementById('upd-token').value = cfg.token || '';
+  document.getElementById('upd-autocheck').value = String(cfg.autoCheckIntervalMin || 0);
+}
+
+function readUpdaterConfigForm() {
+  return {
+    owner: document.getElementById('upd-owner').value.trim() || 'PramateP',
+    repo: document.getElementById('upd-repo').value.trim() || 'Aion_Launcher_by_Maze',
+    branch: document.getElementById('upd-branch').value.trim() || 'main',
+    token: document.getElementById('upd-token').value.trim(),
+    autoCheckIntervalMin: Number(document.getElementById('upd-autocheck').value) || 0,
+  };
+}
+
+function refreshUpdaterEnvironmentUI() {
+  if (updaterCurrentVerEl) updaterCurrentVerEl.textContent = `v${APP_VERSION}`;
+  if (updaterEnvMetaEl) {
+    updaterEnvMetaEl.textContent = androidBridge.isNativeApk
+      ? 'Android AI Box Native APK (FileProvider)'
+      : 'โหมดพรีวิว PC / Browser (Mock Installer)';
+  }
+  const st = androidBridge.getGitUpdaterStatus();
+  const needsPerm = androidBridge.isNativeApk && !st.canInstallPackages;
+  if (updaterPermBanner) {
+    updaterPermBanner.classList.toggle('hidden', !needsPerm);
+  }
+  if (btnInstallReadyApk) {
+    btnInstallReadyApk.classList.toggle('hidden', !(androidBridge.isNativeApk && st.hasDownloadedApk));
+    if (st.downloadedApkName) {
+      btnInstallReadyApk.textContent = `📦 ติดตั้ง ${st.downloadedApkName}`;
+    }
+  }
+}
+
+function setUpdaterChip(mode, text) {
+  if (!updaterStatusChip) return;
+  updaterStatusChip.className = `updater-status-chip ${mode}`;
+  updaterStatusChip.textContent = text;
+}
+
+function renderGitUpdateResult(res) {
+  lastGitUpdateInfo = res;
+  refreshUpdaterEnvironmentUI();
+
+  if (!res || !res.ok) {
+    setUpdaterChip('error', 'ตรวจสอบไม่สำเร็จ');
+    if (updaterLatestVerEl) updaterLatestVerEl.textContent = '—';
+    if (updaterLatestCard) updaterLatestCard.classList.remove('has-update');
+    if (updaterPillBtn) updaterPillBtn.classList.remove('has-update');
+    if (updaterBadgeDot) updaterBadgeDot.classList.add('hidden');
+    if (updaterSourceMetaEl) {
+      updaterSourceMetaEl.textContent = (res && res.message) || 'ไม่สามารถติดต่อ Git ได้';
+    }
+    if (updaterNotesBody) {
+      updaterNotesBody.textContent =
+        (res && res.message) || 'ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต หรือลองกด "จำลองพบเวอร์ชันใหม่ (Mock)"';
+    }
+    if (updaterApkMeta) updaterApkMeta.textContent = '';
+    if (btnDownloadInstallApk) btnDownloadInstallApk.disabled = true;
+    return;
+  }
+
+  const sourceLabelMap = {
+    github_release: 'GitHub Releases API',
+    branch_metadata: `version.json (${res.branch || 'main'})`,
+    gradle_fallback: `build.gradle.kts (${res.branch || 'main'})`,
+    mock_preview: 'โหมดจำลอง (Mock Preview)',
+  };
+
+  if (updaterLatestVerEl) updaterLatestVerEl.textContent = `v${res.latestVersion}`;
+  if (updaterLatestCard) updaterLatestCard.classList.toggle('has-update', Boolean(res.hasUpdate));
+  if (updaterPillBtn) updaterPillBtn.classList.toggle('has-update', Boolean(res.hasUpdate));
+  if (updaterBadgeDot) updaterBadgeDot.classList.toggle('hidden', !res.hasUpdate);
+
+  const datePart = res.publishedAt
+    ? ` • ${new Date(res.publishedAt).toLocaleDateString('th-TH')}`
+    : '';
+  if (updaterSourceMetaEl) {
+    updaterSourceMetaEl.textContent = `${sourceLabelMap[res.source] || res.source}${datePart}`;
+  }
+
+  if (updaterNotesBody) {
+    updaterNotesBody.textContent =
+      res.releaseNotes || res.message || 'ไม่มีรายละเอียด Release Notes สำหรับเวอร์ชันนี้';
+  }
+
+  const apkInfoParts = [];
+  if (res.apkFileName) apkInfoParts.push(res.apkFileName);
+  const sz = formatBytesMb(res.apkSizeBytes);
+  if (sz) apkInfoParts.push(sz);
+  if (updaterApkMeta) updaterApkMeta.textContent = apkInfoParts.join(' • ');
+
+  if (res.hasUpdate) {
+    setUpdaterChip('update_available', `พบเวอร์ชันใหม่ v${res.latestVersion}`);
+  } else if (res.status === 'ahead') {
+    setUpdaterChip('ahead', 'ใหม่กว่าบน Git');
+  } else {
+    setUpdaterChip('up_to_date', 'เป็นเวอร์ชันล่าสุดแล้ว');
+  }
+
+  if (btnDownloadInstallApk) {
+    btnDownloadInstallApk.disabled = !(res.apkDownloadUrl || res.apkApiAssetUrl);
+    btnDownloadInstallApk.textContent = res.hasUpdate
+      ? `⬇️ ดาวน์โหลดและติดตั้ง v${res.latestVersion}`
+      : '⬇️ ดาวน์โหลดและติดตั้งซ้ำ';
+  }
+}
+
+function handleUpdaterProgress(p) {
+  if (!p) return;
+  if (updaterProgressWrap) updaterProgressWrap.classList.remove('hidden');
+  const pct = Number(p.percent);
+  const safePct = Number.isFinite(pct) && pct >= 0 ? Math.min(100, pct) : 0;
+  if (updaterProgressLabel) updaterProgressLabel.textContent = p.message || 'กำลังดาวน์โหลด...';
+  if (updaterProgressPct) updaterProgressPct.textContent = pct >= 0 ? `${safePct}%` : '...';
+  if (updaterProgressFill) updaterProgressFill.style.width = `${pct >= 0 ? safePct : 35}%`;
+  if (updaterProgressBytes) {
+    const dl = formatBytesMb(p.downloadedBytes);
+    const tot = formatBytesMb(p.totalBytes);
+    updaterProgressBytes.textContent = tot ? `${dl || '0.00 MB'} / ${tot}` : dl || '';
+  }
+
+  if (p.state === 'needs_install_permission') {
+    setUpdaterChip('needs_perm', 'รออนุญาตติดตั้ง APK');
+    refreshUpdaterEnvironmentUI();
+    showToast(p.message || 'กรุณาอนุญาตติดตั้งแอปจากแหล่งนี้');
+  } else if (p.state === 'installer_launched') {
+    setUpdaterChip('up_to_date', 'เปิดหน้าติดตั้งแล้ว');
+    refreshUpdaterEnvironmentUI();
+    showToast(p.message || 'เปิดหน้าติดตั้ง APK แล้ว');
+  } else if (p.state === 'mock_complete') {
+    setUpdaterChip('up_to_date', 'จำลองดาวน์โหลดสำเร็จ');
+    showToast(p.message || 'ดาวน์โหลดเสร็จสิ้น (โหมดพรีวิว)');
+  } else if (p.state === 'cancelled') {
+    setUpdaterChip('idle', 'ยกเลิกดาวน์โหลด');
+    showToast('ยกเลิกการดาวน์โหลดไฟล์อัปเดตแล้ว');
+  } else if (p.state === 'error') {
+    setUpdaterChip('error', 'ดาวน์โหลดผิดพลาด');
+    showToast(p.message || 'ดาวน์โหลดไฟล์ .apk ไม่สำเร็จ');
+  }
+
+  const isBusy = p.state === 'starting' || p.state === 'downloading';
+  if (btnCheckGitUpdate) btnCheckGitUpdate.disabled = isBusy;
+  if (btnDownloadInstallApk) btnDownloadInstallApk.disabled = isBusy;
+}
+
+async function runGitUpdateCheck({ silent = false } = {}) {
+  const cfg = silent ? androidBridge.loadGitUpdaterConfig() : readUpdaterConfigForm();
+  if (!silent) {
+    setUpdaterChip('checking', 'กำลังตรวจสอบ...');
+    if (btnCheckGitUpdate) btnCheckGitUpdate.disabled = true;
+    if (updaterSourceMetaEl) {
+      updaterSourceMetaEl.textContent = `กำลังเช็ก ${cfg.owner}/${cfg.repo} (${cfg.branch})...`;
+    }
+  }
+  const res = await androidBridge.checkGitUpdate(cfg);
+  if (!silent && btnCheckGitUpdate) btnCheckGitUpdate.disabled = false;
+  renderGitUpdateResult(res);
+
+  if (silent) {
+    if (res && res.ok && res.hasUpdate) {
+      showToast(`พบอัปเดตใหม่ v${res.latestVersion} — แตะปุ่ม v${APP_VERSION} ด้านบนเพื่อติดตั้ง`);
+    }
+  } else {
+    showToast((res && res.message) || 'ตรวจสอบอัปเดตเสร็จสิ้น');
+  }
+}
+
+function scheduleGitAutoCheck() {
+  if (gitAutoCheckTimer) {
+    clearInterval(gitAutoCheckTimer);
+    gitAutoCheckTimer = null;
+  }
+  const cfg = androidBridge.loadGitUpdaterConfig();
+  const intervalMin = Number(cfg.autoCheckIntervalMin) || 0;
+  if (intervalMin === -1) {
+    setTimeout(() => runGitUpdateCheck({ silent: true }), 4500);
+  } else if (intervalMin > 0) {
+    setTimeout(() => runGitUpdateCheck({ silent: true }), 6000);
+    gitAutoCheckTimer = setInterval(() => runGitUpdateCheck({ silent: true }), intervalMin * 60 * 1000);
+  }
+}
+
+if (updaterPillBtn) {
+  updaterPillBtn.addEventListener('click', () => {
+    populateUpdaterConfigForm();
+    refreshUpdaterEnvironmentUI();
+    updaterModal.classList.remove('hidden');
+  });
+}
+document.getElementById('btn-close-updater')?.addEventListener('click', () => {
+  updaterModal.classList.add('hidden');
+});
+btnCheckGitUpdate?.addEventListener('click', () => runGitUpdateCheck({ silent: false }));
+btnMockGitUpdate?.addEventListener('click', () => {
+  const mock = androidBridge.buildMockUpdateResult(readUpdaterConfigForm());
+  renderGitUpdateResult(mock);
+  showToast(mock.message);
+});
+btnDownloadInstallApk?.addEventListener('click', () => {
+  if (!lastGitUpdateInfo) return;
+  const res = androidBridge.startGitApkDownload(lastGitUpdateInfo, handleUpdaterProgress);
+  if (!res || !res.ok) {
+    showToast((res && res.message) || 'ไม่สามารถเริ่มดาวน์โหลดได้');
+  }
+});
+document.getElementById('btn-cancel-apk-download')?.addEventListener('click', () => {
+  androidBridge.cancelGitApkDownload(handleUpdaterProgress);
+});
+btnInstallReadyApk?.addEventListener('click', () => {
+  const res = androidBridge.installPendingGitApk();
+  showToast((res && res.message) || 'กำลังเปิดหน้าติดตั้ง...');
+  refreshUpdaterEnvironmentUI();
+});
+document.getElementById('btn-grant-install-perm')?.addEventListener('click', () => {
+  const ok = androidBridge.openInstallUnknownAppsSettings();
+  if (!ok) {
+    showToast('โหมดพรีวิว PC: บนกล่อง AI Box จะเปิดหน้าตั้งค่า Install unknown apps');
+  }
+});
+btnOpenGitRelease?.addEventListener('click', () => {
+  const cfg = readUpdaterConfigForm();
+  const url =
+    (lastGitUpdateInfo && lastGitUpdateInfo.htmlUrl) ||
+    `https://github.com/${cfg.owner}/${cfg.repo}/releases`;
+  androidBridge.openExternalUrl(url);
+});
+document.getElementById('btn-save-updater-cfg')?.addEventListener('click', () => {
+  const saved = androidBridge.saveGitUpdaterConfig(readUpdaterConfigForm());
+  scheduleGitAutoCheck();
+  showToast(`บันทึกตั้งค่า Git (${saved.owner}/${saved.repo} • ${saved.branch}) แล้ว`);
+});
+
+window.addEventListener('aion-git-update-progress', (ev) => {
+  handleUpdaterProgress(ev.detail);
+});
+window.addEventListener('aion-updater-status', () => {
+  refreshUpdaterEnvironmentUI();
+});
+
+refreshUpdaterEnvironmentUI();
+scheduleGitAutoCheck();

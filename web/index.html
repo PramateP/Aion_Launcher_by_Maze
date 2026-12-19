@@ -71,7 +71,10 @@
           <span id="last-sync-text">ซิงค์ล่าสุด เมื่อสักครู่</span>
         </button>
 
-        <span id="app-version-tag" class="version-badge" title="เวอร์ชัน AION V Cockpit Launcher">v1.5.0</span>
+        <button id="btn-app-updater" type="button" class="version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
+          <span id="app-version-tag">v1.6.0</span>
+          <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
+        </button>
 
         <button id="btn-permissions-menu" class="perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
           <span class="perm-shield-icon">🛡️</span>
@@ -1168,6 +1171,114 @@
       <div id="mock-assist-menu" class="mock-assist-menu hidden">
         <button id="mock-assist-back" class="mock-assist-act">◁ Back</button>
         <button id="mock-assist-home" class="mock-assist-act primary">⌂ Home</button>
+      </div>
+    </div>
+
+    <!-- ==================== GIT APP UPDATER MODAL ==================== -->
+    <div id="git-updater-modal" class="modal-backdrop hidden">
+      <div class="modal-window updater-modal-window">
+        <div class="modal-header">
+          <div>
+            <div class="wizard-eyebrow">GIT OTA APP UPDATER • ANDROID AI BOX</div>
+            <h2>เช็กและอัปเดตเวอร์ชันแอปจาก Git</h2>
+            <p class="modal-sub">ตรวจสอบเวอร์ชันล่าสุดผ่าน GitHub Releases API หรือไฟล์ Metadata บน Branch พร้อมดาวน์โหลดและติดตั้งไฟล์ .apk</p>
+          </div>
+          <div class="updater-header-actions">
+            <span id="updater-status-chip" class="updater-status-chip idle">พร้อมตรวจสอบ</span>
+            <button id="btn-close-updater" type="button" class="close-modal-btn">✕ ปิด</button>
+          </div>
+        </div>
+
+        <div class="updater-ver-compare-grid">
+          <div class="updater-ver-card">
+            <span class="updater-ver-label">เวอร์ชันปัจจุบันในเครื่อง</span>
+            <strong id="updater-current-ver" class="updater-ver-num">v1.6.0</strong>
+            <span id="updater-env-meta" class="updater-ver-sub">ตรวจสอบสภาพแวดล้อม...</span>
+          </div>
+          <div class="updater-ver-arrow" aria-hidden="true">→</div>
+          <div class="updater-ver-card latest" id="updater-latest-card">
+            <span class="updater-ver-label">เวอร์ชันล่าสุดบน Git</span>
+            <strong id="updater-latest-ver" class="updater-ver-num">—</strong>
+            <span id="updater-source-meta" class="updater-ver-sub">กด "เช็กอัปเดตตอนนี้" เพื่อตรวจสอบ</span>
+          </div>
+        </div>
+
+        <div id="updater-perm-banner" class="updater-perm-banner hidden">
+          <div class="updater-perm-text">
+            <strong>ต้องอนุญาตสิทธิ์ "ติดตั้งแอปที่ไม่รู้จัก (Install unknown apps)"</strong>
+            <span>กล่อง Android 8+ ต้องเปิดสวิตช์อนุญาตให้ AION V Launcher เรียกตัวติดตั้ง APK ของระบบ</span>
+          </div>
+          <button id="btn-grant-install-perm" type="button" class="secondary-action-btn">🔓 อนุญาตติดตั้งแอปจากแหล่งนี้</button>
+        </div>
+
+        <div id="updater-notes-wrap" class="updater-notes-wrap">
+          <div class="updater-notes-head">
+            <span class="section-title">บันทึกการเปลี่ยนแปลง (Release Notes / Changelog)</span>
+            <span id="updater-apk-meta" class="section-hint"></span>
+          </div>
+          <div id="updater-notes-body" class="updater-notes-body">ยังไม่มีข้อมูลการอัปเดต — กด "เช็กอัปเดตตอนนี้" หรือ "จำลองพบเวอร์ชันใหม่ (Mock)" เพื่อทดสอบ</div>
+        </div>
+
+        <div id="updater-progress-wrap" class="updater-progress-wrap hidden">
+          <div class="updater-progress-head">
+            <span id="updater-progress-label">กำลังเตรียมดาวน์โหลด...</span>
+            <strong id="updater-progress-pct">0%</strong>
+          </div>
+          <div class="updater-progress-track">
+            <div id="updater-progress-fill" class="updater-progress-fill" style="width: 0%"></div>
+          </div>
+          <div class="updater-progress-foot">
+            <span id="updater-progress-bytes" class="section-hint">0.00 MB</span>
+            <button id="btn-cancel-apk-download" type="button" class="mini-ghost-btn danger">✕ ยกเลิกดาวน์โหลด</button>
+          </div>
+        </div>
+
+        <div class="updater-actions-row">
+          <button id="btn-check-git-update" type="button" class="primary-action-btn">🔄 เช็กอัปเดตตอนนี้</button>
+          <button id="btn-download-install-apk" type="button" class="secondary-action-btn" disabled>⬇️ ดาวน์โหลดและติดตั้ง APK</button>
+          <button id="btn-install-ready-apk" type="button" class="primary-action-btn hidden">📦 ติดตั้งไฟล์ที่ดาวน์โหลดแล้ว</button>
+          <button id="btn-open-git-release" type="button" class="secondary-action-btn">🌐 เปิดหน้า Git Release / Commit</button>
+          <button id="btn-mock-git-update" type="button" class="mini-ghost-btn" title="จำลองพบเวอร์ชันใหม่สำหรับทดสอบ UI และ Progress">🧪 จำลองพบเวอร์ชันใหม่ (Mock)</button>
+        </div>
+
+        <div class="updater-cfg-card">
+          <div class="section-head">
+            <span class="section-title">ตั้งค่า Git Repository &amp; การเช็กอัตโนมัติ</span>
+            <span class="section-hint">GitHub Releases API + Branch Metadata Fallback</span>
+          </div>
+          <div class="updater-cfg-grid">
+            <div class="form-group">
+              <label for="upd-owner">Owner (ชื่อบัญชี / องค์กร)</label>
+              <input id="upd-owner" type="text" placeholder="PramateP" />
+            </div>
+            <div class="form-group">
+              <label for="upd-repo">Repository Name</label>
+              <input id="upd-repo" type="text" placeholder="Aion_Launcher_by_Maze" />
+            </div>
+            <div class="form-group">
+              <label for="upd-branch">Branch</label>
+              <input id="upd-branch" type="text" placeholder="main" />
+            </div>
+            <div class="form-group">
+              <label for="upd-token">GitHub Token (ไม่บังคับ • สำหรับ Private Repo)</label>
+              <input id="upd-token" type="password" placeholder="ghp_... (เว้นว่างได้ถ้าเป็น Public Repo)" />
+            </div>
+            <div class="form-group">
+              <label for="upd-autocheck">เช็กอัปเดตอัตโนมัติ (ไม่รบกวนหน้าจอหลัก)</label>
+              <select id="upd-autocheck">
+                <option value="0">ปิด (กดเช็กเอง)</option>
+                <option value="-1">เช็ก 1 ครั้งเมื่อเปิดแอป</option>
+                <option value="60">ทุก 1 ชั่วโมง</option>
+                <option value="360">ทุก 6 ชั่วโมง</option>
+                <option value="1440">ทุก 24 ชั่วโมง</option>
+              </select>
+            </div>
+            <div class="form-group updater-save-wrap">
+              <label>&nbsp;</label>
+              <button id="btn-save-updater-cfg" type="button" class="secondary-action-btn">💾 บันทึกตั้งค่า Git</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 

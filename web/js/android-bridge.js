@@ -1103,7 +1103,524 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '1.5.0';
+    return '1.6.0';
+  }
+
+  // ==================== Git App Updater (OTA Check, Download & FileProvider Install) ====================
+
+  compareSemver(current, latest) {
+    const toParts = (v) =>
+      String(v || '')
+        .trim()
+        .replace(/^[vV]/, '')
+        .split(/[-+]/)[0]
+        .split('.')
+        .map((n) => {
+          const parsed = parseInt(n, 10);
+          return Number.isFinite(parsed) ? parsed : 0;
+        });
+    const a = toParts(current);
+    const b = toParts(latest);
+    const len = Math.max(a.length, b.length);
+    for (let i = 0; i < len; i++) {
+      const x = a[i] || 0;
+      const y = b[i] || 0;
+      if (y !== x) return y > x ? 1 : -1;
+    }
+    return 0;
+  }
+
+  loadGitUpdaterConfig() {
+    const LS_KEY = 'aion_v_git_updater_cfg_v1';
+    const defaults = {
+      owner: 'PramateP',
+      repo: 'Aion_Launcher_by_Maze',
+      branch: 'main',
+      token: '',
+      autoCheckIntervalMin: 0,
+    };
+    if (this.isNativeApk && typeof window.AionAndroid.getGitUpdaterConfig === 'function') {
+      try {
+        const raw = window.AionAndroid.getGitUpdaterConfig();
+        if (raw && raw.trim().startsWith('{')) {
+          const parsed = JSON.parse(raw);
+          const merged = { ...defaults, ...parsed };
+          try { localStorage.setItem(LS_KEY, JSON.stringify(merged)); } catch (_) {}
+          return merged;
+        }
+      } catch (_) {}
+    }
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw && raw.trim().startsWith('{')) {
+        return { ...defaults, ...JSON.parse(raw) };
+      }
+    } catch (_) {}
+    return defaults;
+  }
+
+  saveGitUpdaterConfig(cfg) {
+    const LS_KEY = 'aion_v_git_updater_cfg_v1';
+    const cleaned = {
+      owner: String((cfg && cfg.owner) || 'PramateP').trim() || 'PramateP',
+      repo: String((cfg && cfg.repo) || 'Aion_Launcher_by_Maze').trim() || 'Aion_Launcher_by_Maze',
+      branch: String((cfg && cfg.branch) || 'main').trim() || 'main',
+      token: String((cfg && cfg.token) || '').trim(),
+      autoCheckIntervalMin: Number(cfg && cfg.autoCheckIntervalMin) || 0,
+    };
+    const json = JSON.stringify(cleaned);
+    try { localStorage.setItem(LS_KEY, json); } catch (_) {}
+    if (this.isNativeApk && typeof window.AionAndroid.saveGitUpdaterConfig === 'function') {
+      try { window.AionAndroid.saveGitUpdaterConfig(json); } catch (_) {}
+    }
+    return cleaned;
+  }
+
+  canRequestPackageInstalls() {
+    if (this.isNativeApk && typeof window.AionAndroid.canRequestPackageInstalls === 'function') {
+      try {
+        return Boolean(window.AionAndroid.canRequestPackageInstalls());
+      } catch (_) {}
+    }
+    return true;
+  }
+
+  getGitUpdaterStatus() {
+    if (this.isNativeApk && typeof window.AionAndroid.getGitUpdaterStatus === 'function') {
+      try {
+        const raw = window.AionAndroid.getGitUpdaterStatus();
+        if (raw && raw.trim().startsWith('{')) return JSON.parse(raw);
+      } catch (_) {}
+    }
+    return {
+      canInstallPackages: true,
+      hasDownloadedApk: false,
+      downloadedApkName: '',
+      downloading: false,
+    };
+  }
+
+  openInstallUnknownAppsSettings() {
+    if (this.isNativeApk && typeof window.AionAndroid.openInstallUnknownAppsSettings === 'function') {
+      try {
+        return Boolean(window.AionAndroid.openInstallUnknownAppsSettings());
+      } catch (_) {}
+    }
+    return false;
+  }
+
+  installPendingGitApk() {
+    if (this.isNativeApk && typeof window.AionAndroid.installPendingGitApk === 'function') {
+      try {
+        return JSON.parse(window.AionAndroid.installPendingGitApk());
+      } catch (e) {
+        return { ok: false, message: String(e) };
+      }
+    }
+    return { ok: false, message: 'โหมดพรีวิว PC: การติดตั้ง APK ทำงานบนกล่อง Android AI Box เท่านั้น' };
+  }
+
+  openExternalUrl(url) {
+    const clean = String(url || '').trim();
+    if (!/^https?:\/\//i.test(clean)) return false;
+    if (this.isNativeApk && typeof window.AionAndroid.openExternalBrowserUrl === 'function') {
+      try {
+        return Boolean(window.AionAndroid.openExternalBrowserUrl(clean));
+      } catch (_) {}
+    }
+    try {
+      window.open(clean, '_blank', 'noopener,noreferrer');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  checkGitUpdate(cfgOverride = null) {
+    const cfg = cfgOverride ? { ...this.loadGitUpdaterConfig(), ...cfgOverride } : this.loadGitUpdaterConfig();
+    if (this.isNativeApk && typeof window.AionAndroid.checkGitUpdateAsync === 'function') {
+      const reqId = `upd_${Date.now()}_${Math.floor(Math.random() * 100000)}`;
+      return new Promise((resolve) => {
+        let settled = false;
+        const cleanup = () => {
+          window.removeEventListener('aion-git-update-check-result', onReply);
+          clearTimeout(timer);
+        };
+        const onReply = (ev) => {
+          const detail = ev && ev.detail;
+          if (!detail || detail.requestId !== reqId) return;
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve(detail.result || { ok: false, status: 'error', message: 'ไม่ได้รับผลลัพธ์จาก Native Updater' });
+        };
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          cleanup();
+          resolve({
+            ok: false,
+            status: 'error',
+            currentVersion: this.getAppVersion(),
+            message: 'การเช็กอัปเดตใช้เวลานานเกินกำหนด (Timeout) — กรุณาตรวจสอบอินเทอร์เน็ต',
+          });
+        }, 20000);
+        window.addEventListener('aion-git-update-check-result', onReply);
+        try {
+          window.AionAndroid.checkGitUpdateAsync(reqId, JSON.stringify(cfg));
+        } catch (err) {
+          if (!settled) {
+            settled = true;
+            cleanup();
+            resolve({
+              ok: false,
+              status: 'error',
+              currentVersion: this.getAppVersion(),
+              message: err && err.message ? err.message : 'เรียก Native Updater ไม่สำเร็จ',
+            });
+          }
+        }
+      });
+    }
+    return this._checkGitUpdateBrowser(cfg);
+  }
+
+  async _fetchWithTimeout(url, options = {}, timeoutMs = 10000) {
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null;
+    try {
+      return await fetch(url, { ...options, signal: ctrl ? ctrl.signal : undefined });
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
+  }
+
+  async _checkGitUpdateBrowser(cfg) {
+    const currentVersion = this.getAppVersion();
+    const owner = String(cfg.owner || 'PramateP').trim();
+    const repo = String(cfg.repo || 'Aion_Launcher_by_Maze').trim();
+    const branch = String(cfg.branch || 'main').trim();
+    const token = String(cfg.token || '').trim();
+    const headers = { Accept: 'application/vnd.github+json' };
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    if (!owner || !repo) {
+      return {
+        ok: false,
+        status: 'error',
+        currentVersion,
+        message: 'กรุณาระบุ Owner และ Repo ให้ครบถ้วน',
+      };
+    }
+
+    // Strategy A: GitHub Releases API
+    try {
+      const relUrl = `https://api.github.com/repos/${owner}/${repo}/releases/latest`;
+      const res = await this._fetchWithTimeout(relUrl, { headers });
+      if (res.ok) {
+        const rel = await res.json();
+        const latestVersion = String(rel.tag_name || rel.name || '').replace(/^[vV]/, '') || '0.0.0';
+        const cmp = this.compareSemver(currentVersion, latestVersion);
+        const status = cmp > 0 ? 'update_available' : cmp < 0 ? 'ahead' : 'up_to_date';
+        const asset = (Array.isArray(rel.assets) ? rel.assets : []).find((a) =>
+          String(a.name || '').toLowerCase().endsWith('.apk')
+        );
+        return {
+          ok: true,
+          source: 'github_release',
+          owner,
+          repo,
+          branch,
+          currentVersion,
+          latestVersion,
+          hasUpdate: cmp > 0,
+          status,
+          releaseNotes: String(rel.body || '').trim(),
+          publishedAt: rel.published_at || '',
+          htmlUrl: rel.html_url || `https://github.com/${owner}/${repo}/releases`,
+          apkDownloadUrl: asset ? asset.browser_download_url : '',
+          apkApiAssetUrl: asset && token ? asset.url : '',
+          apkFileName: asset ? asset.name : '',
+          apkSizeBytes: asset ? asset.size || 0 : 0,
+          canInstallPackages: true,
+          checkedAtMs: Date.now(),
+          message:
+            status === 'update_available'
+              ? `พบเวอร์ชันใหม่ v${latestVersion} บน GitHub Releases!`
+              : status === 'ahead'
+              ? `เวอร์ชันในเครื่อง (v${currentVersion}) ใหม่กว่า Release ล่าสุด (v${latestVersion})`
+              : `คุณใช้เวอร์ชันล่าสุดแล้ว (v${currentVersion})`,
+        };
+      }
+      if (res.status === 401 || res.status === 403) {
+        return {
+          ok: false,
+          status: 'error',
+          currentVersion,
+          checkedAtMs: Date.now(),
+          message:
+            res.status === 401
+              ? 'GitHub Token ไม่ถูกต้องหรือหมดอายุ (HTTP 401)'
+              : 'ถูกจำกัดอัตราเรียก GitHub API หรือไม่มีสิทธิ์เข้าถึง (HTTP 403)',
+        };
+      }
+    } catch (err) {
+      // Fall through to metadata or clean offline error below
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        return {
+          ok: false,
+          status: 'error',
+          currentVersion,
+          checkedAtMs: Date.now(),
+          message: 'ไม่มีการเชื่อมต่ออินเทอร์เน็ต — กด "จำลองพบเวอร์ชันใหม่ (Mock)" เพื่อทดสอบ UI ได้',
+        };
+      }
+    }
+
+    // Strategy B: version.json on Branch
+    try {
+      const metaUrl = token
+        ? `https://api.github.com/repos/${owner}/${repo}/contents/version.json?ref=${encodeURIComponent(branch)}`
+        : `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/version.json`;
+      const metaHeaders = token
+        ? { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github.raw' }
+        : {};
+      const res = await this._fetchWithTimeout(metaUrl, { headers: metaHeaders });
+      if (res.ok) {
+        const obj = await res.json();
+        const latestVersion = String(obj.versionName || obj.version || '').replace(/^[vV]/, '') || '0.0.0';
+        const cmp = this.compareSemver(currentVersion, latestVersion);
+        const status = cmp > 0 ? 'update_available' : cmp < 0 ? 'ahead' : 'up_to_date';
+        const apkFile = obj.apkFile || `AION-V-Cockpit-Launcher-v${latestVersion}.apk`;
+        return {
+          ok: true,
+          source: 'branch_metadata',
+          owner,
+          repo,
+          branch,
+          currentVersion,
+          latestVersion,
+          hasUpdate: cmp > 0,
+          status,
+          releaseNotes: String(obj.releaseNotes || '').trim(),
+          publishedAt: obj.publishedAt || '',
+          htmlUrl: obj.releaseUrl || `https://github.com/${owner}/${repo}/commits/${branch}`,
+          apkDownloadUrl:
+            obj.apkUrl || `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${apkFile}`,
+          apkApiAssetUrl: '',
+          apkFileName: apkFile,
+          apkSizeBytes: obj.apkSizeBytes || 0,
+          canInstallPackages: true,
+          checkedAtMs: Date.now(),
+          message:
+            status === 'update_available'
+              ? `พบเวอร์ชันใหม่ v${latestVersion} บน Branch ${branch}!`
+              : status === 'ahead'
+              ? `เวอร์ชันในเครื่อง (v${currentVersion}) ใหม่กว่าบน Branch ${branch} (v${latestVersion})`
+              : `คุณใช้เวอร์ชันล่าสุดแล้ว (v${currentVersion})`,
+        };
+      }
+    } catch (_) {}
+
+    // Strategy C: build.gradle.kts + CHANGELOG.md fallback
+    try {
+      const gradleUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/android/app/build.gradle.kts`;
+      const gRes = await this._fetchWithTimeout(gradleUrl, {});
+      if (gRes.ok) {
+        const text = await gRes.text();
+        const m = text.match(/versionName\s*=\s*"([^"]+)"/);
+        if (m && m[1]) {
+          const latestVersion = m[1].replace(/^[vV]/, '');
+          const cmp = this.compareSemver(currentVersion, latestVersion);
+          const status = cmp > 0 ? 'update_available' : cmp < 0 ? 'ahead' : 'up_to_date';
+          let notes = '';
+          try {
+            const cRes = await this._fetchWithTimeout(
+              `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/CHANGELOG.md`,
+              {}
+            );
+            if (cRes.ok) {
+              const md = await cRes.text();
+              const sec = md.match(/## \[[^\]]+\][^\n]*\n([\s\S]*?)(?:\n---|\n## |$)/);
+              if (sec) notes = sec[1].trim().slice(0, 1200);
+            }
+          } catch (_) {}
+          const apkFile = `AION-V-Cockpit-Launcher-v${latestVersion}.apk`;
+          return {
+            ok: true,
+            source: 'gradle_fallback',
+            owner,
+            repo,
+            branch,
+            currentVersion,
+            latestVersion,
+            hasUpdate: cmp > 0,
+            status,
+            releaseNotes: notes,
+            publishedAt: '',
+            htmlUrl: `https://github.com/${owner}/${repo}/commits/${branch}`,
+            apkDownloadUrl: `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${apkFile}`,
+            apkApiAssetUrl: '',
+            apkFileName: apkFile,
+            apkSizeBytes: 0,
+            canInstallPackages: true,
+            checkedAtMs: Date.now(),
+            message:
+              status === 'update_available'
+                ? `พบเวอร์ชันใหม่ v${latestVersion} จาก build.gradle.kts บน Branch ${branch}`
+                : status === 'ahead'
+                ? `เวอร์ชันในเครื่อง (v${currentVersion}) ใหม่กว่าบน Branch ${branch} (v${latestVersion})`
+                : `คุณใช้เวอร์ชันล่าสุดแล้ว (v${currentVersion})`,
+          };
+        }
+      }
+    } catch (_) {}
+
+    return {
+      ok: false,
+      status: 'error',
+      currentVersion,
+      checkedAtMs: Date.now(),
+      htmlUrl: `https://github.com/${owner}/${repo}/releases`,
+      message: `ไม่สามารถดึงเวอร์ชันล่าสุดจาก ${owner}/${repo} (${branch}) ได้ — อาจออฟไลน์หรือยังไม่มี Release`,
+    };
+  }
+
+  buildMockUpdateResult(cfgOverride = null) {
+    const cfg = cfgOverride ? { ...this.loadGitUpdaterConfig(), ...cfgOverride } : this.loadGitUpdaterConfig();
+    const cur = this.getAppVersion();
+    const parts = cur.split('.').map((n) => parseInt(n, 10) || 0);
+    const nextMinor = (parts[1] || 0) + 1;
+    const latestVersion = `${parts[0] || 1}.${nextMinor}.0`;
+    return {
+      ok: true,
+      isMock: true,
+      source: 'mock_preview',
+      owner: cfg.owner,
+      repo: cfg.repo,
+      branch: cfg.branch,
+      currentVersion: cur,
+      latestVersion,
+      hasUpdate: true,
+      status: 'update_available',
+      publishedAt: new Date().toISOString(),
+      htmlUrl: `https://github.com/${cfg.owner}/${cfg.repo}/releases`,
+      apkDownloadUrl: `https://github.com/${cfg.owner}/${cfg.repo}/raw/${cfg.branch}/AION-V-Cockpit-Launcher-v${latestVersion}.apk`,
+      apkApiAssetUrl: '',
+      apkFileName: `AION-V-Cockpit-Launcher-v${latestVersion}.apk`,
+      apkSizeBytes: 1945600,
+      canInstallPackages: this.canRequestPackageInstalls(),
+      checkedAtMs: Date.now(),
+      releaseNotes: [
+        `• [จำลองทดสอบ] อัปเดต AION V Cockpit Launcher v${latestVersion}`,
+        '• ปรับปรุงความเสถียรของ Google Maps & MediaSession บน Android AI Box',
+        '• เพิ่มความเร็วในการซิงค์สถานะรถ GAC Cloud และ TPMS 4 ล้อ',
+        '• ทดสอบแถบดาวน์โหลด (%) โดยไม่ติดตั้งไฟล์จริงทับเครื่อง',
+      ].join('\n'),
+      message: `โหมดจำลอง (Mock): พบเวอร์ชันใหม่ v${latestVersion}!`,
+    };
+  }
+
+  startGitApkDownload(updateInfo, onProgress) {
+    const info = updateInfo || {};
+    const cfg = this.loadGitUpdaterConfig();
+    if (
+      this.isNativeApk &&
+      !info.isMock &&
+      typeof window.AionAndroid.downloadAndInstallGitApk === 'function'
+    ) {
+      try {
+        return JSON.parse(
+          window.AionAndroid.downloadAndInstallGitApk(
+            info.apkDownloadUrl || '',
+            info.apkApiAssetUrl || '',
+            info.apkFileName || `AION-V-Cockpit-Launcher-v${info.latestVersion || 'latest'}.apk`,
+            cfg.token || ''
+          )
+        );
+      } catch (e) {
+        return { ok: false, message: String(e) };
+      }
+    }
+
+    // Browser / Mock simulation with cancellable progress ticks
+    if (this._mockDlTimer) {
+      clearInterval(this._mockDlTimer);
+      this._mockDlTimer = null;
+    }
+    const totalBytes = Number(info.apkSizeBytes) || 1945600;
+    const fileName = info.apkFileName || `AION-V-Cockpit-Launcher-v${info.latestVersion || 'mock'}.apk`;
+    let pct = 0;
+    if (onProgress) {
+      onProgress({
+        state: 'starting',
+        percent: 0,
+        downloadedBytes: 0,
+        totalBytes,
+        fileName,
+        canInstallPackages: true,
+        message: `[Mock] กำลังเริ่มดาวน์โหลด ${fileName}...`,
+      });
+    }
+    this._mockDlTimer = setInterval(() => {
+      pct = Math.min(100, pct + 14);
+      const dlBytes = Math.round((totalBytes * pct) / 100);
+      if (pct >= 100) {
+        clearInterval(this._mockDlTimer);
+        this._mockDlTimer = null;
+        if (onProgress) {
+          onProgress({
+            state: 'mock_complete',
+            percent: 100,
+            downloadedBytes: totalBytes,
+            totalBytes,
+            fileName,
+            canInstallPackages: true,
+            message: info.isMock
+              ? `จำลองดาวน์โหลด ${fileName} เสร็จแล้ว (100%) — บนกล่อง AI Box จริงจะเปิดหน้าติดตั้ง APK ของ Android ทันที`
+              : `โหมดพรีวิว PC: กรุณาเปิดลิงก์ Git เพื่อดาวน์โหลด ${fileName} หรืออัปเดตผ่านแอปบนกล่อง AI Box จริง`,
+          });
+        }
+        return;
+      }
+      if (onProgress) {
+        onProgress({
+          state: 'downloading',
+          percent: pct,
+          downloadedBytes: dlBytes,
+          totalBytes,
+          fileName,
+          canInstallPackages: true,
+          message: `[Mock] กำลังดาวน์โหลด ${fileName} (${pct}%)`,
+        });
+      }
+    }, 240);
+
+    return { ok: true, started: true, mock: true, fileName };
+  }
+
+  cancelGitApkDownload(onProgress) {
+    if (this._mockDlTimer) {
+      clearInterval(this._mockDlTimer);
+      this._mockDlTimer = null;
+      if (onProgress) {
+        onProgress({
+          state: 'cancelled',
+          percent: 0,
+          downloadedBytes: 0,
+          totalBytes: 0,
+          fileName: '',
+          message: 'ยกเลิกการดาวน์โหลดแล้ว',
+        });
+      }
+      return true;
+    }
+    if (this.isNativeApk && typeof window.AionAndroid.cancelGitApkDownload === 'function') {
+      try {
+        return Boolean(window.AionAndroid.cancelGitApkDownload());
+      } catch (_) {}
+    }
+    return false;
   }
 
   // ==================== Vehicle Color Persistence ====================

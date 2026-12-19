@@ -4338,3 +4338,283 @@ button, input, select {
     font-size: 1.85rem;
   }
 }
+
+/* ==================== GIT APP UPDATER (OTA) ==================== */
+.updater-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface-variant);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-family: var(--font-num);
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.updater-pill:hover {
+  background: var(--md-surface-high);
+  border-color: var(--md-primary);
+  color: var(--md-on-surface);
+}
+
+.updater-pill.has-update {
+  border-color: var(--md-success);
+  background: var(--md-success-container);
+  color: var(--md-on-success-container);
+}
+
+.updater-badge-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--md-success);
+  box-shadow: 0 0 0 2px rgba(110, 219, 151, 0.28);
+  animation: updaterPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes updaterPulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.28); opacity: 0.72; }
+}
+
+.updater-modal-window {
+  width: min(860px, 94vw);
+  max-height: 92vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.updater-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.updater-status-chip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--md-surface-high);
+  color: var(--md-on-surface-variant);
+  border: 1px solid var(--md-outline-variant);
+}
+
+.updater-status-chip.checking {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-color: transparent;
+}
+
+.updater-status-chip.update_available {
+  background: var(--md-success-container);
+  color: var(--md-on-success-container);
+  border-color: transparent;
+}
+
+.updater-status-chip.up_to_date,
+.updater-status-chip.ahead {
+  background: var(--md-secondary-container);
+  color: var(--md-on-secondary-container);
+  border-color: transparent;
+}
+
+.updater-status-chip.error,
+.updater-status-chip.needs_perm {
+  background: var(--md-warning-container);
+  color: var(--md-on-warning-container);
+  border-color: transparent;
+}
+
+.updater-ver-compare-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 12px;
+}
+
+.updater-ver-card {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+}
+
+.updater-ver-card.latest.has-update {
+  border-color: var(--md-success);
+  background: var(--md-success-container);
+}
+
+.updater-ver-card.latest.has-update .updater-ver-label,
+.updater-ver-card.latest.has-update .updater-ver-num,
+.updater-ver-card.latest.has-update .updater-ver-sub {
+  color: var(--md-on-success-container);
+}
+
+.updater-ver-label {
+  font-size: 0.72rem;
+  color: var(--md-on-surface-variant);
+}
+
+.updater-ver-num {
+  font-family: var(--font-num);
+  font-size: 1.5rem;
+  line-height: 1.15;
+  color: var(--md-on-surface);
+}
+
+.updater-ver-sub {
+  font-size: 0.72rem;
+  color: var(--md-outline);
+}
+
+.updater-ver-arrow {
+  font-size: 1.35rem;
+  font-weight: 700;
+  color: var(--md-primary);
+}
+
+.updater-perm-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--md-warning-container);
+  color: var(--md-on-warning-container);
+  border: 1px solid var(--md-warning);
+}
+
+.updater-perm-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 0.76rem;
+}
+
+.updater-perm-text strong {
+  font-size: 0.82rem;
+}
+
+.updater-notes-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 11px 14px;
+  border-radius: 16px;
+  background: var(--md-surface-low);
+  border: 1px solid var(--md-outline-variant);
+}
+
+.updater-notes-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.updater-notes-body {
+  max-height: 120px;
+  overflow-y: auto;
+  white-space: pre-line;
+  font-size: 0.79rem;
+  line-height: 1.5;
+  color: var(--md-on-surface-variant);
+}
+
+.updater-progress-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--md-surface);
+  border: 1px solid var(--md-primary);
+}
+
+.updater-progress-head,
+.updater-progress-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.78rem;
+}
+
+.updater-progress-head strong {
+  font-family: var(--font-num);
+  color: var(--md-primary);
+}
+
+.updater-progress-track {
+  width: 100%;
+  height: 10px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--md-track);
+}
+
+.updater-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--md-primary), var(--md-success));
+  transition: width 0.16s ease;
+}
+
+.updater-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.updater-actions-row button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.updater-cfg-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--md-surface-low);
+  border: 1px solid var(--md-outline-variant);
+}
+
+.updater-cfg-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.updater-save-wrap button {
+  width: 100%;
+}
+
+@media (max-width: 760px) {
+  .updater-cfg-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .updater-ver-compare-grid {
+    grid-template-columns: 1fr;
+  }
+  .updater-ver-arrow {
+    display: none;
+  }
+}

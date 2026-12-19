@@ -67,6 +67,9 @@ class MainActivity : Activity() {
     lateinit var gacNativeClient: GacConnectNativeClient
         private set
 
+    lateinit var gitUpdater: GitAppUpdater
+        private set
+
     val gacExecutor: ExecutorService = Executors.newCachedThreadPool()
 
     private lateinit var rootLayout: FrameLayout
@@ -272,6 +275,10 @@ class MainActivity : Activity() {
 
             gacNativeClient = GacConnectNativeClient(this)
 
+            gitUpdater = GitAppUpdater(this) { json ->
+                dispatchToWeb("aion-git-update-progress", json)
+            }
+
             networkMonitor = NetworkMonitor(
                 this,
                 onStatusChanged = { json -> dispatchToWeb("aion-network-changed", json) },
@@ -396,6 +403,7 @@ class MainActivity : Activity() {
         mainHandler.removeCallbacksAndMessages(null)
         MediaPlaybackListenerService.onMediaUpdateListener = null
         if (::networkMonitor.isInitialized) networkMonitor.stop()
+        if (::gitUpdater.isInitialized) gitUpdater.shutdown()
         try {
             gacExecutor.shutdownNow()
         } catch (_: Exception) {}
@@ -424,6 +432,9 @@ class MainActivity : Activity() {
             put("shortcutAvailable", connected && SplitScreenAccessibilityService.isShortcutAvailable)
         }.toString()
         dispatchToWeb("aion-accessibility-changed", a11yStatus)
+        if (::gitUpdater.isInitialized) {
+            dispatchToWeb("aion-updater-status", gitUpdater.getStatusJson())
+        }
         // Push fresh MediaSession snapshot & notify Web UI whenever returning from Android Settings
         if (::webView.isInitialized) {
             dispatchToWeb("aion-media-changed", MediaPlaybackListenerService.getStatusJson(this))
@@ -1310,7 +1321,7 @@ class AionAndroidBridge(private val activity: MainActivity) {
     }
 
     @JavascriptInterface
-    fun getAppVersion(): String = "1.5.0"
+    fun getAppVersion(): String = activity.gitUpdater.getCurrentVersionName()
 
     @JavascriptInterface
     fun getVehicleColor(): String = prefs.getString("vehicle_color_code", "") ?: ""
@@ -1581,6 +1592,63 @@ class AionAndroidBridge(private val activity: MainActivity) {
             activity.dispatchToWeb("aion-gac-native-reply", envelope.toString())
         }
     }
+
+    // ==================== Git App Updater (OTA Check, Download & FileProvider Install) ====================
+
+    @JavascriptInterface
+    fun getGitUpdaterConfig(): String = activity.gitUpdater.getConfigJson()
+
+    @JavascriptInterface
+    fun saveGitUpdaterConfig(jsonStr: String): Boolean = activity.gitUpdater.saveConfigJson(jsonStr)
+
+    @JavascriptInterface
+    fun canRequestPackageInstalls(): Boolean = activity.gitUpdater.canInstallPackages()
+
+    @JavascriptInterface
+    fun getGitUpdaterStatus(): String = activity.gitUpdater.getStatusJson()
+
+    @JavascriptInterface
+    fun openInstallUnknownAppsSettings(): Boolean = activity.gitUpdater.openUnknownSourcesSettings()
+
+    @JavascriptInterface
+    fun checkGitUpdateAsync(requestId: String, configJson: String) {
+        activity.gacExecutor.execute {
+            val result = try {
+                activity.gitUpdater.checkUpdateSync(configJson)
+            } catch (e: Exception) {
+                JSONObject().apply {
+                    put("ok", false)
+                    put("status", "error")
+                    put("error", e.message ?: "Git update check error")
+                    put("message", e.message ?: "เช็กอัปเดตไม่สำเร็จ")
+                }
+            }
+            val envelope = JSONObject().apply {
+                put("requestId", requestId)
+                put("result", result)
+            }
+            activity.dispatchToWeb("aion-git-update-check-result", envelope.toString())
+        }
+    }
+
+    @JavascriptInterface
+    fun downloadAndInstallGitApk(
+        downloadUrl: String,
+        apiAssetUrl: String,
+        fileName: String,
+        token: String
+    ): String {
+        return activity.gitUpdater.startDownloadAndInstall(downloadUrl, apiAssetUrl, fileName, token).toString()
+    }
+
+    @JavascriptInterface
+    fun cancelGitApkDownload(): Boolean = activity.gitUpdater.cancelDownload()
+
+    @JavascriptInterface
+    fun installPendingGitApk(): String = activity.gitUpdater.installLastDownloadedApk().toString()
+
+    @JavascriptInterface
+    fun openExternalBrowserUrl(url: String): Boolean = activity.gitUpdater.openExternalUrl(url)
 
     // ==================== Network Status & Connection Switcher ====================
 

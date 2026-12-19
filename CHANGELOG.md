@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [1.6.0] - 2026-12-19
+
+### Added & Changed
+- **Git App Updater (`android/` + `web/` via `window.AionAndroid`)**:
+  - เพิ่ม `GitAppUpdater.kt` รองรับเช็กเวอร์ชันใหม่จาก Git แบบ 2 ชั้น: **GitHub Releases API** (`/releases/latest` + `/releases?per_page=3`) และ **Branch Metadata Fallback** (`version.json` หรือ `android/app/build.gradle.kts` + `CHANGELOG.md`) พร้อมเปรียบเทียบ SemVer
+  - รองรับดาวน์โหลดไฟล์ `.apk` แบบ Streaming พร้อมส่งความคืบหน้า (`%` และขนาด `MB`) ผ่าน Event `aion-git-update-progress`, จัดการ Redirect ข้ามโดเมนโดยตัด `Authorization` header เมื่อย้ายไป `githubusercontent.com`, ตรวจสอบ Magic Bytes (`PK`) และลบไฟล์เก่าอัตโนมัติ
+  - รองรับติดตั้งไฟล์ `.apk` ผ่าน **`FileProvider`** (`${applicationId}.fileprovider` + `@xml/file_provider_paths`) และสิทธิ์ **`REQUEST_INSTALL_PACKAGES`** พร้อมตรวจสอบ `canRequestPackageInstalls()` และปุ่มเปิดหน้าตั้งค่า `Install unknown apps` เมื่อยังไม่เปิดสิทธิ์ (เก็บไฟล์ที่โหลดไว้ให้กดติดตั้งซ้ำได้ทันทีโดยไม่ต้องโหลดใหม่)
+  - เปลี่ยนป้ายเวอร์ชันบน Top Bar เป็นปุ่มเปิด Modal **`#git-updater-modal`** พร้อมจุดแจ้งเตือนสีเขียวเมื่อพบเวอร์ชันใหม่, แสดง Release Notes, ช่องตั้งค่า **Owner / Repo / Branch / Private Token / Auto-check interval**, ปุ่มเปิดหน้า Release/Commit บน Git และโหมด **Mock / PC Fallback** สำหรับทดสอบบน `http://localhost:8787`
+- **Metadata & Build Scripts**:
+  - เพิ่ม `version.json` ที่ Root Repository สำหรับการตรวจสอบเวอร์ชันจาก Branch
+  - อัปเดต `android/app/build.gradle.kts` เพิ่ม `androidx.core:core:1.13.1`, ปรับ `versionCode = 7`, `versionName = "1.6.0"`, อัปเดต `Build_APK.bat` และปรับ `gac-bridge/install-aibox-autogrant.ps1` ให้เลือกไฟล์ `AION-V-Cockpit-Launcher-v*.apk` ล่าสุดอัตโนมัติ
+  - อัปเดต UI badge เป็น `v1.6.0` และสร้างไฟล์ `AION-V-Cockpit-Launcher-v1.6.0.apk`
+
+---
+
 ## [1.5.0] - 2026-12-18
 
 ### Added & Changed

@@ -1,11 +1,12 @@
-﻿param(
+param(
     [string]$WirelessIpPort = ""
 )
 
 $ErrorActionPreference = "Stop"
 
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
-$ApkPath = Join-Path $ProjectRoot "AION-V-Cockpit-Launcher-v1.0.0.apk"
+$LatestApk = Get-ChildItem -Path $ProjectRoot -Filter "AION-V-Cockpit-Launcher-v*.apk" -File | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+$ApkPath = if ($LatestApk) { $LatestApk.FullName } else { Join-Path $ProjectRoot "AION-V-Cockpit-Launcher-v1.6.0.apk" }
 $Pkg = "com.gacaion.vlauncher"
 $MainAct = "$Pkg/.MainActivity"
 
