@@ -55,7 +55,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.3.0).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.3.1).
  */
 class CockpitController(
     private val activity: Activity,
@@ -147,6 +147,7 @@ class CockpitController(
     private var toastJob: Job? = null
     private var mockDriveJob: Job? = null
     private var packageReceiverRegistered = false
+    private var volumeReceiverRegistered = false
     private var autoCheckJob: Job? = null
     private var mockCaptchaTargetX: Int = 148
     private var lastSplitLeftPct: Int = 60
@@ -169,11 +170,20 @@ class CockpitController(
         }
     }
 
+    private val volumeReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            val pct = MediaPlaybackListenerService.getVolumePercent(activity)
+            val mode = MediaPlaybackListenerService.getVolumeMode(activity)
+            _media.update { it.copy(volumePercent = pct, volumeMode = mode) }
+        }
+    }
+
     fun start() {
         loadVehicleBitmapsAsync()
         loadInstalledAppsAsync()
         refreshMapsInstalled()
         registerPackageReceiver()
+        registerVolumeReceiver()
         refreshWizardStatus()
         refreshMediaSnapshot()
         refreshNetworkFromJson(networkMonitor.getStatusJson())
@@ -216,6 +226,12 @@ class CockpitController(
                 activity.unregisterReceiver(packageReceiver)
             } catch (_: Exception) {}
             packageReceiverRegistered = false
+        }
+        if (volumeReceiverRegistered) {
+            try {
+                activity.unregisterReceiver(volumeReceiver)
+            } catch (_: Exception) {}
+            volumeReceiverRegistered = false
         }
     }
 
@@ -404,6 +420,19 @@ class CockpitController(
             }
             activity.registerReceiver(packageReceiver, filter)
             packageReceiverRegistered = true
+        } catch (_: Exception) {}
+    }
+
+    private fun registerVolumeReceiver() {
+        if (volumeReceiverRegistered) return
+        try {
+            val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                activity.registerReceiver(volumeReceiver, filter, Context.RECEIVER_EXPORTED)
+            } else {
+                activity.registerReceiver(volumeReceiver, filter)
+            }
+            volumeReceiverRegistered = true
         } catch (_: Exception) {}
     }
 
@@ -844,7 +873,8 @@ class CockpitController(
             positionMs = json.optLong("positionMs", 0L),
             durationMs = json.optLong("durationMs", 210_000L).coerceAtLeast(1000L),
             artwork = art,
-            volumePercent = json.optInt("volumePercent", 65)
+            volumePercent = json.optInt("volumePercent", 65),
+            volumeMode = json.optString("volumeMode", "stream")
         )
     }
 
@@ -888,12 +918,28 @@ class CockpitController(
 
     fun setVolumePercent(pct: Int) {
         val actual = MediaPlaybackListenerService.setVolumePercent(activity, pct)
-        _media.update { it.copy(volumePercent = actual) }
+        val mode = MediaPlaybackListenerService.getVolumeMode(activity)
+        _media.update { it.copy(volumePercent = actual, volumeMode = mode) }
     }
 
     fun adjustVolume(direction: Int) {
         val actual = MediaPlaybackListenerService.adjustVolume(activity, direction)
-        _media.update { it.copy(volumePercent = actual) }
+        val mode = MediaPlaybackListenerService.getVolumeMode(activity)
+        _media.update { it.copy(volumePercent = actual, volumeMode = mode) }
+        if (mode == "fixed_carplay") {
+            try {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val panel = Intent("android.settings.panel.action.VOLUME").apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                    if (panel.resolveActivity(activity.packageManager) != null) {
+                        activity.startActivity(panel)
+                        return
+                    }
+                }
+            } catch (_: Exception) {}
+            showToast("กล่องล็อกสัญญาณเสียงคงที่ผ่าน CarPlay — ปรับระดับเสียงที่ปุ่มพวงมาลัยรถ")
+        }
     }
 
     fun openActiveMediaApp() {
@@ -1317,7 +1363,7 @@ class CockpitController(
                     )
                     val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 10000; readTimeout = 10000
-                        setRequestProperty("User-Agent", "AionVCockpitLauncher/2.3.0")
+                        setRequestProperty("User-Agent", "AionVCockpitLauncher/2.3.1")
                     }
                     try {
                         val txt = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
@@ -1442,7 +1488,7 @@ class CockpitController(
                 val urlStr = "https://overpass-api.de/api/interpreter?data=${Uri.encode(query)}"
                 val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 9000; readTimeout = 9000
-                    setRequestProperty("User-Agent", "AionVCockpitLauncher/2.3.0")
+                    setRequestProperty("User-Agent", "AionVCockpitLauncher/2.3.1")
                 }
                 try {
                     val txt = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }

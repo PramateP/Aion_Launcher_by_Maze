@@ -55,7 +55,8 @@ data class MediaState(
     val positionMs: Long = 0L,
     val durationMs: Long = 210_000L,
     val artwork: ImageBitmap? = null,
-    val volumePercent: Int = 65
+    val volumePercent: Int = 65,
+    val volumeMode: String = "stream"
 )
 
 data class MapPlaceCandidate(
@@ -306,7 +307,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.3.0",
+    val currentVersion: String = "2.3.1",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",

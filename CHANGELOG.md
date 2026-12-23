@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.3.1] - 2026-12-19
+
+### Fixed & Changed (Responsive Non-Overlapping Controls & 3-Layer Real Volume Engine)
+- **3-Layer Real Volume Engine (`AndroidManifest.xml`, `MediaPlaybackListenerService.kt`, `CockpitViewModel.kt`, `CockpitModels.kt`)**:
+  - เพิ่มสิทธิ์ `MODIFY_AUDIO_SETTINGS` (normal permission) และเปลี่ยนเป็นระบบปรับเสียง 3 ชั้นสำหรับกล่อง Android AI Box / CarPlay:
+    1. **`AudioManager` (`STREAM_MUSIC`):** ส่ง `FLAG_SHOW_UI` และ fallback ด้วย `setStreamVolume` แบบระบุ index ตรงๆ ปัดเศษ `.roundToInt()`
+    2. **`MediaController` Volume:** ส่งคำสั่ง `adjustVolume` / `setVolumeTo` ให้แอปสื่อที่รองรับ remote/absolute volume
+    3. **Software DSP Gain Attenuation (`DynamicsProcessing` / `Equalizer` session 0):** เมื่อเฟิร์มแวร์กล่อง AI Box หรือ CarPlay ล็อกเสียงระบบไว้คงที่ (`isVolumeFixed == true` หรือค้าง 100%) ระบบจะลด/เพิ่ม gain หน่วย dB ในระดับ global output mix และจำค่าถาวร (แสดงป้าย `DSP` เล็กๆ บนการ์ด Media) หรือเปิด System Volume Panel / แจ้งให้ปรับที่ปุ่มพวงมาลัยหากเฟิร์มแวร์ล็อก DSP ด้วย
+  - เพิ่ม `BroadcastReceiver` รับ `android.media.VOLUME_CHANGED_ACTION` เพื่อซิงค์เปอร์เซ็นต์เสียงสดเมื่อกดปุ่มฮาร์ดแวร์
+- **Responsive Non-Overlapping Buttons (`LeftMediaAppsColumn.kt`, `CockpitScreen.kt`, `CenterMapsColumn.kt`, `RightVehicleColumn.kt`, `CockpitDialogs.kt`)**:
+  - แยก **Media Control** เป็น 2 แถวอิสระชัดเจน (Row 1: Transport `Prev / Play / Next` ด้วยกล่อง hitbox ชัดเจน, Row 2: ปุ่ม `Vol − 38×34dp` + `ResponsiveVolumeTrack` ที่ clamp thumb ให้อยู่ภายในกรอบเสมอไม่ทับปุ่มข้างเคียง + `Vol + 38×34dp` + ป้าย `%` กว้างขั้นต่ำ `36dp`)
+  - ปรับ `CockpitScreen` ให้ **Top Bar** ฝั่งซ้ายเลื่อนแนวนอนได้และมี `Spacer(8dp)` คั่นจากฝั่งขวา พร้อมรองรับโหมดหน้าจอแคบ (`< 760dp` เช่น Split-Screen) โดยเรียงการ์ดแนวตั้งพร้อมความสูงชัดเจน
+  - ปรับ Split-Screen Presets (`horizontalScroll` เมื่อแคบ), Quick Apps `3×2` (สลับจัดแนวตั้งเมื่อกว้าง `< 96dp`), Center Maps (เพิ่มระยะห่าง Dock Card จากปุ่มลอยด้านขวา + ใช้ `AutoMirrored` icons ลด warning), Right Vehicle (ย่อวงแหวน SoC/TPMS อัตโนมัติ, กันข้อความทับปุ่มสีและปุ่มประวัติ) และ Dialogs (`FlowRow` + ขยาย `widthFraction` เมื่อจอแคบ)
+- **Responsive PC Preview CSS (`web/css/cockpit.css`, `web/index.html`, `web/js/android-bridge.js`)**:
+  - ปรับ `.media-controls-row`, `.maps-window-actions`, `.maps-quick-chips` ให้ `flex-wrap: wrap` พร้อมขยาย `.vol-step-btn` เป็น `32×32px` และ `.vol-pct-label` เป็น `min-width: 34px`
+
+---
+
 ## [2.3.0] - 2026-12-19
 
 ### Added & Changed (Real Google Maps App Windowing, Floating Return Pill & Zero-Carto Fallback)

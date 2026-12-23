@@ -19,6 +19,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -152,18 +155,21 @@ fun CenterMapsColumn(
         color = p.surface,
         border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            // 1. Real Google Maps Search Bar + Quick Intent Chips (Home / Work / EV)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isNarrow = maxWidth < 310.dp
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
+                // 1. Real Google Maps Search Bar + Quick Intent Chips (Home / Work / EV)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                 Row(
                     modifier = Modifier
                         .weight(1f)
@@ -257,7 +263,7 @@ fun CenterMapsColumn(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 QuickNavChip(
                     modifier = Modifier.weight(1f),
@@ -269,14 +275,14 @@ fun CenterMapsColumn(
                 QuickNavChip(
                     modifier = Modifier.weight(1f),
                     icon = "🏢",
-                    label = "ที่ทำงาน",
+                    label = if (isNarrow) "งาน" else "ที่ทำงาน",
                     onClick = { onQuickShortcut("work", stageBounds) },
                     onLongClick = onOpenHomeWorkConfig
                 )
                 QuickNavChip(
                     modifier = Modifier.weight(1.15f),
                     icon = "⚡",
-                    label = "สถานีชาร์จ",
+                    label = if (isNarrow) "ชาร์จ" else "สถานีชาร์จ",
                     accent = true,
                     onClick = { onQuickShortcut("ev", stageBounds) },
                     onLongClick = {}
@@ -286,11 +292,11 @@ fun CenterMapsColumn(
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 MapsModeButton(
                     modifier = Modifier.weight(1f),
-                    label = "📌 วางกลางจอ",
+                    label = if (isNarrow) "📌 กลาง" else "📌 วางกลางจอ",
                     active = maps.preferWindowMode == "center"
                 ) {
                     onSetPreferWindowMode("center")
@@ -298,7 +304,7 @@ fun CenterMapsColumn(
                 }
                 MapsModeButton(
                     modifier = Modifier.weight(1f),
-                    label = "⊞ แบ่งจอคู่",
+                    label = if (isNarrow) "⊞ แบ่งจอ" else "⊞ แบ่งจอคู่",
                     active = maps.preferWindowMode == "split"
                 ) {
                     onSetPreferWindowMode("split")
@@ -479,7 +485,7 @@ fun CenterMapsColumn(
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     MapFabButton(Icons.Rounded.OpenInFull, "เปิด Google Maps เต็มจอ") {
@@ -487,7 +493,7 @@ fun CenterMapsColumn(
                         onLaunchMapsFullscreen(destQuery, maps.routeActive || maps.searchQuery.isNotBlank())
                     }
                     MapFabButton(
-                        if (maps.voiceMuted) Icons.Rounded.VolumeOff else Icons.Rounded.VolumeUp,
+                        if (maps.voiceMuted) Icons.AutoMirrored.Rounded.VolumeOff else Icons.AutoMirrored.Rounded.VolumeUp,
                         "เสียงนำทาง",
                         tint = if (maps.voiceMuted) Color(0xFFFFB74D) else Color.White
                     ) { onToggleVoiceMute() }
@@ -578,7 +584,7 @@ fun CenterMapsColumn(
                     Surface(
                         modifier = Modifier
                             .align(Alignment.Center)
-                            .padding(horizontal = 14.dp),
+                            .padding(start = 12.dp, end = 48.dp, top = 12.dp, bottom = 46.dp),
                         shape = RoundedCornerShape(16.dp),
                         color = Color(0xDC0B141E),
                         border = androidx.compose.foundation.BorderStroke(1.dp, Color(0x5529E3FF))
@@ -646,7 +652,7 @@ fun CenterMapsColumn(
                                 shape = RoundedCornerShape(10.dp),
                                 modifier = Modifier.height(34.dp)
                             ) {
-                                Icon(Icons.Rounded.OpenInNew, null, modifier = Modifier.size(15.dp))
+                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, null, modifier = Modifier.size(15.dp))
                                 Spacer(Modifier.width(6.dp))
                                 Text("เปิดแอป Google Maps จริง", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                             }
@@ -720,7 +726,7 @@ fun CenterMapsColumn(
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(Icons.Rounded.OpenInNew, contentDescription = "เปิดใน Google Maps", tint = Color(0xFF002B38), modifier = Modifier.size(18.dp))
+                                Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = "เปิดใน Google Maps", tint = Color(0xFF002B38), modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -766,6 +772,7 @@ fun CenterMapsColumn(
                     }
                 }
             }
+        }
         }
     }
 }
@@ -880,7 +887,7 @@ private fun MapsModeButton(
     }
     Box(
         modifier = modifier
-            .height(28.dp)
+            .height(30.dp)
             .clip(RoundedCornerShape(8.dp))
             .background(bg)
             .border(
@@ -898,6 +905,7 @@ private fun MapsModeButton(
             fontWeight = FontWeight.Bold,
             color = fg,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
     }

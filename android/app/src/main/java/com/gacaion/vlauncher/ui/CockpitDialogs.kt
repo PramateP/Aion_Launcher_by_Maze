@@ -95,40 +95,46 @@ private fun CockpitDialogShell(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(widthFraction)
-                .heightIn(max = maxHeightDp.dp),
-            shape = RoundedCornerShape(22.dp),
-            color = p.surface,
-            border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
         ) {
-            Column(
-                modifier = Modifier.padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            val effectiveWidthFraction = if (maxWidth < 760.dp) maxOf(widthFraction, 0.95f) else widthFraction
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth(effectiveWidthFraction)
+                    .heightIn(max = maxHeightDp.dp),
+                shape = RoundedCornerShape(22.dp),
+                color = p.surface,
+                border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                        if (!subtitle.isNullOrBlank()) {
-                            Text(subtitle, fontSize = 11.5.sp, color = p.textSecondary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(title, fontSize = 18.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                            if (!subtitle.isNullOrBlank()) {
+                                Text(subtitle, fontSize = 11.5.sp, color = p.textSecondary)
+                            }
+                        }
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier
+                                .size(34.dp)
+                                .clip(CircleShape)
+                                .background(p.surfaceHigh)
+                        ) {
+                            Icon(Icons.Rounded.Close, contentDescription = "ปิด", tint = p.textPrimary)
                         }
                     }
-                    IconButton(
-                        onClick = onDismiss,
-                        modifier = Modifier
-                            .size(34.dp)
-                            .clip(CircleShape)
-                            .background(p.surfaceHigh)
-                    ) {
-                        Icon(Icons.Rounded.Close, contentDescription = "ปิด", tint = p.textPrimary)
-                    }
+                    content()
                 }
-                content()
             }
         }
     }
@@ -663,6 +669,7 @@ private fun InfoBox(modifier: Modifier, label: String, value: String, p: Cockpit
 }
 
 // ==================== 7. GAC AION LOGIN (PHONE + SNAP CAPTCHA + OTP ONLY) ====================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
     val p = LocalCockpitPalette.current
@@ -718,20 +725,20 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                 }
             }
 
-            // Step 1: Region + Mobile + GAC Client Version + Load Snap Captcha (aligned 52.dp heights!)
-            Row(
+            // Step 1: Region + Mobile + GAC Client Version + Load Snap Captcha (responsive FlowRow on narrow screens!)
+            FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 var regMenu by remember { mutableStateOf(false) }
-                Box {
+                Box(modifier = Modifier.align(Alignment.CenterVertically)) {
                     OutlinedButton(
                         onClick = { regMenu = true },
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.height(52.dp)
                     ) {
-                        Text("${st.region} (${st.telCode})", fontWeight = FontWeight.Bold)
+                        Text("${st.region} (${st.telCode})", fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                     }
                     DropdownMenu(
                         expanded = regMenu,
@@ -756,7 +763,7 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                     placeholder = { Text("เช่น 0812345678") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).widthIn(min = 170.dp)
                 )
                 OutlinedTextField(
                     value = st.clientAppVersion,
@@ -771,9 +778,9 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                     onClick = { controller.startGacCaptcha() },
                     enabled = !st.captchaLoading && !st.busy,
                     shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.height(52.dp)
+                    modifier = Modifier.height(52.dp).align(Alignment.CenterVertically)
                 ) {
-                    Text(if (st.captchaLoading) "กำลังโหลด..." else "🧩 โหลด Captcha")
+                    Text(if (st.captchaLoading) "กำลังโหลด..." else "🧩 โหลด Captcha", maxLines = 1, softWrap = false)
                 }
             }
 
@@ -982,6 +989,7 @@ private fun SetupWizardDialog(controller: CockpitController) {
 }
 
 // ==================== 9. GIT APP UPDATER ====================
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GitUpdaterDialog(controller: CockpitController) {
     val p = LocalCockpitPalette.current
@@ -1050,23 +1058,27 @@ private fun GitUpdaterDialog(controller: CockpitController) {
                 }
             }
 
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Button(
                     onClick = { controller.checkGitUpdate(false) },
                     enabled = u.status != "checking" && !u.downloading
-                ) { Text("🔄 เช็กอัปเดต") }
+                ) { Text("🔄 เช็กอัปเดต", maxLines = 1, softWrap = false) }
                 FilledTonalButton(
                     onClick = { controller.startGitApkDownload() },
                     enabled = (u.apkDownloadUrl.isNotBlank() || u.apkApiAssetUrl.isNotBlank()) && !u.downloading
-                ) { Text("⬇️ ดาวน์โหลด & ติดตั้ง") }
+                ) { Text("⬇️ ดาวน์โหลด & ติดตั้ง", maxLines = 1, softWrap = false) }
                 if (u.hasDownloadedApk) {
-                    FilledTonalButton(onClick = { controller.installPendingApk() }) { Text("📦 ติดตั้งไฟล์ที่โหลด") }
+                    FilledTonalButton(onClick = { controller.installPendingApk() }) { Text("📦 ติดตั้งไฟล์ที่โหลด", maxLines = 1, softWrap = false) }
                 }
                 OutlinedButton(onClick = {
                     val url = u.htmlUrl.ifBlank { "https://github.com/$owner/$repo/releases" }
                     controller.openExternalUrl(url)
-                }) { Text("เปิด Git") }
-                TextButton(onClick = { controller.triggerMockGitUpdate() }) { Text("🧪 Mock") }
+                }) { Text("เปิด Git", maxLines = 1, softWrap = false) }
+                TextButton(onClick = { controller.triggerMockGitUpdate() }) { Text("🧪 Mock", maxLines = 1, softWrap = false) }
             }
 
             HorizontalDivider(color = p.outline)
