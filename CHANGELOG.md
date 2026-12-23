@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.4.0] - 2026-12-23
+
+### Changed (Custom Cutout Vehicle Dashboard, Full-Height Media Control & Bottom Quick/Split Dock)
+- **ยกเลิกแผนที่ตรงกลาง → โซนรายละเอียดรถยนต์ GAC AION V + รูปรถตัดฉากหลัง (`RightVehicleColumn.kt`, `CockpitModels.kt`, `CockpitViewModel.kt`)**:
+  - ลบ `CenterMapsColumn.kt`, `android/app/src/main/assets/cockpit_map.html`, `web/cockpit_map.html`, `MapsNavState`, `AionVColors`, และ `ActiveDialog.HOME_WORK_CONFIG` ออกทั้งหมด
+  - ตัดฉากหลังสีขาวจากภาพรถที่แนบ แปลงเงาพื้นเป็นเงาโปร่งใส ลบขอบขาว (white-matte decontamination) และปรับความคมชัด/คอนทราสต์ด้วย unsharp mask & micro-contrast บันทึกเป็น **`aion-v-custom-cutout.png`** (ทั้ง `web/assets/vehicles/` และ `android/app/src/main/assets/vehicles/`)
+  - **ยกเลิกฟีเจอร์เปลี่ยนสีรถทั้งหมด** ใช้ภาพตัดฉากหลังที่แนบมาแสดงเพียงภาพเดียว พร้อมข้อมูลรวมศูนย์ไม่ซ้ำซ้อน: ความเร็ว GPS, สถานะล็อก/ประตู/ฝาท้าย/แอร์/ชาร์จ, วงแหวนแบตเตอรี่ `SoC %` + ระยะทางวิ่ง + HV Volt, แผนผังลมยาง TPMS 4 ล้อ, ไมล์สะสม, อัตราสิ้นเปลือง (`kWh/100`), แบต 12V, อุณหภูมิแบต/ในรถ/ภายนอก และ Trip A / Trip B (`Reset` / `บันทึก` / `ประวัติ`)
+- **ขยาย Media Control เต็มความสูงด้านซ้าย (`LeftMediaAppsColumn.kt`)**:
+  - ขยายการ์ด Media Player (`Spotify` / `YT Music` / `YouTube`) เต็มคอลัมน์ซ้าย (~36%) พร้อมปกอัลบั้มขนาดใหญ่, ชื่อเพลง/ศิลปิน, แถบเวลา, ปุ่ม `Prev / Play-Pause / Next` และแถบปรับเสียง 3 ชั้น (`Vol −` / `ResponsiveVolumeTrack` / `Vol +` / `%`)
+- **ย้ายแอปด่วน + คู่แอป (Split Presets) ลงแถบแนวนอนด้านล่าง (`BottomAppsSplitDock.kt`)**:
+  - สร้าง `BottomAppsSplitDock` เต็มความกว้างเหนือระยะขอบแอร์รถ รวม **แอปด่วน (Quick Apps)** (แตะเปิด, กดค้างลบเป็น `+`, แตะ `+` เลือกแอปบันทึกถาวร, ปุ่ม `แอปทั้งหมด`) และ **คู่แอป (Split-Screen Presets)** (กดเปิดคู่แอป, ปุ่มสลับซ้าย-ขวา `⇄`, สัดส่วน `50/50`, `60/40`, `40/60`, ปุ่ม `คู่แอป` เพื่อจัดการ/แก้ไข)
+- **ซิงค์ PC Preview (`web/index.html`, `web/css/cockpit.css`, `web/js/app.js`, `web/js/android-bridge.js`)**:
+  - ยกเลิก `maps-center-zone` และตัวเลือกสีรถ เปลี่ยนเป็น `36fr | 64fr` + `#bottom-apps-dock` แสดง `aion-v-custom-cutout.png` และย้ายไมล์สะสม/อัตราสิ้นเปลืองจาก Top Bar ลงมาในการ์ดรายละเอียดรถ
+
+---
+
 ## [2.3.1] - 2026-12-19
 
 ### Fixed & Changed (Responsive Non-Overlapping Controls & 3-Layer Real Volume Engine)

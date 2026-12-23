@@ -1284,118 +1284,7 @@ document.getElementById('btn-sync-now').addEventListener('click', async () => {
   }
 });
 
-// ==================== VEHICLE CAMERA ANGLE & AUTO-COLLAPSIBLE COLOR PICKER ====================
-const colorPickerTray = document.getElementById('car-color-picker-tray');
-const colorTriggerBtn = document.getElementById('btn-car-color-trigger');
-const colorTriggerDot = document.getElementById('car-color-trigger-dot');
-const closeColorTrayBtn = document.getElementById('btn-close-color-tray');
-
-function openColorPickerTray() {
-  if (!colorPickerTray) return;
-  const model = GAC_THAILAND_MODELS[gac.state.spec.modelId] || GAC_THAILAND_MODELS.AION_V_602;
-  if (model.series !== 'AION_V') return;
-  colorPickerTray.classList.remove('hidden');
-  if (colorTriggerBtn) colorTriggerBtn.classList.add('open');
-}
-
-function closeColorPickerTray() {
-  if (colorPickerTray) colorPickerTray.classList.add('hidden');
-  if (colorTriggerBtn) colorTriggerBtn.classList.remove('open');
-}
-
-function toggleColorPickerTray() {
-  if (!colorPickerTray) return;
-  if (colorPickerTray.classList.contains('hidden')) {
-    openColorPickerTray();
-  } else {
-    closeColorPickerTray();
-  }
-}
-
-function renderColorSwatchesBar(state) {
-  const bar = document.getElementById('color-swatches-bar');
-  const model = GAC_THAILAND_MODELS[state.spec.modelId] || GAC_THAILAND_MODELS.AION_V_602;
-  if (model.series !== 'AION_V') {
-    if (bar) bar.classList.add('hidden');
-    if (colorTriggerBtn) colorTriggerBtn.classList.add('hidden');
-    closeColorPickerTray();
-    return;
-  }
-  if (bar) bar.classList.remove('hidden');
-  if (colorTriggerBtn) colorTriggerBtn.classList.remove('hidden');
-  const activeColor = AION_V_COLORS[state.spec.colorCode];
-  if (colorTriggerDot && activeColor) {
-    colorTriggerDot.style.background = activeColor.swatch;
-  }
-  bar.innerHTML = '';
-
-  Object.values(AION_V_COLORS).forEach((c) => {
-    const dot = document.createElement('button');
-    dot.className = `color-dot-btn${state.spec.colorCode === c.code ? ' active' : ''}`;
-    dot.style.background = c.swatch;
-    dot.title = c.nameTh;
-    dot.addEventListener('click', (e) => {
-      e.stopPropagation();
-      gac.state.spec.apiImageUrl34 = '';
-      gac.state.spec.apiImageUrlSide = '';
-      gac.applyLocalModelAndColor(gac.state.spec.modelId, c.code, false);
-      androidBridge.saveVehicleColor(c.code);
-      gac.notify();
-      closeColorPickerTray();
-      showToast(`เปลี่ยนสีตัวถังรถ AION V: ${c.nameTh} (บันทึกและพับแถบสีแล้ว)`);
-    });
-    bar.appendChild(dot);
-  });
-}
-
-if (colorTriggerBtn) {
-  colorTriggerBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    toggleColorPickerTray();
-  });
-}
-
-if (closeColorTrayBtn) {
-  closeColorTrayBtn.addEventListener('click', (e) => {
-    e.stopPropagation();
-    closeColorPickerTray();
-  });
-}
-
-const heroCarFrame = document.querySelector('.hero-car-frame');
-const heroCarImgEl = document.getElementById('hero-car-img');
-if (heroCarImgEl) {
-  attachLongPress(heroCarImgEl, () => {
-    openColorPickerTray();
-    showToast('กดค้างที่รูปรถ: เปิดเมนูเลือกสีตัวถัง (พับเก็บอัตโนมัติหลังเลือก)');
-  });
-  heroCarImgEl.addEventListener('contextmenu', (e) => {
-    e.preventDefault();
-    e.stopPropagation();
-    toggleColorPickerTray();
-  });
-}
-if (heroCarFrame) {
-  document.addEventListener('click', (e) => {
-    if (
-      colorPickerTray &&
-      !colorPickerTray.classList.contains('hidden') &&
-      !e.target.closest('#car-color-picker-tray') &&
-      !e.target.closest('#btn-car-color-trigger')
-    ) {
-      closeColorPickerTray();
-    }
-  });
-}
-
-document.getElementById('btn-angle-34').addEventListener('click', () => {
-  gac.setCameraAngle('34');
-});
-document.getElementById('btn-angle-side').addEventListener('click', () => {
-  gac.setCameraAngle('side');
-});
-
-// ==================== SUBSCRIBE TO GAC TELEMETRY STATE ====================
+// ==================== CUSTOM VEHICLE CUTOUT (NO COLOR SWITCHING) ====================
 function renderVehicleTelemetry(state, conn) {
   // Connection bar
   const dot = document.getElementById('gac-dot');
@@ -1411,44 +1300,38 @@ function renderVehicleTelemetry(state, conn) {
   document.getElementById('gac-mode-label').textContent = modeNames[conn.mode] || conn.mode;
   document.getElementById('vehicle-plate').textContent = state.spec.vin.slice(-8);
 
-  // Resolve exact Official GAC vehicle render & spec from API / Catalog
-  const visual = gac.getResolvedVisual();
+  // Always show the user's custom transparent cutout image with no color-switching filter
   const heroImg = document.getElementById('hero-car-img');
-  if (heroImg.getAttribute('src') !== visual.imgSrc) {
-    heroImg.setAttribute('src', visual.imgSrc);
+  if (heroImg) {
+    const customSrc = 'assets/vehicles/aion-v-custom-cutout.png';
+    if (heroImg.getAttribute('src') !== customSrc) {
+      heroImg.setAttribute('src', customSrc);
+    }
+    const isLightTheme = currentTheme === 'light';
+    heroImg.style.filter = isLightTheme
+      ? 'drop-shadow(0 12px 18px rgba(15, 28, 36, 0.22))'
+      : 'drop-shadow(0 16px 24px rgba(0, 0, 0, 0.56))';
   }
-  const isLightTheme = currentTheme === 'light';
-  const baseDropShadow = isLightTheme
-    ? 'drop-shadow(0 12px 18px rgba(15, 28, 36, 0.22))'
-    : 'drop-shadow(0 16px 24px rgba(0, 0, 0, 0.56))';
-  heroImg.style.filter =
-    visual.cssFilter && visual.cssFilter !== 'none'
-      ? `${visual.cssFilter} ${baseDropShadow}`
-      : baseDropShadow;
 
+  const visual = gac.getResolvedVisual();
   // Official Logo, Model Title, Eyebrow & Source Chip
   const logoEl = document.getElementById('official-model-logo');
-  if (visual.model.logoImg) {
-    logoEl.classList.remove('hidden');
-    logoEl.setAttribute('src', visual.model.logoImg);
-    // Avoid duplicating "AION V" text next to the official AION V wordmark logo
-    const trimSuffix = state.spec.modelName.replace(/^GAC\s+/i, '').replace(/^AION\s+V\s*/i, '').trim();
-    document.getElementById('car-model-title').textContent = trimSuffix || '602 Luxury';
-  } else {
-    logoEl.classList.add('hidden');
-    document.getElementById('car-model-title').textContent = state.spec.modelName;
+  if (logoEl) {
+    if (visual.model.logoImg) {
+      logoEl.classList.remove('hidden');
+      logoEl.setAttribute('src', visual.model.logoImg);
+      const trimSuffix = state.spec.modelName.replace(/^GAC\s+/i, '').replace(/^AION\s+V\s*/i, '').trim();
+      document.getElementById('car-model-title').textContent = trimSuffix || '602 Luxury';
+    } else {
+      logoEl.classList.add('hidden');
+      document.getElementById('car-model-title').textContent = state.spec.modelName;
+    }
   }
 
-  document.getElementById('model-eyebrow').textContent = state.spec.tagline || visual.model.tagline;
-  document.getElementById('visual-source-chip').textContent = state.spec.detectedFromApi
-    ? `ซิงค์รุ่นจาก GAC API • ${visual.colorObj ? visual.colorObj.nameTh : state.spec.modelName}`
-    : visual.colorObj
-    ? `Official GAC • ${visual.colorObj.nameTh}`
-    : `Official GAC • ${visual.model.displayName}`;
-
-  document.getElementById('btn-angle-34').classList.toggle('active', state.spec.cameraAngle !== 'side');
-  document.getElementById('btn-angle-side').classList.toggle('active', state.spec.cameraAngle === 'side');
-  renderColorSwatchesBar(state);
+  const eyebrowEl = document.getElementById('model-eyebrow');
+  if (eyebrowEl) eyebrowEl.textContent = state.spec.tagline || visual.model.tagline;
+  const srcChip = document.getElementById('visual-source-chip');
+  if (srcChip) srcChip.textContent = 'GAC AION V • Custom Cutout';
 
   const svgKwh = document.getElementById('svg-bat-kwh-text');
   if (svgKwh) svgKwh.textContent = `${state.spec.batteryCapacityKwh.toFixed(1)} kWh`;
@@ -1797,250 +1680,20 @@ function updateSpeedometerUI(kmh, heading = 0, powerKw = 0) {
   renderTripUI();
 }
 
-// ==================== CENTER GOOGLE MAPS NAVIGATION CONTROLLER ====================
-const mapState = {
+// ==================== GPS LOCATION STATE (FOR SPEEDOMETER, TRIP & WEATHER) ====================
+const gpsState = {
   lat: 13.7563,
   lng: 100.5018,
   hasGps: false,
-  query: '',
-  routeMode: false,
-  fullscreen: false,
 };
-
-function syncCockpitMapFrame(recenter = false) {
-  const iframe = document.getElementById('maps-embed-iframe');
-  if (!iframe || !iframe.contentWindow) return;
-  try {
-    if (typeof iframe.contentWindow.cockpitMapUpdate === 'function') {
-      iframe.contentWindow.cockpitMapUpdate({
-        lat: mapState.lat,
-        lng: mapState.lng,
-        heading: 0,
-        follow: true,
-      });
-    }
-    if (recenter && typeof iframe.contentWindow.cockpitMapRecenter === 'function') {
-      iframe.contentWindow.cockpitMapRecenter();
-    }
-  } catch (_) {}
-}
-
-function refreshCenterMapsView(reloadIframe = true) {
-  const iframe = document.getElementById('maps-embed-iframe');
-  const offlineBox = document.getElementById('maps-offline-fallback');
-  const offlineCoords = document.getElementById('maps-offline-coords');
-  const offlineDest = document.getElementById('maps-offline-dest');
-  const statusEl = document.getElementById('maps-nav-status');
-  const clearBtn = document.getElementById('btn-maps-clear');
-  const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
-
-  if (clearBtn) {
-    clearBtn.classList.toggle('hidden', !mapState.query);
-  }
-
-  if (offlineBox) {
-    offlineBox.classList.toggle('hidden', isOnline);
-  }
-  if (offlineCoords) {
-    offlineCoords.textContent = `พิกัดรถล่าสุด: ${mapState.lat.toFixed(4)}° N, ${mapState.lng.toFixed(4)}° E`;
-  }
-  if (offlineDest) {
-    offlineDest.textContent = mapState.query
-      ? `จุดหมายที่เลือก: "${mapState.query}" (เปิดในแอป Google Maps ได้ทันที)`
-      : 'กำลังรอสัญญาณอินเทอร์เน็ต — แสดงโหมด GPS Standby';
-  }
-
-  if (statusEl) {
-    if (!isOnline) {
-      statusEl.textContent = mapState.query
-        ? `📡 ออฟไลน์ • จุดหมาย "${mapState.query}" (${mapState.lat.toFixed(4)}, ${mapState.lng.toFixed(4)})`
-        : `📡 ออฟไลน์ • พิกัดล่าสุด (${mapState.lat.toFixed(4)}, ${mapState.lng.toFixed(4)})`;
-    } else if (mapState.query && mapState.routeMode) {
-      statusEl.textContent = `🧭 พร้อมส่ง Intent นำทาง "${mapState.query}" ไป Google Maps จริง`;
-    } else if (mapState.query) {
-      statusEl.textContent = `🔎 จุดหมาย: "${mapState.query}" (แตะเปิด Google Maps จริงเพื่อดูเส้นทาง)`;
-    } else {
-      const srcLabel = mapState.hasGps ? 'พิกัด GPS รถปัจจุบัน' : 'พิกัดกรุงเทพฯ';
-      statusEl.textContent = `📍 OSM Dark Fallback (ไม่มีลายน้ำ) • ${srcLabel}`;
-    }
-  }
-
-  if (iframe && isOnline) {
-    if (!iframe.getAttribute('src') || !iframe.getAttribute('src').includes('cockpit_map.html')) {
-      iframe.setAttribute('src', 'cockpit_map.html');
-    }
-    syncCockpitMapFrame(Boolean(reloadIframe));
-  }
-}
-
-(function initCenterMapsController() {
-  const zoneEl = document.getElementById('maps-center-zone');
-  const formEl = document.getElementById('maps-search-form');
-  const inputEl = document.getElementById('maps-search-input');
-  const clearBtn = document.getElementById('btn-maps-clear');
-  const chipBtns = document.querySelectorAll('.maps-chip-btn');
-  const myLocBtn = document.getElementById('btn-maps-my-loc');
-  const routeBtn = document.getElementById('btn-maps-route-nav');
-  const expandBtn = document.getElementById('btn-maps-expand');
-  const embedNativeBtn = document.getElementById('btn-maps-embed-native');
-  const splitNativeBtn = document.getElementById('btn-maps-split-native');
-  const returnHomeBtn = document.getElementById('btn-maps-return-home');
-  const openAppBtn = document.getElementById('btn-maps-open-app');
-  const offlineOpenBtn = document.getElementById('btn-maps-offline-open');
-  const stageFrame = document.getElementById('maps-stage-frame');
-
-  function runMapSearch(rawQuery, route = false) {
-    const q = String(rawQuery || '').trim();
-    mapState.query = q;
-    mapState.routeMode = Boolean(route && q);
-    if (inputEl && inputEl.value !== q) inputEl.value = q;
-    chipBtns.forEach((b) => {
-      b.classList.toggle('active', Boolean(q) && b.dataset.mapQuery === q);
-    });
-    refreshCenterMapsView(true);
-  }
-
-  if (formEl) {
-    formEl.addEventListener('submit', (e) => {
-      e.preventDefault();
-      const q = inputEl ? inputEl.value.trim() : '';
-      if (!q) {
-        runMapSearch('', false);
-        showToast('รีเซ็ตแผนที่กลับไปยังตำแหน่งปัจจุบันแล้ว');
-        return;
-      }
-      runMapSearch(q, false);
-      showToast(`ค้นหา "${q}" บนแผนที่ Google Maps แล้ว`);
-    });
-  }
-
-  if (clearBtn) {
-    clearBtn.addEventListener('click', () => {
-      runMapSearch('', false);
-      showToast('ล้างจุดหมายและกลับสู่พิกัดปัจจุบันแล้ว');
-    });
-  }
-
-  chipBtns.forEach((chip) => {
-    chip.addEventListener('click', () => {
-      const q = chip.dataset.mapQuery || '';
-      runMapSearch(q, false);
-      showToast(`ค้นหา "${q}" ใกล้ตำแหน่งรถแล้ว`);
-    });
-  });
-
-  if (myLocBtn) {
-    myLocBtn.addEventListener('click', () => {
-      runMapSearch('', false);
-      if ('geolocation' in navigator) {
-        navigator.geolocation.getCurrentPosition(
-          (pos) => {
-            mapState.lat = pos.coords.latitude;
-            mapState.lng = pos.coords.longitude;
-            mapState.hasGps = true;
-            refreshCenterMapsView(true);
-            showToast('ปรับแผนที่มาที่พิกัด GPS รถปัจจุบันแล้ว');
-          },
-          () => {
-            refreshCenterMapsView(true);
-            showToast('แสดงแผนที่ตำแหน่งอ้างอิงปัจจุบันแล้ว');
-          },
-          { timeout: 3500 }
-        );
-      } else {
-        refreshCenterMapsView(true);
-      }
-    });
-  }
-
-  if (routeBtn) {
-    routeBtn.addEventListener('click', () => {
-      const typed = inputEl ? inputEl.value.trim() : '';
-      const q = typed || mapState.query;
-      if (!q) {
-        if (inputEl) inputEl.focus();
-        showToast('กรุณาพิมพ์จุดหมายหรือเลือกหมวดด้านบนก่อนเริ่มนำทาง');
-        return;
-      }
-      runMapSearch(q, true);
-      if (androidBridge.isNativeApk) {
-        const res = androidBridge.launchMapsFullscreen({ query: q, startNavigation: true });
-        if (res && res.message) showToast(res.message);
-      } else {
-        showToast(`แสดงเส้นทางนำทางไปยัง "${q}" บนแผนที่แล้ว`);
-      }
-    });
-  }
-
-  if (expandBtn && zoneEl) {
-    expandBtn.addEventListener('click', () => {
-      mapState.fullscreen = !mapState.fullscreen;
-      zoneEl.classList.toggle('maps-fullscreen-mode', mapState.fullscreen);
-      expandBtn.textContent = mapState.fullscreen ? '✕ ย่อจอ' : '⛶ เต็มจอ';
-      expandBtn.title = mapState.fullscreen ? 'ย่อแผนที่กลับสู่เลย์เอาต์ 3 คอลัมน์' : 'ขยายแผนที่เต็มหน้าจอ';
-    });
-  }
-
-  if (embedNativeBtn && stageFrame) {
-    embedNativeBtn.addEventListener('click', () => {
-      const rect = stageFrame.getBoundingClientRect();
-      const q = (inputEl ? inputEl.value.trim() : '') || mapState.query;
-      const res = androidBridge.launchMapsInBounds(rect, {
-        query: q,
-        startNavigation: mapState.routeMode,
-      });
-      if (res && res.message) {
-        showToast(res.message);
-      }
-    });
-  }
-
-  if (splitNativeBtn) {
-    splitNativeBtn.addEventListener('click', () => {
-      const q = (inputEl ? inputEl.value.trim() : '') || mapState.query;
-      const res = androidBridge.launchMapsSplitScreen({
-        query: q,
-        startNavigation: Boolean(q && mapState.routeMode),
-      });
-      if (res && res.message) showToast(res.message);
-    });
-  }
-
-  if (returnHomeBtn) {
-    returnHomeBtn.addEventListener('click', () => {
-      const res = androidBridge.returnToLauncherHome();
-      if (res && res.message) showToast(res.message);
-    });
-  }
-
-  const handleOpenApp = () => {
-    const q = (inputEl ? inputEl.value.trim() : '') || mapState.query;
-    const res = androidBridge.launchMapsFullscreen({
-      query: q,
-      startNavigation: Boolean(q && mapState.routeMode),
-    });
-    if (res && res.message) showToast(res.message);
-  };
-  if (openAppBtn) openAppBtn.addEventListener('click', handleOpenApp);
-  if (offlineOpenBtn) offlineOpenBtn.addEventListener('click', handleOpenApp);
-
-  window.addEventListener('online', () => refreshCenterMapsView(true));
-  window.addEventListener('offline', () => refreshCenterMapsView(false));
-  refreshCenterMapsView(false);
-})();
 
 // Start real GPS watcher (works automatically on Android AI Box!)
 if ('geolocation' in navigator) {
   navigator.geolocation.watchPosition(
     (pos) => {
-      mapState.lat = pos.coords.latitude;
-      mapState.lng = pos.coords.longitude;
-      if (!mapState.hasGps) {
-        mapState.hasGps = true;
-        refreshCenterMapsView(!mapState.query);
-      } else {
-        refreshCenterMapsView(false);
-      }
+      gpsState.lat = pos.coords.latitude;
+      gpsState.lng = pos.coords.longitude;
+      gpsState.hasGps = true;
       if (speedState.simRunning) return;
       const mps = pos.coords.speed;
       const kmh = typeof mps === 'number' && mps > 0 ? mps * 3.6 : 0;
@@ -3352,7 +3005,7 @@ document.getElementById('btn-open-hw-config')?.addEventListener('click', openHwM
 document.getElementById('btn-close-hw-modal')?.addEventListener('click', () => hwModal?.classList.add('hidden'));
 document.getElementById('btn-hw-use-gps')?.addEventListener('click', () => {
   const hIn = document.getElementById('input-hw-home');
-  if (hIn) hIn.value = `${mapState.lat.toFixed(5)},${mapState.lng.toFixed(5)}`;
+  if (hIn) hIn.value = `${gpsState.lat.toFixed(5)},${gpsState.lng.toFixed(5)}`;
   showToast('ใส่พิกัด GPS ปัจจุบันลงช่องบ้านแล้ว');
 });
 document.getElementById('btn-hw-save')?.addEventListener('click', () => {

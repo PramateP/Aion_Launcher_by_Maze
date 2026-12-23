@@ -87,18 +87,12 @@
         </button>
 
         <button id="btn-app-updater" type="button" class="version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
-          <span id="app-version-tag">v2.3.1</span>
+          <span id="app-version-tag">v2.4.0</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
 
       <div class="topbar-right">
-        <div class="topbar-veh-stats" title="ระยะทางทั้งหมด &amp; อัตราการสิ้นเปลืองเฉลี่ย">
-          <span class="veh-stat-item">🛣️ <strong id="hud-odometer">4,286 กม.</strong></span>
-          <span class="veh-stat-sep">•</span>
-          <span class="veh-stat-item">⚡ <strong id="hud-consumption">14.2 kWh/100กม.</strong></span>
-        </div>
-
         <div id="weather-pill" class="weather-widget weather-rich" title="แตะเพื่ออัปเดตสภาพอากาศสดจากพิกัด GPS">
           <span id="weather-icon" class="weather-emoji">⛅</span>
           <div class="weather-meta">
@@ -157,7 +151,7 @@
       </aside>
 
       <main class="cockpit-grid">
-      <!-- ZONE 1: APP LAUNCHER, SPLIT-SCREEN & MEDIA WIDGET -->
+      <!-- ZONE 1: EXPANDED FULL-HEIGHT MEDIA PLAYER -->
       <section class="panel-card apps-media-zone">
         <!-- Media Player Card -->
         <div class="media-card">
@@ -207,95 +201,20 @@
             </div>
           </div>
         </div>
-
-        <!-- Split-Screen Quick Presets -->
-        <div class="split-presets-block">
-          <div class="section-head">
-            <span class="section-title">แบ่ง 2 หน้าจอ (Split)</span>
-            <div class="split-head-actions">
-              <button id="btn-quick-swap-split" class="split-quick-swap-btn" title="สลับฝั่งซ้าย-ขวาของคู่แอปล่าสุดและเปิดอัปเดตทันที">⇄ สลับฝั่ง</button>
-              <button id="btn-manage-splits" class="split-manage-btn" title="เพิ่ม / แก้ไข / ลบ / ตั้งสัดส่วนคู่แอป">⚙️ จัดการ</button>
-            </div>
-          </div>
-          <div id="split-combos-list" class="split-combos-grid"></div>
-        </div>
-
-        <!-- Pinned Apps Launcher Grid (Customizable 3x3 / 9 Slots) -->
-        <div class="pinned-apps-block">
-          <div class="section-head">
-            <span class="section-title">แอปด่วน <small class="quick-hint-inline">(กดค้างลบ • แตะ + เพิ่ม)</small></span>
-            <button id="btn-open-drawer" class="drawer-trigger-btn">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
-                <circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/>
-                <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
-                <circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>
-              </svg>
-              แอปทั้งหมด
-            </button>
-          </div>
-          <div id="pinned-apps-grid" class="apps-grid"></div>
-        </div>
       </section>
 
-      <!-- ZONE 2: CENTER FULL-AREA GOOGLE MAPS NAVIGATION -->
-      <section class="panel-card maps-center-zone" id="maps-center-zone">
-        <div class="maps-toolbar-top">
-          <form id="maps-search-form" class="maps-search-form">
-            <input id="maps-search-input" type="text" placeholder="🔍 ค้นหาจุดหมาย, สถานีชาร์จ EV, หรือจุดพักรถ..." autocomplete="off" />
-            <button id="btn-maps-search" type="submit" class="maps-tool-btn primary">ค้นหา</button>
-            <button id="btn-maps-clear" type="button" class="maps-tool-btn icon-only hidden" title="ล้างคำค้นหา">✕</button>
-          </form>
-          <div class="maps-window-actions">
-            <button id="btn-maps-embed-native" type="button" class="maps-tool-btn" title="เรียกเปิดแอป Google Maps จริงลงกรอบกลางบนกล่อง AI Box">📌 วางกลาง</button>
-            <button id="btn-maps-split-native" type="button" class="maps-tool-btn" title="เปิด Google Maps จริงแบบแบ่งจอคู่ (Split-Screen)">⊞ แบ่งจอ</button>
-            <button id="btn-maps-expand" type="button" class="maps-tool-btn" title="ขยายแผนที่เต็มหน้าจอ">⛶ เต็มจอ</button>
-            <button id="btn-maps-return-home" type="button" class="maps-tool-btn" title="ดึงหน้าโฮม Launcher กลับมา">⌂ โฮม</button>
-            <button id="btn-maps-open-app" type="button" class="maps-tool-btn primary-tonal" title="เปิดแอป Google Maps เต็มหน้าจอ">↗ เปิดแอป</button>
-          </div>
-        </div>
-
-        <div class="maps-quick-chips" role="toolbar" aria-label="ค้นหาด่วน">
-          <button type="button" class="maps-chip-btn" id="btn-map-home" data-shortcut="home">🏠 บ้าน</button>
-          <button type="button" class="maps-chip-btn" id="btn-map-work" data-shortcut="work">🏢 ที่ทำงาน</button>
-          <button type="button" class="maps-chip-btn" data-map-query="EV charging station">⚡ สถานีชาร์จใกล้ฉัน</button>
-          <button type="button" class="maps-chip-btn" id="btn-open-hw-config" title="ตั้งค่าพิกัดบ้านและที่ทำงาน">✎ ตั้งค่า</button>
-        </div>
-
-        <div class="maps-stage-frame" id="maps-stage-frame">
-          <iframe
-            id="maps-embed-iframe"
-            class="maps-embed-iframe"
-            src="cockpit_map.html"
-            loading="lazy"
-            referrerpolicy="no-referrer-when-downgrade"
-            allowfullscreen
-            title="Google Maps Navigation"
-          ></iframe>
-
-          <div id="maps-offline-fallback" class="maps-offline-fallback hidden">
-            <div class="maps-offline-badge">📡 โหมดแผนที่ออฟไลน์ / GPS Standby</div>
-            <h3 id="maps-offline-dest">กำลังรอสัญญาณอินเทอร์เน็ตสำหรับแผนที่เว็บ</h3>
-            <p id="maps-offline-coords">พิกัดรถล่าสุด: 13.7563° N, 100.5018° E • กรุงเทพฯ</p>
-            <button id="btn-maps-offline-open" type="button" class="primary-action-btn">🗺️ เปิดแอป Google Maps ในเครื่อง</button>
-          </div>
-        </div>
-
-        <div class="maps-nav-footer">
-          <div class="maps-status-wrap">
-            <span class="maps-live-dot"></span>
-            <span id="maps-nav-status" class="maps-nav-status">📍 พร้อมนำทาง • พิกัดกรุงเทพฯ (13.7563, 100.5018)</span>
-          </div>
-          <div class="maps-footer-actions">
-            <button id="btn-maps-my-loc" type="button" class="maps-tool-btn">📍 ตำแหน่งฉัน</button>
-            <button id="btn-maps-route-nav" type="button" class="maps-tool-btn primary">🧭 นำทาง</button>
-          </div>
-        </div>
-      </section>
-
-      <!-- ZONE 3: RIGHT RHD DRIVER HUD — ODOMETER/TEMP, GPS SPEEDO, VEHICLE/TPMS, BATTERY & TRIP A/B -->
+      <!-- ZONE 2 (CENTER-RIGHT 64%): UNIFIED VEHICLE DETAILS & CUSTOM CUTOUT SHOWCASE -->
       <section class="panel-card vehicle-telemetry-zone">
-        <!-- 1. Compact Cabin/Outside Temperature Strip (Odometer & Consumption moved to Top Bar) -->
+        <!-- 1. Unified 4-Cell Vehicle Metrics Strip (Odometer | Consumption | Cabin | Outside) -->
         <div class="right-odo-temp-strip">
+          <div class="odo-temp-cell">
+            <span class="odo-temp-label">ไมล์สะสม</span>
+            <strong id="hud-odometer" class="odo-temp-val">4,286 กม.</strong>
+          </div>
+          <div class="odo-temp-cell">
+            <span class="odo-temp-label">อัตราสิ้นเปลือง</span>
+            <strong id="hud-consumption" class="odo-temp-val accent">14.2 kWh/100</strong>
+          </div>
           <div class="odo-temp-cell">
             <span class="odo-temp-label">ห้องโดยสาร</span>
             <strong id="hud-cabin-temp" class="odo-temp-val">24.5°C</strong>
@@ -365,7 +284,7 @@
             <div id="view-showroom" class="car-view active">
               <div class="hero-car-frame">
                 <div class="showroom-pedestal-ring"></div>
-                <img id="hero-car-img" src="assets/vehicles/aion-v-orange-34.png" alt="Official GAC AION V" class="hero-car-img cutout-car" />
+                <img id="hero-car-img" src="assets/vehicles/aion-v-custom-cutout.png" alt="GAC AION V" class="hero-car-img cutout-car" />
                 <div id="charging-floor-glow" class="charging-floor-glow hidden"></div>
                 <div id="hazard-glow-overlay" class="hazard-glow-overlay hidden"></div>
 
@@ -388,25 +307,6 @@
                   <span class="badge-icon">⚡</span>
                   <span id="badge-charge-text">พอร์ตชาร์จปิด</span>
                 </button>
-
-                <div id="car-color-picker-tray" class="car-color-picker-tray hidden" role="dialog" aria-label="เลือกสีตัวถังรถ AION V">
-                  <div class="color-tray-head">
-                    <span>🎨 เลือกสีตัวถัง (พับเก็บอัตโนมัติ)</span>
-                    <button id="btn-close-color-tray" type="button" class="color-tray-close-btn" title="พับแถบสี">✕</button>
-                  </div>
-                  <div id="color-swatches-bar" class="color-swatches-bar" title="แตะเลือกสีเพื่อบันทึกถาวร"></div>
-                </div>
-
-                <div class="car-visual-toolbar">
-                  <div class="angle-toggle-group">
-                    <button id="btn-angle-34" class="angle-btn active" title="มุมเฉียงหน้า 3/4">3/4</button>
-                    <button id="btn-angle-side" class="angle-btn" title="มุมด้านข้างตัวรถ">ด้านข้าง</button>
-                  </div>
-                  <button id="btn-car-color-trigger" type="button" class="car-color-trigger-btn" title="เปลี่ยนสีรถ (หรือกดค้างที่รูปรถ)">
-                    <span id="car-color-trigger-dot" class="car-color-trigger-dot"></span>
-                    <span>สีรถ</span>
-                  </button>
-                </div>
 
                 <button class="floating-badge pos-bottom-right" id="badge-trunk-status">
                   <span class="badge-icon">🚙</span>
@@ -610,6 +510,37 @@
         </div>
       </section>
     </main>
+
+    <!-- ==================== BOTTOM DOCK BAR: QUICK APPS + SPLIT-SCREEN PRESETS ==================== -->
+    <section class="panel-card bottom-apps-dock" id="bottom-apps-dock" aria-label="แถบแอปด่วนและคู่แอปด้านล่าง">
+      <div class="pinned-apps-block dock-apps-section">
+        <div class="section-head dock-head">
+          <button id="btn-open-drawer" class="drawer-trigger-btn dock-drawer-btn" title="แอปทั้งหมด">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+              <circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/>
+              <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+              <circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>
+            </svg>
+            แอปทั้งหมด
+          </button>
+          <span class="section-title dock-title">แอปด่วน <small class="quick-hint-inline">(กดค้างลบ • แตะ + เพิ่ม)</small></span>
+        </div>
+        <div id="pinned-apps-grid" class="apps-grid dock-apps-grid"></div>
+      </div>
+
+      <div class="dock-divider" aria-hidden="true"></div>
+
+      <div class="split-presets-block dock-split-section">
+        <div class="section-head dock-head">
+          <span class="section-title dock-title">คู่แอป (Split)</span>
+          <div class="split-head-actions">
+            <button id="btn-quick-swap-split" class="split-quick-swap-btn" title="สลับฝั่งซ้าย-ขวาของคู่แอปล่าสุด">⇄ สลับ</button>
+            <button id="btn-manage-splits" class="split-manage-btn" title="เพิ่ม / แก้ไข / ลบ / ตั้งสัดส่วนคู่แอป">⚙️ จัดการ</button>
+          </div>
+        </div>
+        <div id="split-combos-list" class="split-combos-grid dock-split-grid"></div>
+      </div>
+    </section>
     </div><!-- /.cockpit-body -->
 
     <!-- ==================== ALL APPS DRAWER MODAL ==================== -->

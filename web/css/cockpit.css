@@ -4642,19 +4642,23 @@ button, input, select {
   }
 }
 
-/* ==================== v2.0.0 VERTICAL QUICK RAIL & 3-COLUMN BALANCE ==================== */
+/* ==================== v2.4.0 EXPANDED MEDIA + CUTOUT VEHICLE + BOTTOM DOCK ==================== */
 .cockpit-body {
   display: flex;
+  flex-direction: column;
   flex: 1;
   min-height: 0;
-  gap: 10px;
+  gap: 8px;
   padding-bottom: 18px; /* Reserve bottom safe margin for vehicle HVAC bar */
 }
 
 .cockpit-body > .cockpit-grid {
   flex: 1;
+  min-height: 0;
   min-width: 0;
-  grid-template-columns: 34fr 34fr 32fr;
+  display: grid;
+  grid-template-columns: 36fr 64fr;
+  gap: 10px;
 }
 
 .quick-rail {
@@ -4665,40 +4669,212 @@ button, input, select {
   display: none !important;
 }
 
-.topbar-veh-stats {
-  display: inline-flex;
+/* Expanded Full-Height Media Column */
+.apps-media-zone {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.apps-media-zone > .media-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+}
+
+.apps-media-zone .media-header {
+  flex: 1;
+  flex-direction: column;
   align-items: center;
-  gap: 8px;
-  padding: 5px 12px;
-  border-radius: 999px;
-  background: var(--md-surface-high);
-  border: 1px solid var(--md-outline-variant);
-  font-size: 0.74rem;
-  color: var(--md-on-surface);
-  white-space: nowrap;
+  justify-content: center;
+  text-align: center;
+  gap: 12px;
 }
 
-.topbar-veh-stats #hud-consumption {
-  color: var(--md-primary);
+.apps-media-zone .media-artwork {
+  width: clamp(92px, 14vw, 176px);
+  height: clamp(92px, 14vw, 176px);
+  border-radius: 20px;
 }
 
-.veh-stat-sep {
-  opacity: 0.45;
-}
-
-.right-odo-temp-strip {
-  grid-template-columns: repeat(2, 1fr) !important;
-  width: 62px;
-  flex-shrink: 0;
+.apps-media-zone .media-info {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
+  gap: 4px;
+}
+
+.apps-media-zone .media-source-row {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.apps-media-zone .media-title {
+  font-size: 1.08rem;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+/* Unified Vehicle Telemetry & Cutout Showroom */
+.vehicle-telemetry-zone {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-rows: auto minmax(180px, 1fr) auto auto;
   gap: 8px;
-  padding: 10px 5px;
-  background: var(--md-surface-low);
-  border: 1px solid var(--md-outline-variant);
-  border-radius: 20px;
-  box-shadow: var(--md-elevation-1);
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.vehicle-telemetry-zone > .right-odo-temp-strip {
+  grid-column: 1 / -1;
+  width: 100% !important;
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  flex-direction: row !important;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 14px;
+}
+
+.odo-temp-val.accent {
+  color: var(--md-primary);
+}
+
+.vehicle-telemetry-zone > .vehicle-compact-stage {
+  grid-column: 1;
+  grid-row: 2 / span 2;
+  min-height: 0;
+}
+
+.vehicle-telemetry-zone > .driver-speedo-compact {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.vehicle-telemetry-zone > .battery-telemetry-bar {
+  grid-column: 2;
+  grid-row: 3;
+}
+
+.vehicle-telemetry-zone > .trip-computer-dock {
+  grid-column: 1 / -1;
+  grid-row: 4;
+}
+
+/* Bottom Horizontal Dock: Quick Apps + Split-Screen Presets */
+.bottom-apps-dock {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  min-height: 76px;
+  flex-shrink: 0;
+}
+
+.dock-apps-section {
+  flex: 1.15;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dock-split-section {
+  flex: 0.85;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.dock-divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 4px 0;
+  background: var(--md-outline-variant);
+  flex-shrink: 0;
+}
+
+.dock-head {
+  margin-bottom: 0;
+  gap: 8px;
+}
+
+.dock-title {
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+.dock-drawer-btn {
+  padding: 3px 9px;
+  font-size: 0.68rem;
+}
+
+.dock-apps-grid {
+  display: grid !important;
+  grid-auto-flow: column !important;
+  grid-auto-columns: minmax(76px, 1fr) !important;
+  grid-template-columns: none !important;
+  gap: 6px !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dock-apps-grid::-webkit-scrollbar,
+.dock-split-grid::-webkit-scrollbar {
+  display: none;
+}
+
+.dock-apps-grid .app-tile {
+  min-height: 44px;
+  padding: 5px 6px;
+}
+
+.dock-split-grid {
+  display: grid !important;
+  grid-auto-flow: column !important;
+  grid-auto-columns: minmax(112px, 1fr) !important;
+  gap: 6px !important;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+@media (max-width: 900px) {
+  .cockpit-body > .cockpit-grid {
+    grid-template-columns: 1fr;
+  }
+  .vehicle-telemetry-zone {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto;
+  }
+  .vehicle-telemetry-zone > .vehicle-compact-stage,
+  .vehicle-telemetry-zone > .driver-speedo-compact,
+  .vehicle-telemetry-zone > .battery-telemetry-bar,
+  .vehicle-telemetry-zone > .trip-computer-dock {
+    grid-column: 1;
+    grid-row: auto;
+  }
+  .bottom-apps-dock {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .dock-divider {
+    width: 100%;
+    height: 1px;
+    margin: 2px 0;
+  }
+}
+
+.topbar-veh-stats {
+  display: none !important;
 }
 
 .rail-btn {

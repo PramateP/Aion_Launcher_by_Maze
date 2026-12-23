@@ -15,17 +15,8 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.Color as AndroidColor
-import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.graphics.drawable.Drawable
-import android.graphics.drawable.GradientDrawable
-import android.view.Gravity
-import android.view.View
-import android.view.WindowManager
-import android.widget.LinearLayout
-import android.widget.TextView
-import android.util.TypedValue
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -36,7 +27,6 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
-import android.speech.tts.TextToSpeech
 import android.util.Base64
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -55,7 +45,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.3.1).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.4.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -103,12 +93,11 @@ class CockpitController(
     private val _media = MutableStateFlow(MediaState())
     val media: StateFlow<MediaState> = _media.asStateFlow()
 
-    private val _maps = MutableStateFlow(loadInitialMapsState())
-    val maps: StateFlow<MapsNavState> = _maps.asStateFlow()
+    private val _gps = MutableStateFlow(GpsDriveState())
+    val gps: StateFlow<GpsDriveState> = _gps.asStateFlow()
 
     private val _vehicle = MutableStateFlow(
         VehicleState(
-            colorCode = prefs.getString("vehicle_color_code", "VOLCANO_ORANGE") ?: "VOLCANO_ORANGE",
             isCloudConnected = gacClient.isAuthenticated(),
             modeLabel = if (gacClient.isAuthenticated()) "GAC Cloud" else "Demo"
         )
@@ -136,8 +125,8 @@ class CockpitController(
     private val _updater = MutableStateFlow(loadInitialUpdaterState())
     val updater: StateFlow<GitUpdaterUiState> = _updater.asStateFlow()
 
-    private val _vehicleBitmaps = MutableStateFlow<Map<String, ImageBitmap>>(emptyMap())
-    val vehicleBitmaps: StateFlow<Map<String, ImageBitmap>> = _vehicleBitmaps.asStateFlow()
+    private val _carHeroBitmap = MutableStateFlow<ImageBitmap?>(null)
+    val carHeroBitmap: StateFlow<ImageBitmap?> = _carHeroBitmap.asStateFlow()
 
     private val _appActionTarget = MutableStateFlow<InstalledAppInfo?>(null)
     val appActionTarget: StateFlow<InstalledAppInfo?> = _appActionTarget.asStateFlow()
@@ -151,22 +140,10 @@ class CockpitController(
     private var autoCheckJob: Job? = null
     private var mockCaptchaTargetX: Int = 148
     private var lastSplitLeftPct: Int = 60
-    private var tts: TextToSpeech? = null
-    private var ttsReady = false
-    private var activeRouteSteps: List<NavRouteStep> = emptyList()
-    private var activeStepIdx = 0
-    private var lastSpokenStepIdx = -1
-    private var lastEvFetchLat = 0.0
-    private var lastEvFetchLng = 0.0
-    private var cachedEvPins: List<EvStationPin> = emptyList()
-    private var cachedRouteCoords: List<Pair<Double, Double>> = emptyList()
-    private var mockRouteCursor = 0
-    private var appOverlayReturnPill: View? = null
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             loadInstalledAppsAsync()
-            refreshMapsInstalled()
         }
     }
 
@@ -179,48 +156,36 @@ class CockpitController(
     }
 
     fun start() {
-        loadVehicleBitmapsAsync()
+        loadCarHeroBitmapAsync()
         loadInstalledAppsAsync()
-        refreshMapsInstalled()
         registerPackageReceiver()
         registerVolumeReceiver()
         refreshWizardStatus()
         refreshMediaSnapshot()
         refreshNetworkFromJson(networkMonitor.getStatusJson())
         refreshUpdaterStatus()
-        initThaiTts()
         startClockLoop()
         startMediaProgressTicker()
         startLocationUpdatesIfAllowed()
-        fetchWeatherAsync(_maps.value.lat, _maps.value.lng)
-        fetchNearbyEvChargers(_maps.value.lat, _maps.value.lng, force = false)
+        fetchWeatherAsync(_gps.value.lat, _gps.value.lng)
         startGacPollingLoop()
         scheduleGitAutoCheck()
     }
 
     fun onResume() {
-        hideOverlayReturnPill()
         networkMonitor.refreshSoon()
         refreshWizardStatus()
         refreshMediaSnapshot()
         refreshUpdaterStatus()
-        refreshMapsInstalled()
-        _maps.update { it.copy(supportsFreeform = hasFreeformSupport(), mapsLaunchedMode = "idle") }
         startLocationUpdatesIfAllowed()
     }
 
     fun destroy() {
-        hideOverlayReturnPill()
         mockDriveJob?.cancel()
         autoCheckJob?.cancel()
         toastJob?.cancel()
         scope.cancel()
         stopLocationUpdates()
-        try {
-            tts?.stop()
-            tts?.shutdown()
-        } catch (_: Exception) {}
-        tts = null
         if (packageReceiverRegistered) {
             try {
                 activity.unregisterReceiver(packageReceiver)
@@ -305,8 +270,8 @@ class CockpitController(
     }
 
     fun refreshWeatherNow() {
-        val m = _maps.value
-        fetchWeatherAsync(m.lat, m.lng, if (m.hasGps) "พิกัดรถ" else "กรุงเทพฯ")
+        val g = _gps.value
+        fetchWeatherAsync(g.lat, g.lng, if (g.hasGps) "พิกัดรถ" else "กรุงเทพฯ")
         showToast("กำลังอัปเดตสภาพอากาศสดจากพิกัด GPS...")
     }
 
@@ -373,29 +338,17 @@ class CockpitController(
         else -> "⛅" to "ปกติ"
     }
 
-    // ==================== Vehicle Cutout Assets & Color Persistence ====================
+    // ==================== Custom Vehicle Cutout Asset ====================
 
-    private fun loadVehicleBitmapsAsync() {
+    private fun loadCarHeroBitmapAsync() {
         scope.launch(Dispatchers.IO) {
-            val map = HashMap<String, ImageBitmap>()
-            val paths = AionVColors.ALL.map { it.assetPath }.distinct()
-            for (path in paths) {
-                try {
-                    activity.assets.open(path).use { stream ->
-                        val bmp = BitmapFactory.decodeStream(stream)
-                        if (bmp != null) map[path] = bmp.asImageBitmap()
-                    }
-                } catch (_: Exception) {}
-            }
-            _vehicleBitmaps.value = map
+            try {
+                activity.assets.open("vehicles/aion-v-custom-cutout.png").use { stream ->
+                    val bmp = BitmapFactory.decodeStream(stream)
+                    if (bmp != null) _carHeroBitmap.value = bmp.asImageBitmap()
+                }
+            } catch (_: Exception) {}
         }
-    }
-
-    fun selectVehicleColor(colorCode: String) {
-        val spec = AionVColors.find(colorCode)
-        prefs.edit().putString("vehicle_color_code", spec.code).apply()
-        _vehicle.update { it.copy(colorCode = spec.code) }
-        showToast("เปลี่ยนสีรถเป็น ${spec.nameTh} และบันทึกแล้ว")
     }
 
     fun cycleTpmsUnit() {
@@ -949,870 +902,6 @@ class CockpitController(
         }
     }
 
-    // ==================== Real Google Maps Navigation & Windowing ====================
-
-    private fun loadInitialMapsState(): MapsNavState {
-        val home = prefs.getString("nav_home_dest", "") ?: ""
-        val work = prefs.getString("nav_work_dest", "") ?: ""
-        val apiKey = prefs.getString("google_maps_api_key", "") ?: ""
-        val preferMode = prefs.getString("maps_prefer_mode", "center") ?: "center"
-        val installed = activity.packageManager.getLaunchIntentForPackage("com.google.android.apps.maps") != null
-        return MapsNavState(
-            isMapsInstalled = installed,
-            supportsFreeform = hasFreeformSupport(),
-            preferWindowMode = preferMode,
-            googleMapsApiKey = apiKey,
-            homeDestination = home,
-            workDestination = work
-        )
-    }
-
-    fun hasFreeformSupport(): Boolean {
-        val hasFeature = try {
-            activity.packageManager.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
-        } catch (_: Exception) {
-            false
-        }
-        if (hasFeature) return true
-        return try {
-            Settings.Global.getInt(activity.contentResolver, "enable_freeform_support", 0) == 1
-        } catch (_: Exception) {
-            false
-        }
-    }
-
-    fun setPreferredMapsWindowMode(mode: String) {
-        val clean = when (mode) {
-            "split", "fullscreen", "center" -> mode
-            else -> "center"
-        }
-        prefs.edit().putString("maps_prefer_mode", clean).apply()
-        _maps.update { it.copy(preferWindowMode = clean) }
-    }
-
-    private fun showOverlayReturnPill() {
-        val a11y = SplitScreenAccessibilityService.instance
-        if (a11y != null && a11y.showMapsReturnPill()) {
-            return
-        }
-        if (!Settings.canDrawOverlays(activity)) return
-        mainHandler.post {
-            try {
-                hideAppOverlayReturnPillInternal()
-                val wm = activity.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return@post
-                val dp = activity.resources.displayMetrics.density
-                val container = LinearLayout(activity).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = Gravity.CENTER_VERTICAL
-                    setPadding((10 * dp).toInt(), (6 * dp).toInt(), (10 * dp).toInt(), (6 * dp).toInt())
-                    background = GradientDrawable().apply {
-                        setColor(AndroidColor.parseColor("#E60D1722"))
-                        cornerRadius = 24 * dp
-                        setStroke((1.5f * dp).toInt(), AndroidColor.parseColor("#29E3FF"))
-                    }
-                    elevation = 16 * dp
-                }
-                fun pillBtn(label: String, bgHex: String, textHex: String, marginRight: Boolean, onClick: () -> Unit): TextView {
-                    return TextView(activity).apply {
-                        text = label
-                        setTextColor(AndroidColor.parseColor(textHex))
-                        setTextSize(TypedValue.COMPLEX_UNIT_SP, 12.5f)
-                        setPadding((12 * dp).toInt(), (6 * dp).toInt(), (12 * dp).toInt(), (6 * dp).toInt())
-                        background = GradientDrawable().apply {
-                            setColor(AndroidColor.parseColor(bgHex))
-                            cornerRadius = 18 * dp
-                        }
-                        layoutParams = LinearLayout.LayoutParams(
-                            LinearLayout.LayoutParams.WRAP_CONTENT,
-                            LinearLayout.LayoutParams.WRAP_CONTENT
-                        ).apply {
-                            if (marginRight) marginEnd = (6 * dp).toInt()
-                        }
-                        setOnClickListener { onClick() }
-                    }
-                }
-                container.addView(
-                    pillBtn("⌂ กลับโฮม AION V", "#29E3FF", "#002B38", true) {
-                        returnToLauncherHome()
-                    }
-                )
-                container.addView(
-                    pillBtn("✕", "#1B2632", "#A9B8C6", false) {
-                        hideOverlayReturnPill()
-                    }
-                )
-                val lpType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                    WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-                } else {
-                    @Suppress("DEPRECATION")
-                    WindowManager.LayoutParams.TYPE_PHONE
-                }
-                val params = WindowManager.LayoutParams(
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    WindowManager.LayoutParams.WRAP_CONTENT,
-                    lpType,
-                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                        WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                    PixelFormat.TRANSLUCENT
-                ).apply {
-                    gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-                    y = (10 * dp).toInt()
-                }
-                wm.addView(container, params)
-                appOverlayReturnPill = container
-            } catch (_: Exception) {}
-        }
-    }
-
-    fun hideOverlayReturnPill() {
-        SplitScreenAccessibilityService.instance?.hideMapsReturnPill()
-        mainHandler.post { hideAppOverlayReturnPillInternal() }
-    }
-
-    private fun hideAppOverlayReturnPillInternal() {
-        val v = appOverlayReturnPill ?: return
-        appOverlayReturnPill = null
-        try {
-            val wm = activity.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-            wm?.removeViewImmediate(v)
-        } catch (_: Exception) {
-            try {
-                val wm = activity.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
-                wm?.removeView(v)
-            } catch (_: Exception) {}
-        }
-    }
-
-    fun returnToLauncherHome() {
-        hideOverlayReturnPill()
-        _maps.update { it.copy(mapsLaunchedMode = "idle") }
-        try {
-            val intent = Intent(activity, MainActivity::class.java).apply {
-                addFlags(
-                    Intent.FLAG_ACTIVITY_NEW_TASK or
-                        Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or
-                        Intent.FLAG_ACTIVITY_SINGLE_TOP
-                )
-            }
-            activity.startActivity(intent)
-        } catch (_: Exception) {
-            SplitScreenAccessibilityService.instance?.performHomeAction()
-        }
-    }
-
-    private fun initThaiTts() {
-        try {
-            tts = TextToSpeech(activity) { status ->
-                if (status == TextToSpeech.SUCCESS) {
-                    val res = tts?.setLanguage(Locale("th", "TH"))
-                    ttsReady = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED
-                    if (!ttsReady) {
-                        tts?.setLanguage(Locale.US)
-                        ttsReady = true
-                    }
-                }
-            }
-        } catch (_: Exception) {}
-    }
-
-    private fun speakGuidance(text: String) {
-        if (_maps.value.voiceMuted || !ttsReady || text.isBlank()) return
-        try {
-            tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "nav_${System.currentTimeMillis()}")
-        } catch (_: Exception) {}
-    }
-
-    fun toggleMapVoiceMuted() {
-        val next = !_maps.value.voiceMuted
-        _maps.update { it.copy(voiceMuted = next) }
-        showToast(if (next) "ปิดเสียงนำทางแล้ว" else "เปิดเสียงนำทางแล้ว")
-    }
-
-    fun toggleMapEvPins() {
-        val next = !_maps.value.showEvPins
-        _maps.update { it.copy(showEvPins = next) }
-        if (next) {
-            fetchNearbyEvChargers(_maps.value.lat, _maps.value.lng, force = false)
-        }
-    }
-
-    fun toggleMapNorthUp() {
-        _maps.update { it.copy(northUp = !it.northUp) }
-    }
-
-    fun onMapUserPanned() {
-        _maps.update { it.copy(followCar = false) }
-    }
-
-    fun recenterMap() {
-        _maps.update {
-            it.copy(
-                followCar = true,
-                mapCommand = "recenter",
-                mapCommandSeq = it.mapCommandSeq + 1
-            )
-        }
-    }
-
-    fun sendMapZoom(delta: Float) {
-        _maps.update {
-            it.copy(
-                mapCommand = if (delta >= 0) "zoom_in" else "zoom_out",
-                mapCommandSeq = it.mapCommandSeq + 1
-            )
-        }
-    }
-
-    fun clearMapSearchResults() {
-        _maps.update { it.copy(searchResults = emptyList(), searching = false) }
-    }
-
-    private fun computeArrivalSoc(remainKm: Double): Int {
-        val v = _vehicle.value
-        val cons = v.consumptionKwh100.coerceIn(8.0, 35.0)
-        val packKwh = 75.3
-        val usedPct = ((remainKm * cons) / 100.0) / packKwh * 100.0
-        return (v.socPct - usedPct).roundToInt().coerceIn(0, 100)
-    }
-
-    private fun formatDistTh(meters: Double): String {
-        return if (meters >= 1000.0) {
-            String.format(Locale.US, "%.1f กม.", meters / 1000.0)
-        } else {
-            val rounded = ((meters / 10.0).roundToInt() * 10).coerceAtLeast(0)
-            "$rounded ม."
-        }
-    }
-
-    private fun formatEtaTime(durationSec: Double): String {
-        val cal = Calendar.getInstance()
-        cal.add(Calendar.SECOND, durationSec.roundToInt().coerceAtLeast(0))
-        return SimpleDateFormat("HH:mm", Locale.getDefault()).format(cal.time)
-    }
-
-    private fun parseLatLngPair(raw: String): Pair<Double, Double>? {
-        val m = Regex("""^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$""").matchEntire(raw) ?: return null
-        val lat = m.groupValues[1].toDoubleOrNull() ?: return null
-        val lng = m.groupValues[2].toDoubleOrNull() ?: return null
-        return if (lat in -90.0..90.0 && lng in -180.0..180.0) lat to lng else null
-    }
-
-    fun searchPlacesInPane(query: String, autoStartFirst: Boolean = false) {
-        val q = query.trim()
-        if (q.isEmpty()) {
-            _maps.update { it.copy(searchResults = emptyList(), searching = false) }
-            return
-        }
-        parseLatLngPair(q)?.let { (lat, lng) ->
-            if (autoStartFirst) {
-                startInPaneNavigation(lat, lng, q)
-            } else {
-                _maps.update {
-                    it.copy(
-                        searchResults = listOf(MapPlaceCandidate("พิกัดที่ระบุ", String.format(Locale.US, "%.5f, %.5f", lat, lng), lat, lng)),
-                        searching = false
-                    )
-                }
-            }
-            return
-        }
-
-        _maps.update { it.copy(searching = true) }
-        val apiKey = _maps.value.googleMapsApiKey.trim()
-        val curLat = _maps.value.lat
-        val curLng = _maps.value.lng
-
-        scope.launch(Dispatchers.IO) {
-            val found = ArrayList<MapPlaceCandidate>()
-            try {
-                if (apiKey.isNotBlank()) {
-                    val enc = Uri.encode(q)
-                    val urlStr = "https://maps.googleapis.com/maps/api/geocode/json?address=$enc&language=th&region=th&key=${Uri.encode(apiKey)}"
-                    val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 9000; readTimeout = 9000
-                    }
-                    try {
-                        val txt = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                        val obj = JSONObject(txt)
-                        val arr = obj.optJSONArray("results")
-                        if (arr != null) {
-                            for (i in 0 until minOf(5, arr.length())) {
-                                val item = arr.getJSONObject(i)
-                                val loc = item.optJSONObject("geometry")?.optJSONObject("location") ?: continue
-                                val addr = item.optString("formatted_address", q)
-                                val shortName = addr.substringBefore(",").trim().ifBlank { q }
-                                found.add(MapPlaceCandidate(shortName, addr, loc.optDouble("lat"), loc.optDouble("lng")))
-                            }
-                        }
-                    } finally {
-                        conn.disconnect()
-                    }
-                }
-                if (found.isEmpty()) {
-                    val enc = Uri.encode(q)
-                    val viewBox = String.format(
-                        Locale.US,
-                        "&viewbox=%.3f,%.3f,%.3f,%.3f",
-                        curLng - 0.8, curLat + 0.8, curLng + 0.8, curLat - 0.8
-                    )
-                    val urlStr = "https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=th&q=$enc$viewBox"
-                    val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 9000; readTimeout = 9000
-                        setRequestProperty("User-Agent", "AionVCockpitLauncher/2.2.0 (Android AI Box)")
-                    }
-                    try {
-                        val txt = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                        val arr = JSONArray(txt)
-                        for (i in 0 until arr.length()) {
-                            val item = arr.getJSONObject(i)
-                            val lat = item.optString("lat").toDoubleOrNull() ?: continue
-                            val lng = item.optString("lon").toDoubleOrNull() ?: continue
-                            val display = item.optString("display_name", q)
-                            val name = item.optString("name", "").ifBlank { display.substringBefore(",") }
-                            found.add(MapPlaceCandidate(name, display, lat, lng))
-                        }
-                    } finally {
-                        conn.disconnect()
-                    }
-                }
-            } catch (_: Exception) {}
-
-            if (found.isEmpty()) {
-                _maps.update { it.copy(searching = false, searchResults = emptyList()) }
-                showToast("ไม่พบสถานที่ \"$q\" — ลองระบุคำค้นให้ชัดขึ้นหรือเปิด Google Maps เต็มจอ")
-            } else if (autoStartFirst) {
-                val first = found.first()
-                _maps.update { it.copy(searching = false, searchResults = emptyList()) }
-                startInPaneNavigation(first.lat, first.lng, first.name)
-            } else {
-                _maps.update { it.copy(searching = false, searchResults = found) }
-            }
-        }
-    }
-
-    fun startInPaneNavigation(destLat: Double, destLng: Double, destName: String) {
-        val startLat = _maps.value.lat
-        val startLng = _maps.value.lng
-        val apiKey = _maps.value.googleMapsApiKey.trim()
-        _maps.update {
-            it.copy(
-                routeLoading = true,
-                searchResults = emptyList(),
-                destName = destName.ifBlank { "ปลายทาง" },
-                destLat = destLat,
-                destLng = destLng
-            )
-        }
-        scope.launch(Dispatchers.IO) {
-            var routeCoords = ArrayList<Pair<Double, Double>>()
-            var steps = ArrayList<NavRouteStep>()
-            var totalDistM = 0.0
-            var totalDurS = 0.0
-
-            try {
-                if (apiKey.isNotBlank()) {
-                    val urlStr = String.format(
-                        Locale.US,
-                        "https://maps.googleapis.com/maps/api/directions/json?origin=%.6f,%.6f&destination=%.6f,%.6f&language=th&mode=driving&key=%s",
-                        startLat, startLng, destLat, destLng, Uri.encode(apiKey)
-                    )
-                    val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 10000; readTimeout = 10000
-                    }
-                    try {
-                        val txt = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                        val obj = JSONObject(txt)
-                        val route = obj.optJSONArray("routes")?.optJSONObject(0)
-                        val leg = route?.optJSONArray("legs")?.optJSONObject(0)
-                        if (route != null && leg != null) {
-                            totalDistM = leg.optJSONObject("distance")?.optDouble("value", 0.0) ?: 0.0
-                            totalDurS = leg.optJSONObject("duration")?.optDouble("value", 0.0) ?: 0.0
-                            val poly = route.optJSONObject("overview_polyline")?.optString("points", "") ?: ""
-                            routeCoords = decodeGooglePolyline(poly)
-                            val stArr = leg.optJSONArray("steps")
-                            if (stArr != null) {
-                                for (i in 0 until stArr.length()) {
-                                    val s = stArr.getJSONObject(i)
-                                    val htmlInstr = s.optString("html_instructions", "").replace(Regex("<[^>]+>"), " ").trim()
-                                    val man = s.optString("maneuver", "")
-                                    val dM = s.optJSONObject("distance")?.optDouble("value", 0.0) ?: 0.0
-                                    val sl = s.optJSONObject("start_location")
-                                    steps.add(
-                                        NavRouteStep(
-                                            instructionTh = htmlInstr.ifBlank { "ตรงไป" },
-                                            maneuverArrow = arrowFromManeuver(man),
-                                            roadName = htmlInstr.take(40),
-                                            distanceMeters = dM,
-                                            lat = sl?.optDouble("lat", startLat) ?: startLat,
-                                            lng = sl?.optDouble("lng", startLng) ?: startLng
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    } finally {
-                        conn.disconnect()
-                    }
-                }
-
-                if (routeCoords.size < 2) {
-                    val urlStr = String.format(
-                        Locale.US,
-                        "https://router.project-osrm.org/route/v1/driving/%.6f,%.6f;%.6f,%.6f?overview=full&geometries=geojson&steps=true",
-                        startLng, startLat, destLng, destLat
-                    )
-                    val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 10000; readTimeout = 10000
-                        setRequestProperty("User-Agent", "AionVCockpitLauncher/2.3.1")
-                    }
-                    try {
-                        val txt = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                        val obj = JSONObject(txt)
-                        val route = obj.optJSONArray("routes")?.optJSONObject(0)
-                        if (route != null) {
-                            totalDistM = route.optDouble("distance", 0.0)
-                            totalDurS = route.optDouble("duration", 0.0)
-                            val coords = route.optJSONObject("geometry")?.optJSONArray("coordinates")
-                            if (coords != null) {
-                                for (i in 0 until coords.length()) {
-                                    val pt = coords.getJSONArray(i)
-                                    routeCoords.add(pt.getDouble(1) to pt.getDouble(0))
-                                }
-                            }
-                            val osrmSteps = route.optJSONArray("legs")?.optJSONObject(0)?.optJSONArray("steps")
-                            if (osrmSteps != null) {
-                                for (i in 0 until osrmSteps.length()) {
-                                    val s = osrmSteps.getJSONObject(i)
-                                    val manObj = s.optJSONObject("maneuver")
-                                    val mType = manObj?.optString("type", "") ?: ""
-                                    val mMod = manObj?.optString("modifier", "") ?: ""
-                                    val locArr = manObj?.optJSONArray("location")
-                                    val road = s.optString("name", "").ifBlank { s.optString("ref", "") }
-                                    val dist = s.optDouble("distance", 0.0)
-                                    val (arrow, instr) = thaiOsrmManeuver(mType, mMod, road)
-                                    steps.add(
-                                        NavRouteStep(
-                                            instructionTh = instr,
-                                            maneuverArrow = arrow,
-                                            roadName = road.ifBlank { instr },
-                                            distanceMeters = dist,
-                                            lat = if (locArr != null && locArr.length() >= 2) locArr.getDouble(1) else startLat,
-                                            lng = if (locArr != null && locArr.length() >= 2) locArr.getDouble(0) else startLng
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                    } finally {
-                        conn.disconnect()
-                    }
-                }
-            } catch (_: Exception) {}
-
-            if (routeCoords.size < 2) {
-                _maps.update { it.copy(routeLoading = false) }
-                showToast("คำนวณเส้นทางไม่สำเร็จ — ตรวจสอบอินเทอร์เน็ตหรือกดเปิด Google Maps เต็มจอ")
-                return@launch
-            }
-
-            val ptsJson = JSONArray().apply {
-                routeCoords.forEach { (la, ln) ->
-                    put(JSONArray().apply { put(la); put(ln) })
-                }
-            }.toString()
-            val remainKm = totalDistM / 1000.0
-            val remainMin = (totalDurS / 60.0).roundToInt().coerceAtLeast(1)
-            val etaStr = formatEtaTime(totalDurS)
-            val arrivalSoc = computeArrivalSoc(remainKm)
-            val firstStep = steps.firstOrNull()
-
-            cachedRouteCoords = routeCoords
-            activeRouteSteps = steps
-            activeStepIdx = 0
-            lastSpokenStepIdx = -1
-            mockRouteCursor = 0
-
-            _maps.update { cur ->
-                cur.copy(
-                    routeActive = true,
-                    routeLoading = false,
-                    routeRemainKm = remainKm,
-                    routeRemainMin = remainMin,
-                    routeEtaTime = etaStr,
-                    arrivalSocPct = arrivalSoc,
-                    nextArrow = firstStep?.maneuverArrow ?: "↑",
-                    nextDistText = formatDistTh(firstStep?.distanceMeters ?: totalDistM),
-                    nextRoadText = firstStep?.roadName ?: destName,
-                    routePointsJson = ptsJson,
-                    routeSeq = cur.routeSeq + 1,
-                    followCar = true
-                )
-            }
-            speakGuidance("เริ่มนำทางไป ${destName} ระยะทาง ${String.format(Locale.US, "%.1f", remainKm)} กิโลเมตร")
-            lastSpokenStepIdx = 0
-        }
-    }
-
-    fun cancelInPaneNavigation() {
-        activeRouteSteps = emptyList()
-        cachedRouteCoords = emptyList()
-        activeStepIdx = 0
-        lastSpokenStepIdx = -1
-        _maps.update { cur ->
-            cur.copy(
-                routeActive = false,
-                routeLoading = false,
-                destName = "",
-                routePointsJson = "[]",
-                routeSeq = cur.routeSeq + 1,
-                nextDistText = "",
-                nextRoadText = "",
-                arrivalSocPct = null,
-                followCar = true
-            )
-        }
-        showToast("ยกเลิกเส้นทางนำทางแล้ว")
-    }
-
-    fun fetchNearbyEvChargers(lat: Double, lng: Double, force: Boolean = false) {
-        if (!force && cachedEvPins.isNotEmpty()) {
-            val moved = distanceMeters(lat, lng, lastEvFetchLat, lastEvFetchLng)
-            if (moved < 2500.0) return
-        }
-        lastEvFetchLat = lat
-        lastEvFetchLng = lng
-        scope.launch(Dispatchers.IO) {
-            val pins = ArrayList<EvStationPin>()
-            try {
-                val query = "[out:json][timeout:10];node[\"amenity\"=\"charging_station\"](around:6000,$lat,$lng);out 20;"
-                val urlStr = "https://overpass-api.de/api/interpreter?data=${Uri.encode(query)}"
-                val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 9000; readTimeout = 9000
-                    setRequestProperty("User-Agent", "AionVCockpitLauncher/2.3.1")
-                }
-                try {
-                    val txt = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                    val elems = JSONObject(txt).optJSONArray("elements")
-                    if (elems != null) {
-                        for (i in 0 until elems.length()) {
-                            val el = elems.getJSONObject(i)
-                            val la = el.optDouble("lat", Double.NaN)
-                            val ln = el.optDouble("lon", Double.NaN)
-                            if (!la.isFinite() || !ln.isFinite()) continue
-                            val tags = el.optJSONObject("tags")
-                            val name = tags?.optString("name", "")?.ifBlank {
-                                tags.optString("operator", "")
-                            }?.ifBlank { "สถานีชาร์จ EV" } ?: "สถานีชาร์จ EV"
-                            pins.add(EvStationPin(name, la, ln))
-                        }
-                    }
-                } finally {
-                    conn.disconnect()
-                }
-            } catch (_: Exception) {}
-
-            if (pins.isEmpty()) {
-                // Curated fallback pins near Bangkok center so UI shows EV pins even if Overpass times out
-                if (lat in 13.5..14.0 && lng in 100.3..100.8) {
-                    pins.add(EvStationPin("PTT EV Station PluZ", lat + 0.008, lng + 0.006))
-                    pins.add(EvStationPin("EA Anywhere Central", lat - 0.006, lng + 0.009))
-                    pins.add(EvStationPin("MG / EVolt SuperCharge", lat + 0.005, lng - 0.008))
-                }
-            }
-            cachedEvPins = pins
-            val json = JSONArray().apply {
-                pins.forEach { p ->
-                    put(JSONObject().apply {
-                        put("name", p.name)
-                        put("lat", p.lat)
-                        put("lng", p.lng)
-                    })
-                }
-            }.toString()
-            _maps.update { it.copy(evPinsJson = json) }
-        }
-    }
-
-    fun showNearbyEvChargersList() {
-        val m = _maps.value
-        val cur = cachedEvPins
-        if (cur.isEmpty()) {
-            fetchNearbyEvChargers(m.lat, m.lng, force = true)
-            showToast("กำลังค้นหาสถานีชาร์จ EV ใกล้รถ...")
-            return
-        }
-        val sorted = cur.sortedBy { distanceMeters(m.lat, m.lng, it.lat, it.lng) }.take(5)
-        val candidates = sorted.map {
-            val dKm = distanceMeters(m.lat, m.lng, it.lat, it.lng) / 1000.0
-            MapPlaceCandidate(it.name, String.format(Locale.US, "ห่างประมาณ %.1f กม.", dKm), it.lat, it.lng)
-        }
-        _maps.update { it.copy(searchResults = candidates, showEvPins = true) }
-    }
-
-    private fun updateLiveRouteProgress(curLat: Double, curLng: Double) {
-        if (!_maps.value.routeActive || activeRouteSteps.isEmpty()) return
-        val step = activeRouteSteps.getOrNull(activeStepIdx) ?: return
-        val distToStep = distanceMeters(curLat, curLng, step.lat, step.lng)
-        if (distToStep < 38.0 && activeStepIdx < activeRouteSteps.lastIndex) {
-            activeStepIdx++
-            val next = activeRouteSteps[activeStepIdx]
-            if (lastSpokenStepIdx != activeStepIdx) {
-                lastSpokenStepIdx = activeStepIdx
-                speakGuidance(next.instructionTh)
-            }
-        }
-        val curStep = activeRouteSteps[activeStepIdx]
-        val remDistM = distanceMeters(curLat, curLng, _maps.value.destLat, _maps.value.destLng)
-        val remKm = remDistM / 1000.0
-        val avgMps = (_maps.value.speedKmh / 3.6).coerceAtLeast(8.5)
-        val remDurS = remDistM / avgMps
-        _maps.update {
-            it.copy(
-                nextArrow = curStep.maneuverArrow,
-                nextDistText = formatDistTh(distanceMeters(curLat, curLng, curStep.lat, curStep.lng)),
-                nextRoadText = curStep.roadName,
-                routeRemainKm = remKm,
-                routeRemainMin = (remDurS / 60.0).roundToInt().coerceAtLeast(1),
-                routeEtaTime = formatEtaTime(remDurS),
-                arrivalSocPct = computeArrivalSoc(remKm)
-            )
-        }
-    }
-
-    private fun distanceMeters(lat1: Double, lng1: Double, lat2: Double, lng2: Double): Double {
-        val out = FloatArray(1)
-        Location.distanceBetween(lat1, lng1, lat2, lng2, out)
-        return out[0].toDouble()
-    }
-
-    private fun arrowFromManeuver(m: String): String = when {
-        m.contains("uturn") -> "↺"
-        m.contains("left") && m.contains("slight") -> "↖"
-        m.contains("right") && m.contains("slight") -> "↗"
-        m.contains("left") -> "↰"
-        m.contains("right") -> "↱"
-        else -> "↑"
-    }
-
-    private fun thaiOsrmManeuver(type: String, mod: String, road: String): Pair<String, String> {
-        val r = if (road.isNotBlank()) "เข้าสู่ $road" else ""
-        return when (type) {
-            "arrive" -> "🏁" to "ถึงจุดหมายปลายทางแล้ว"
-            "depart" -> "↑" to (if (road.isNotBlank()) "เริ่มขับไปตาม $road" else "เริ่มออกเดินทาง")
-            "turn", "end of road", "fork", "ramp" -> when {
-                mod.contains("uturn") -> "↺" to "กลับรถ $r".trim()
-                mod.contains("slight left") -> "↖" to "เบี่ยงซ้าย $r".trim()
-                mod.contains("slight right") -> "↗" to "เบี่ยงขวา $r".trim()
-                mod.contains("left") -> "↰" to "เลี้ยวซ้าย $r".trim()
-                mod.contains("right") -> "↱" to "เลี้ยวขวา $r".trim()
-                else -> "↑" to (if (road.isNotBlank()) "ตรงไปตาม $road" else "ตรงไป")
-            }
-            "roundabout" -> "⟳" to "เข้าวงเวียน $r".trim()
-            else -> "↑" to (if (road.isNotBlank()) "ตรงไปตาม $road" else "ตรงไป")
-        }
-    }
-
-    private fun decodeGooglePolyline(encoded: String): ArrayList<Pair<Double, Double>> {
-        val poly = ArrayList<Pair<Double, Double>>()
-        var index = 0
-        val len = encoded.length
-        var lat = 0
-        var lng = 0
-        while (index < len) {
-            var b: Int; var shift = 0; var result = 0
-            do {
-                b = encoded[index++].code - 63
-                result = result or ((b and 0x1f) shl shift)
-                shift += 5
-            } while (b >= 0x20 && index < len)
-            lat += if ((result and 1) != 0) (result shr 1).inv() else result shr 1
-            shift = 0; result = 0
-            do {
-                b = encoded[index++].code - 63
-                result = result or ((b and 0x1f) shl shift)
-                shift += 5
-            } while (b >= 0x20 && index < len)
-            lng += if ((result and 1) != 0) (result shr 1).inv() else result shr 1
-            poly.add((lat / 1E5) to (lng / 1E5))
-        }
-        return poly
-    }
-
-    private fun refreshMapsInstalled() {
-        val installed = activity.packageManager.getLaunchIntentForPackage("com.google.android.apps.maps") != null
-        _maps.update { it.copy(isMapsInstalled = installed) }
-    }
-
-    fun onMapsNavChangedFromService(jsonStr: String) {
-        scope.launch {
-            try {
-                val o = JSONObject(jsonStr)
-                _maps.update {
-                    it.copy(
-                        navActive = o.optBoolean("active", false),
-                        navTitle = o.optString("title", ""),
-                        navText = o.optString("text", ""),
-                        navEta = o.optString("eta", "")
-                    )
-                }
-            } catch (_: Exception) {}
-        }
-    }
-
-    fun updateMapSearchQuery(q: String) {
-        _maps.update { it.copy(searchQuery = q) }
-    }
-
-    fun saveHomeWorkLocations(homeDest: String, workDest: String, googleMapsApiKey: String = _maps.value.googleMapsApiKey) {
-        val h = homeDest.trim()
-        val w = workDest.trim()
-        val key = googleMapsApiKey.trim()
-        prefs.edit()
-            .putString("nav_home_dest", h)
-            .putString("nav_work_dest", w)
-            .putString("google_maps_api_key", key)
-            .apply()
-        _maps.update { it.copy(homeDestination = h, workDestination = w, googleMapsApiKey = key) }
-        showToast("บันทึกการตั้งค่าแผนที่แล้ว")
-    }
-
-    fun navigateQuickShortcut(type: String, windowedBounds: Rect? = null) {
-        val m = _maps.value
-        when (type) {
-            "home" -> {
-                if (m.homeDestination.isBlank()) {
-                    showToast("ยังไม่ได้ตั้งค่าที่อยู่บ้าน — เปิดหน้าตั้งค่าให้แล้ว")
-                    openDialog(ActiveDialog.HOME_WORK_CONFIG)
-                } else {
-                    launchMapsByPreferredMode(m.homeDestination, navigate = true, bounds = windowedBounds)
-                }
-            }
-            "work" -> {
-                if (m.workDestination.isBlank()) {
-                    showToast("ยังไม่ได้ตั้งค่าที่อยู่ที่ทำงาน — เปิดหน้าตั้งค่าให้แล้ว")
-                    openDialog(ActiveDialog.HOME_WORK_CONFIG)
-                } else {
-                    launchMapsByPreferredMode(m.workDestination, navigate = true, bounds = windowedBounds)
-                }
-            }
-            "ev" -> {
-                launchMapsByPreferredMode("สถานีชาร์จรถยนต์ไฟฟ้า EV charging station", navigate = false, bounds = windowedBounds)
-            }
-        }
-    }
-
-    private fun launchMapsByPreferredMode(query: String, navigate: Boolean, bounds: Rect?) {
-        when (_maps.value.preferWindowMode) {
-            "split" -> launchMapsSplitScreen(query, navigate)
-            "fullscreen" -> launchMapsFullscreen(query, navigate)
-            else -> if (bounds != null) launchMapsWindowed(bounds, query, navigate) else launchMapsFullscreen(query, navigate)
-        }
-    }
-
-    private fun buildMapsIntent(query: String, navigate: Boolean): Intent? {
-        val pm = activity.packageManager
-        val q = query.trim()
-        val hasMaps = pm.getLaunchIntentForPackage("com.google.android.apps.maps") != null
-        if (q.isNotEmpty()) {
-            val uriStr = if (navigate) "google.navigation:q=${Uri.encode(q)}&mode=d" else "geo:0,0?q=${Uri.encode(q)}"
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uriStr)).apply {
-                if (hasMaps) setPackage("com.google.android.apps.maps")
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            if (intent.resolveActivity(pm) != null) return intent
-        }
-        val base = pm.getLaunchIntentForPackage("com.google.android.apps.maps")
-            ?: if (q.isNotEmpty()) Intent(Intent.ACTION_VIEW, Uri.parse("https://maps.google.com/?q=${Uri.encode(q)}")) else null
-        base?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        return base
-    }
-
-    fun launchMapsFullscreen(query: String = _maps.value.searchQuery, navigate: Boolean = false) {
-        val intent = buildMapsIntent(query, navigate)
-        if (intent == null) {
-            showToast("ไม่พบแอป Google Maps บนกล่อง AI Box")
-            return
-        }
-        try {
-            val opts = ActivityOptions.makeBasic()
-            try {
-                val m = ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
-                m.invoke(opts, 1) // WINDOWING_MODE_FULLSCREEN
-            } catch (_: Exception) {}
-            activity.startActivity(intent, opts.toBundle())
-            _maps.update { it.copy(mapsLaunchedMode = "fullscreen") }
-            showOverlayReturnPill()
-            showToast(if (query.isNotBlank()) "เปิด Google Maps จริงเต็มจอ: \"$query\"" else "เปิดแอป Google Maps จริงเต็มจอแล้ว")
-        } catch (e: Exception) {
-            showToast("เปิด Google Maps ไม่สำเร็จ: ${e.message}")
-        }
-    }
-
-    fun launchMapsWindowed(bounds: Rect, query: String = _maps.value.searchQuery, navigate: Boolean = false) {
-        val intent = buildMapsIntent(query, navigate)
-        if (intent == null) {
-            showToast("ไม่พบแอป Google Maps บนกล่อง AI Box")
-            return
-        }
-        val freeform = hasFreeformSupport()
-        _maps.update { it.copy(supportsFreeform = freeform) }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && freeform) {
-            try {
-                val loc = IntArray(2)
-                activity.window.decorView.getLocationOnScreen(loc)
-                val screenRect = Rect(
-                    bounds.left + loc[0],
-                    bounds.top + loc[1],
-                    bounds.right + loc[0],
-                    bounds.bottom + loc[1]
-                )
-                intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
-                val opts = ActivityOptions.makeBasic().setLaunchBounds(screenRect)
-                try {
-                    val m = ActivityOptions::class.java.getMethod("setLaunchWindowingMode", Int::class.javaPrimitiveType)
-                    m.invoke(opts, 5) // WINDOWING_MODE_FREEFORM
-                } catch (_: Exception) {}
-                activity.startActivity(intent, opts.toBundle())
-                _maps.update { it.copy(mapsLaunchedMode = "freeform") }
-                showOverlayReturnPill()
-                showToast("เปิด Google Maps จริงในกรอบกลาง (แตะปุ่มลอยด้านบนเพื่อกลับโฮม)")
-                return
-            } catch (_: Exception) {}
-        }
-        // Clean fallback when AI Box firmware blocks Freeform windowing
-        if (SplitScreenAccessibilityService.instance != null) {
-            launchMapsSplitScreen(query, navigate)
-        } else {
-            launchMapsFullscreen(query, navigate)
-        }
-    }
-
-    fun launchMapsSplitScreen(query: String = _maps.value.searchQuery, navigate: Boolean = false) {
-        val intent = buildMapsIntent(query, navigate)
-        if (intent == null) {
-            showToast("ไม่พบแอป Google Maps บนกล่อง AI Box")
-            return
-        }
-        val a11y = SplitScreenAccessibilityService.instance
-        if (a11y != null) {
-            a11y.triggerSplitDock()
-            mainHandler.postDelayed({
-                try {
-                    intent.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT)
-                    activity.startActivity(intent)
-                    _maps.update { it.copy(mapsLaunchedMode = "split") }
-                    showOverlayReturnPill()
-                    showToast("เปิด Google Maps จริงแบบแบ่งจอคู่แล้ว")
-                } catch (e: Exception) {
-                    showToast("เปิดแบ่งจอไม่สำเร็จ — ลองเต็มจอ: ${e.message}")
-                }
-            }, 180L)
-        } else {
-            showToast("ยังไม่เปิดสิทธิ์ Accessibility — เปิด Google Maps เต็มจอแทน")
-            launchMapsFullscreen(query, navigate)
-        }
-    }
-
     // ==================== GPS Speed & Trip A / Trip B ====================
 
     @SuppressLint("MissingPermission")
@@ -1822,12 +911,12 @@ class CockpitController(
         val lm = activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
         val listener = object : LocationListener {
             override fun onLocationChanged(loc: Location) {
-                if (_maps.value.mockDriveActive) return
+                if (_gps.value.mockDriveActive) return
                 val prev = lastGpsLocation
                 lastGpsLocation = loc
                 val kmh = if (loc.hasSpeed()) (loc.speed * 3.6f).coerceAtLeast(0f) else 0f
-                val heading = if (loc.hasBearing()) loc.bearing else _maps.value.headingDeg
-                _maps.update {
+                val heading = if (loc.hasBearing()) loc.bearing else _gps.value.headingDeg
+                _gps.update {
                     it.copy(
                         lat = loc.latitude,
                         lng = loc.longitude,
@@ -1835,9 +924,6 @@ class CockpitController(
                         speedKmh = kmh,
                         headingDeg = heading
                     )
-                }
-                if (_maps.value.routeActive) {
-                    updateLiveRouteProgress(loc.latitude, loc.longitude)
                 }
                 if (prev != null) {
                     val distMeters = prev.distanceTo(loc)
@@ -1859,7 +945,7 @@ class CockpitController(
                 lm.requestLocationUpdates(LocationManager.NETWORK_PROVIDER, 5000L, 15f, listener, Looper.getMainLooper())
             }
             lm.getLastKnownLocation(LocationManager.GPS_PROVIDER)?.let { last ->
-                _maps.update { it.copy(lat = last.latitude, lng = last.longitude, hasGps = true) }
+                _gps.update { it.copy(lat = last.latitude, lng = last.longitude, hasGps = true) }
                 fetchWeatherAsync(last.latitude, last.longitude, "พิกัดรถ")
             }
         } catch (_: Exception) {}
@@ -1875,8 +961,8 @@ class CockpitController(
     }
 
     fun toggleMockDrive() {
-        val next = !_maps.value.mockDriveActive
-        _maps.update { it.copy(mockDriveActive = next) }
+        val next = !_gps.value.mockDriveActive
+        _gps.update { it.copy(mockDriveActive = next) }
         mockDriveJob?.cancel()
         if (next) {
             showToast("เริ่มจำลองการขับขี่ (ทดสอบความเร็ว GPS & Trip A/B)")
@@ -1887,25 +973,11 @@ class CockpitController(
                     val speed = (68.0 + sin(phase) * 28.0 + cos(phase * 1.9) * 9.0).coerceIn(0.0, 125.0)
                     val deltaKm = (speed / 3600.0) * 0.5
                     val eff = (13.4 + (speed / 120.0) * 3.1)
-                    if (cachedRouteCoords.size > 1) {
-                        mockRouteCursor = (mockRouteCursor + 1).coerceAtMost(cachedRouteCoords.lastIndex)
-                        val (rLat, rLng) = cachedRouteCoords[mockRouteCursor]
-                        _maps.update {
-                            it.copy(
-                                lat = rLat,
-                                lng = rLng,
-                                speedKmh = speed.toFloat(),
-                                headingDeg = ((it.headingDeg + 1.8f) % 360f)
-                            )
-                        }
-                        updateLiveRouteProgress(rLat, rLng)
-                    } else {
-                        _maps.update {
-                            it.copy(
-                                speedKmh = speed.toFloat(),
-                                headingDeg = ((it.headingDeg + 1.8f) % 360f)
-                            )
-                        }
+                    _gps.update {
+                        it.copy(
+                            speedKmh = speed.toFloat(),
+                            headingDeg = ((it.headingDeg + 1.8f) % 360f)
+                        )
                     }
                     _vehicle.update { it.copy(consumptionKwh100 = (eff * 10).roundToInt() / 10.0) }
                     accumulateTrip(deltaKm, 1L, speed.roundToInt())
@@ -1913,7 +985,7 @@ class CockpitController(
                 }
             }
         } else {
-            _maps.update { it.copy(speedKmh = 0f) }
+            _gps.update { it.copy(speedKmh = 0f) }
             persistTripSlots()
             showToast("หยุดจำลองการขับขี่แล้ว")
         }
@@ -2298,20 +1370,6 @@ class CockpitController(
         }
     }
 
-    private fun matchColorCodeFromApi(apiColor: String): String? {
-        val c = apiColor.trim().lowercase(Locale.US)
-        if (c.isEmpty()) return null
-        return when {
-            c.contains("orange") || c.contains("ส้ม") -> "VOLCANO_ORANGE"
-            c.contains("grey") || c.contains("gray") || c.contains("เทา") -> "ICELAND_GREY"
-            c.contains("sand") || c.contains("gold") || c.contains("beige") || c.contains("ทราย") -> "SAHARA_SAND"
-            c.contains("silver") || c.contains("เงิน") -> "AURORA_SILVER"
-            c.contains("white") || c.contains("ขาว") -> "ALPINE_WHITE"
-            c.contains("black") || c.contains("ดำ") -> "ONYX_BLACK"
-            else -> null
-        }
-    }
-
     fun updateGacRegion(region: String) {
         val cfg = gacClient.getRegionInfo(region)
         _gacAuth.update {
@@ -2493,17 +1551,12 @@ class CockpitController(
     fun selectGacVehicle(vin: String) {
         gacClient.selectVin(vin)
         val picked = _gacAuth.value.vehicles.firstOrNull { it.vin == vin }
-        val matchedColor = picked?.color?.let { matchColorCodeFromApi(it) }
         _gacAuth.update { it.copy(activeVin = vin) }
         _vehicle.update { cur ->
             cur.copy(
                 vin = vin,
-                modelName = picked?.model?.takeIf { it.isNotBlank() } ?: cur.modelName,
-                colorCode = matchedColor ?: cur.colorCode
+                modelName = picked?.model?.takeIf { it.isNotBlank() } ?: cur.modelName
             )
-        }
-        if (matchedColor != null) {
-            prefs.edit().putString("vehicle_color_code", matchedColor).apply()
         }
         fetchGacVehicleStatusNow()
     }
@@ -2547,19 +1600,34 @@ class CockpitController(
                         tempC = if (t.has("tempC")) t.optInt("tempC", old.tempC) else old.tempC
                     )
                 }
+                val doorsObj = s.optJSONObject("doors")
+                val anyDoor = doorsObj != null && (
+                    doorsObj.optBoolean("fl", false) ||
+                        doorsObj.optBoolean("fr", false) ||
+                        doorsObj.optBoolean("rl", false) ||
+                        doorsObj.optBoolean("rr", false)
+                    )
+                val trunkOpen = doorsObj?.optBoolean("trunk", false) ?: false
                 _vehicle.update { cur ->
                     cur.copy(
                         vin = s.optString("vin", cur.vin),
                         socPct = if (s.has("soc")) s.optDouble("soc", cur.socPct) else cur.socPct,
                         rangeKm = if (s.has("rangeKm")) s.optInt("rangeKm", cur.rangeKm) else cur.rangeKm,
                         isCharging = if (s.has("isCharging")) s.optBoolean("isCharging", cur.isCharging) else cur.isCharging,
+                        pluggedIn = if (s.has("pluggedIn")) s.optBoolean("pluggedIn", cur.pluggedIn) else cur.pluggedIn,
                         chargePowerKw = if (s.has("chargePowerKw")) s.optDouble("chargePowerKw", cur.chargePowerKw) else cur.chargePowerKw,
+                        chargeRemainMin = if (s.has("chargeRemainMin")) s.optInt("chargeRemainMin", cur.chargeRemainMin) else cur.chargeRemainMin,
+                        hvVoltage = if (s.has("hvVoltage")) s.optDouble("hvVoltage", cur.hvVoltage) else cur.hvVoltage,
                         odometerKm = if (s.has("odometerKm")) s.optLong("odometerKm", cur.odometerKm) else cur.odometerKm,
                         consumptionKwh100 = if (s.has("consumptionKwh100")) s.optDouble("consumptionKwh100", cur.consumptionKwh100) else cur.consumptionKwh100,
                         aux12v = if (s.has("auxVoltage")) s.optDouble("auxVoltage", cur.aux12v) else cur.aux12v,
                         batteryTempC = if (s.has("batteryTempC")) s.optDouble("batteryTempC", cur.batteryTempC) else cur.batteryTempC,
                         outsideTempC = if (s.has("outsideTempC")) s.optDouble("outsideTempC", cur.outsideTempC) else cur.outsideTempC,
                         cabinTempC = if (s.has("cabinTempC")) s.optDouble("cabinTempC", cur.cabinTempC) else cur.cabinTempC,
+                        isLocked = if (s.has("isLocked")) s.optBoolean("isLocked", cur.isLocked) else cur.isLocked,
+                        anyDoorOpen = anyDoor,
+                        trunkOpen = trunkOpen,
+                        acOn = if (s.has("acOn")) s.optBoolean("acOn", cur.acOn) else cur.acOn,
                         fl = parseTire("fl", cur.fl),
                         fr = parseTire("fr", cur.fr),
                         rl = parseTire("rl", cur.rl),
@@ -2696,7 +1764,7 @@ class CockpitController(
 
     fun triggerMockGitUpdate() {
         val cur = _updater.value.currentVersion
-        val next = "2.4.0"
+        val next = "2.5.0"
         _updater.update {
             it.copy(
                 status = "update_available",

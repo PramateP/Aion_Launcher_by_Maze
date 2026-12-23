@@ -1,7 +1,7 @@
 {
-  "versionName": "2.3.1",
-  "versionCode": 13,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.3.1.apk",
-  "publishedAt": "2026-12-19",
-  "releaseNotes": "- ปรับอัตราส่วนและระยะ Margin ปุ่มทั้งหมดให้ Responsive ไม่ทับกันทุกความกว้างหน้าจอ (Top Bar เลื่อนซ้ายได้ + แยกแถว Transport & Volume + ปรับปุ่มใน Quick Apps, Split-Screen, Maps และ Dialogs ให้ยืดหด/ขึ้นบรรทัดใหม่อัตโนมัติ)\n- ปรับปรุงแถบปรับระดับเสียง Media Control เป็น Custom Clamped-Thumb Bar พร้อมปุ่มเพิ่ม/ลดเสียงแยกชัดเจน 38x34dp ไม่บังกันที่ 0% หรือ 100%\n- เพิ่มระบบปรับเสียงจริง 3 ชั้น (STREAM_MUSIC พร้อม FLAG_SHOW_UI + MediaController + Software DSP Gain Attenuation ด้วย DynamicsProcessing/Equalizer) สำหรับกล่อง AI Box / CarPlay ที่ล็อกระดับเสียงระบบไว้คงที่ พร้อม BroadcastReceiver ซิงค์ปุ่มเสียงฮาร์ดแวร์อัตโนมัติ"
+  "versionName": "2.4.0",
+  "versionCode": 14,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.4.0.apk",
+  "publishedAt": "2026-12-23",
+  "releaseNotes": "- ยกเลิกแผนที่ตรงกลาง (CenterMapsColumn / cockpit_map.html) และเปลี่ยนเป็นโซนรายละเอียดรถยนต์ GAC AION V รวมศูนย์ (~64%)\n- ใช้ภาพรถยนต์จริงที่คุณแนบมาตัดฉากหลังสีขาว แปลงเงาพื้นเป็นเงาโปร่งใส ลบขอบขาว และปรับความคมชัดสำหรับจอ Cockpit มืด (aion-v-custom-cutout.png) พร้อมยกเลิกระบบเปลี่ยนสีรถทั้งหมด\n- ขยายการ์ด Media Player / Media Control ด้านซ้าย (~36%) ให้เต็มความสูง พร้อมปกอัลบั้มขนาดใหญ่และปุ่มควบคุมเสียง 3 ชั้นแบบไม่เบียดกัน\n- ย้ายแอปด่วน (Quick Apps) และคู่แอป (Split-Screen Presets) มารวมกันเป็นแถบแนวนอนด้านล่าง (BottomAppsSplitDock) เหนือระยะขอบแอร์รถ"
 }

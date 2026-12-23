@@ -16,7 +16,7 @@ import com.gacaion.vlauncher.ui.CockpitScreen
 
 /**
  * Native Kotlin + Jetpack Compose Home Launcher Activity (`android.intent.category.HOME`)
- * for the 14.6-inch RHD AION V Android AI Box display (v2.3.1).
+ * for the 14.6-inch RHD AION V Android AI Box display (v2.4.0).
  */
 class MainActivity : ComponentActivity() {
 
@@ -50,9 +50,6 @@ class MainActivity : ComponentActivity() {
 
         MediaPlaybackListenerService.onMediaUpdateListener = { json ->
             controller.onMediaChangedFromService(json)
-        }
-        MediaPlaybackListenerService.onMapsNavUpdateListener = { json ->
-            controller.onMapsNavChangedFromService(json)
         }
 
         // Prevent Back button from closing the Home Launcher; dismiss open dialogs instead
@@ -96,7 +93,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         MediaPlaybackListenerService.onMediaUpdateListener = null
-        MediaPlaybackListenerService.onMapsNavUpdateListener = null
         if (::networkMonitor.isInitialized) networkMonitor.stop()
         if (::gitUpdater.isInitialized) gitUpdater.shutdown()
         if (::controller.isInitialized) controller.destroy()

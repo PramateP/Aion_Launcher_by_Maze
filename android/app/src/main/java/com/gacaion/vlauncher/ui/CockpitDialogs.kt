@@ -51,7 +51,6 @@ fun CockpitDialogsHost(controller: CockpitController) {
         ActiveDialog.APP_DRAWER -> AppDrawerDialog(controller)
         ActiveDialog.QUICK_APP_PICKER -> QuickAppPickerDialog(controller)
         ActiveDialog.SPLIT_MANAGER -> SplitPresetManagerDialog(controller)
-        ActiveDialog.HOME_WORK_CONFIG -> HomeWorkConfigDialog(controller)
         ActiveDialog.TRIP_HISTORY -> TripHistoryDialog(controller)
         ActiveDialog.NETWORK_SWITCHER -> NetworkSwitcherDialog(controller)
         ActiveDialog.GAC_LOGIN -> GacSnapCaptchaLoginDialog(controller)
@@ -490,70 +489,7 @@ private fun AppDropdownPicker(
     }
 }
 
-// ==================== 4. HOME / WORK LOCATION & GOOGLE MAPS API CONFIG ====================
-@Composable
-private fun HomeWorkConfigDialog(controller: CockpitController) {
-    val maps by controller.maps.collectAsState()
-    var home by remember { mutableStateOf(maps.homeDestination) }
-    var work by remember { mutableStateOf(maps.workDestination) }
-    var apiKey by remember { mutableStateOf(maps.googleMapsApiKey) }
-    val gpsCoord = String.format(Locale.US, "%.5f,%.5f", maps.lat, maps.lng)
-
-    CockpitDialogShell(
-        title = "ตั้งค่าพิกัด บ้าน / ที่ทำงาน & แผนที่",
-        subtitle = "ระบุพิกัดนำทางด่วน และสามารถใส่ Google Maps API Key เพื่อเปิดชั้นจราจรสด (เว้นว่างใช้แผนที่มืดในตัวได้ทันที)",
-        widthFraction = 0.66f,
-        onDismiss = controller::closeDialogs
-    ) {
-        OutlinedTextField(
-            value = home,
-            onValueChange = { home = it },
-            label = { Text("🏠 บ้าน (Home)") },
-            placeholder = { Text("เช่น 13.7563,100.5018 หรือ ชื่อหมู่บ้าน") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            trailingIcon = {
-                TextButton(onClick = { home = gpsCoord }) { Text("ใช้ GPS นี้") }
-            }
-        )
-        OutlinedTextField(
-            value = work,
-            onValueChange = { work = it },
-            label = { Text("🏢 ที่ทำงาน (Work)") },
-            placeholder = { Text("เช่น สีลม, กรุงเทพฯ หรือ พิกัด Lat,Lng") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            trailingIcon = {
-                TextButton(onClick = { work = gpsCoord }) { Text("ใช้ GPS นี้") }
-            }
-        )
-        OutlinedTextField(
-            value = apiKey,
-            onValueChange = { apiKey = it },
-            label = { Text("🔑 Google Maps API Key (ทางเลือก)") },
-            placeholder = { Text("เว้นว่างใช้ Dark Cockpit Map ในตัว (ฟรี ไม่ต้องใช้ Key)") },
-            modifier = Modifier.fillMaxWidth(),
-            singleLine = true,
-            shape = RoundedCornerShape(12.dp),
-            visualTransformation = PasswordVisualTransformation()
-        )
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = controller::closeDialogs) { Text("ยกเลิก") }
-            Spacer(Modifier.width(8.dp))
-            Button(
-                shape = RoundedCornerShape(12.dp),
-                onClick = {
-                    controller.saveHomeWorkLocations(home, work, apiKey)
-                    controller.closeDialogs()
-                }
-            ) { Text("💾 บันทึกการตั้งค่า") }
-        }
-    }
-}
-
-// ==================== 5. TRIP A / B HISTORY ====================
+// ==================== 4. TRIP A / B HISTORY ====================
 @Composable
 private fun TripHistoryDialog(controller: CockpitController) {
     val p = LocalCockpitPalette.current

@@ -2,7 +2,6 @@ package com.gacaion.vlauncher.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -20,7 +19,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -39,11 +37,11 @@ fun CockpitScreen(controller: CockpitController) {
     val wizardSteps by controller.wizardSteps.collectAsState()
     val updater by controller.updater.collectAsState()
     val media by controller.media.collectAsState()
-    val maps by controller.maps.collectAsState()
+    val gps by controller.gps.collectAsState()
     val splitPresets by controller.splitPresets.collectAsState()
     val quickAppSlots by controller.quickAppSlots.collectAsState()
     val installedApps by controller.installedApps.collectAsState()
-    val vehicleBitmaps by controller.vehicleBitmaps.collectAsState()
+    val carHeroBitmap by controller.carHeroBitmap.collectAsState()
     val tripA by controller.tripA.collectAsState()
     val tripB by controller.tripB.collectAsState()
     val tripHistory by controller.tripHistory.collectAsState()
@@ -60,20 +58,20 @@ fun CockpitScreen(controller: CockpitController) {
                 start = sysInsets.calculateStartPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 10.dp,
                 end = sysInsets.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 10.dp,
                 top = sysInsets.calculateTopPadding() + 8.dp,
-                // Reserve safe bottom space so the vehicle's bottom HVAC bar never overlaps buttons
+                // Reserve safe bottom space so the vehicle's bottom HVAC bar never overlaps the dock
                 bottom = maxOf(sysInsets.calculateBottomPadding(), bottomSafeDp.dp)
             )
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isCompactWidth = maxWidth < 960.dp
             val isSplitPaneWidth = maxWidth < 760.dp
-            val colGap = if (isCompactWidth) 6.dp else 8.dp
+            val colGap = if (isCompactWidth) 8.dp else 10.dp
 
             Column(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // ==================== TOP BAR (RESPONSIVE, NO OVERLAP, NO GEAR INDICATOR) ====================
+                // ==================== TOP BAR (CLEAN, NO DUPLICATE ODOMETER/CONSUMPTION) ====================
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -85,10 +83,10 @@ fun CockpitScreen(controller: CockpitController) {
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 10.dp),
+                            .padding(horizontal = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        // LEFT: Scrollable Time/Date + Compact System Status (never overlaps right group)
+                        // LEFT: Time/Date + Compact System Status
                         Row(
                             modifier = Modifier
                                 .weight(1f)
@@ -98,7 +96,7 @@ fun CockpitScreen(controller: CockpitController) {
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(clockTime, fontSize = if (isCompactWidth) 17.sp else 19.sp, fontWeight = FontWeight.ExtraBold, color = p.textPrimary, maxLines = 1, softWrap = false)
                                 if (!isSplitPaneWidth) {
@@ -108,7 +106,6 @@ fun CockpitScreen(controller: CockpitController) {
 
                             VerticalDivider(modifier = Modifier.height(20.dp), color = p.outline)
 
-                            // Network Status Pill
                             val netLabel = when {
                                 !network.online || network.transport == "none" -> "Offline"
                                 network.transport == "wifi" -> network.networkName.ifBlank { "Wi-Fi" }
@@ -123,7 +120,6 @@ fun CockpitScreen(controller: CockpitController) {
                                 onClick = { controller.openDialog(ActiveDialog.NETWORK_SWITCHER) }
                             )
 
-                            // GAC Cloud Login Pill
                             TopStatusPill(
                                 dotColor = if (vehicle.isCloudConnected) p.success else p.warning,
                                 text = if (vehicle.isCloudConnected) "GAC Cloud" else "GAC (Demo)",
@@ -132,7 +128,6 @@ fun CockpitScreen(controller: CockpitController) {
                                 onClick = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
                             )
 
-                            // Setup Wizard Pill
                             val grantedCount = wizardSteps.count { it.granted }
                             val allDone = wizardSteps.isNotEmpty() && grantedCount == wizardSteps.size
                             TopStatusPill(
@@ -143,7 +138,6 @@ fun CockpitScreen(controller: CockpitController) {
                                 onClick = { controller.openDialog(ActiveDialog.SETUP_WIZARD) }
                             )
 
-                            // Git App Updater Version Pill
                             TopStatusPill(
                                 dotColor = if (updater.hasUpdate) p.success else p.primary,
                                 text = "v${updater.currentVersion}" + if (updater.hasUpdate) " • อัปเดต!" else "",
@@ -155,42 +149,11 @@ fun CockpitScreen(controller: CockpitController) {
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        // RIGHT: Vehicle Odometer & Consumption + Live Weather + Safe Inset + Theme Toggle
+                        // RIGHT: Live Weather + HVAC Safe Margin + Theme Toggle
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            // Total Odometer & Average Consumption
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .background(p.surfaceHigh)
-                                    .clickable { controller.fetchGacVehicleStatusNow() }
-                                    .padding(horizontal = if (isCompactWidth) 8.dp else 10.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    "🛣️ ${String.format(java.util.Locale.US, "%,d", vehicle.odometerKm)} กม.",
-                                    fontSize = if (isCompactWidth) 10.5.sp else 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = p.textPrimary,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                if (!isSplitPaneWidth) {
-                                    Text("•", fontSize = 10.sp, color = p.textMuted)
-                                    Text(
-                                        "⚡ ${String.format(java.util.Locale.US, "%.1f", vehicle.consumptionKwh100)} kWh/100กม.",
-                                        fontSize = if (isCompactWidth) 10.5.sp else 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = p.primary,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
-                            }
-
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(99.dp))
@@ -215,7 +178,6 @@ fun CockpitScreen(controller: CockpitController) {
                                 }
                             }
 
-                            // Compact Bottom Safe Inset Cycle
                             Text(
                                 "${bottomSafeDp}dp",
                                 fontSize = 10.sp,
@@ -249,7 +211,7 @@ fun CockpitScreen(controller: CockpitController) {
                     }
                 }
 
-                // ==================== MAIN BODY: RESPONSIVE 3-COLUMN OR SPLIT-PANE STACK ====================
+                // ==================== UPPER STAGE: EXPANDED MEDIA (36%) + VEHICLE SHOWROOM (64%) ====================
                 if (!isSplitPaneWidth) {
                     Row(
                         modifier = Modifier
@@ -258,69 +220,33 @@ fun CockpitScreen(controller: CockpitController) {
                         horizontalArrangement = Arrangement.spacedBy(colGap)
                     ) {
                         LeftMediaAppsColumn(
-                            modifier = Modifier.weight(0.34f),
+                            modifier = Modifier.weight(0.36f),
                             media = media,
-                            splitPresets = splitPresets,
-                            quickAppSlots = quickAppSlots,
-                            installedApps = installedApps,
                             onMediaAction = controller::mediaControl,
                             onSelectMediaSource = controller::selectMediaSource,
                             onVolumeChange = controller::setVolumePercent,
                             onVolumeStep = controller::adjustVolume,
                             onOpenMediaApp = controller::openActiveMediaApp,
-                            onOpenMediaPermission = { controller.triggerWizardStep("media") },
-                            onLaunchSplit = controller::launchSplitPreset,
-                            onSwapSplit = controller::swapSplitPreset,
-                            onSplitRatioChange = controller::setSplitPresetRatio,
-                            onOpenSplitManager = { controller.openDialog(ActiveDialog.SPLIT_MANAGER) },
-                            onLaunchApp = controller::launchApp,
-                            onClearQuickSlot = controller::clearQuickAppSlot,
-                            onPickQuickSlot = controller::openQuickAppPickerForSlot,
-                            onOpenAppDrawer = { controller.openDialog(ActiveDialog.APP_DRAWER) }
-                        )
-
-                        CenterMapsColumn(
-                            modifier = Modifier.weight(0.34f),
-                            maps = maps,
-                            isOnline = network.online && network.transport != "none",
-                            onSearchQueryChange = controller::updateMapSearchQuery,
-                            onSearchPlaces = { q -> controller.searchPlacesInPane(q, autoStartFirst = false) },
-                            onClearSearchResults = controller::clearMapSearchResults,
-                            onStartRouteTo = controller::startInPaneNavigation,
-                            onCancelRoute = controller::cancelInPaneNavigation,
-                            onToggleVoiceMute = controller::toggleMapVoiceMuted,
-                            onToggleEvPins = controller::toggleMapEvPins,
-                            onToggleNorthUp = controller::toggleMapNorthUp,
-                            onRecenter = controller::recenterMap,
-                            onZoomStep = controller::sendMapZoom,
-                            onUserPanned = controller::onMapUserPanned,
-                            onLaunchMapsWindowed = controller::launchMapsWindowed,
-                            onLaunchMapsSplit = controller::launchMapsSplitScreen,
-                            onLaunchMapsFullscreen = controller::launchMapsFullscreen,
-                            onReturnHome = controller::returnToLauncherHome,
-                            onSetPreferWindowMode = controller::setPreferredMapsWindowMode,
-                            onQuickShortcut = controller::navigateQuickShortcut,
-                            onOpenHomeWorkConfig = { controller.openDialog(ActiveDialog.HOME_WORK_CONFIG) },
-                            onToggleMockDrive = controller::toggleMockDrive
+                            onOpenMediaPermission = { controller.triggerWizardStep("media") }
                         )
 
                         RightVehicleColumn(
-                            modifier = Modifier.weight(0.32f),
+                            modifier = Modifier.weight(0.64f),
                             vehicle = vehicle,
-                            vehicleBitmaps = vehicleBitmaps,
+                            gps = gps,
+                            carBitmap = carHeroBitmap,
                             tripA = tripA,
                             tripB = tripB,
                             tripHistoryCount = tripHistory.size,
-                            onSelectColor = controller::selectVehicleColor,
                             onCycleTpmsUnit = controller::cycleTpmsUnit,
                             onResetTrip = controller::resetTrip,
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
-                            onSyncNow = controller::fetchGacVehicleStatusNow
+                            onSyncNow = controller::fetchGacVehicleStatusNow,
+                            onToggleMockDrive = controller::toggleMockDrive
                         )
                     }
                 } else {
-                    // Split-Screen / narrow window adaptive vertical stack with bounded card heights
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -331,72 +257,50 @@ fun CockpitScreen(controller: CockpitController) {
                         LeftMediaAppsColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(450.dp),
+                                .height(300.dp),
                             media = media,
-                            splitPresets = splitPresets,
-                            quickAppSlots = quickAppSlots,
-                            installedApps = installedApps,
                             onMediaAction = controller::mediaControl,
                             onSelectMediaSource = controller::selectMediaSource,
                             onVolumeChange = controller::setVolumePercent,
                             onVolumeStep = controller::adjustVolume,
                             onOpenMediaApp = controller::openActiveMediaApp,
-                            onOpenMediaPermission = { controller.triggerWizardStep("media") },
-                            onLaunchSplit = controller::launchSplitPreset,
-                            onSwapSplit = controller::swapSplitPreset,
-                            onSplitRatioChange = controller::setSplitPresetRatio,
-                            onOpenSplitManager = { controller.openDialog(ActiveDialog.SPLIT_MANAGER) },
-                            onLaunchApp = controller::launchApp,
-                            onClearQuickSlot = controller::clearQuickAppSlot,
-                            onPickQuickSlot = controller::openQuickAppPickerForSlot,
-                            onOpenAppDrawer = { controller.openDialog(ActiveDialog.APP_DRAWER) }
-                        )
-
-                        CenterMapsColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(360.dp),
-                            maps = maps,
-                            isOnline = network.online && network.transport != "none",
-                            onSearchQueryChange = controller::updateMapSearchQuery,
-                            onSearchPlaces = { q -> controller.searchPlacesInPane(q, autoStartFirst = false) },
-                            onClearSearchResults = controller::clearMapSearchResults,
-                            onStartRouteTo = controller::startInPaneNavigation,
-                            onCancelRoute = controller::cancelInPaneNavigation,
-                            onToggleVoiceMute = controller::toggleMapVoiceMuted,
-                            onToggleEvPins = controller::toggleMapEvPins,
-                            onToggleNorthUp = controller::toggleMapNorthUp,
-                            onRecenter = controller::recenterMap,
-                            onZoomStep = controller::sendMapZoom,
-                            onUserPanned = controller::onMapUserPanned,
-                            onLaunchMapsWindowed = controller::launchMapsWindowed,
-                            onLaunchMapsSplit = controller::launchMapsSplitScreen,
-                            onLaunchMapsFullscreen = controller::launchMapsFullscreen,
-                            onReturnHome = controller::returnToLauncherHome,
-                            onSetPreferWindowMode = controller::setPreferredMapsWindowMode,
-                            onQuickShortcut = controller::navigateQuickShortcut,
-                            onOpenHomeWorkConfig = { controller.openDialog(ActiveDialog.HOME_WORK_CONFIG) },
-                            onToggleMockDrive = controller::toggleMockDrive
+                            onOpenMediaPermission = { controller.triggerWizardStep("media") }
                         )
 
                         RightVehicleColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(460.dp),
+                                .height(560.dp),
                             vehicle = vehicle,
-                            vehicleBitmaps = vehicleBitmaps,
+                            gps = gps,
+                            carBitmap = carHeroBitmap,
                             tripA = tripA,
                             tripB = tripB,
                             tripHistoryCount = tripHistory.size,
-                            onSelectColor = controller::selectVehicleColor,
                             onCycleTpmsUnit = controller::cycleTpmsUnit,
                             onResetTrip = controller::resetTrip,
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
-                            onSyncNow = controller::fetchGacVehicleStatusNow
+                            onSyncNow = controller::fetchGacVehicleStatusNow,
+                            onToggleMockDrive = controller::toggleMockDrive
                         )
                     }
                 }
+
+                // ==================== BOTTOM DOCK: QUICK APPS + SPLIT-SCREEN PRESETS ====================
+                BottomAppsSplitDock(
+                    quickAppSlots = quickAppSlots,
+                    splitPresets = splitPresets,
+                    installedApps = installedApps,
+                    onLaunchApp = controller::launchApp,
+                    onClearQuickSlot = controller::clearQuickAppSlot,
+                    onPickQuickSlot = controller::openQuickAppPickerForSlot,
+                    onOpenAppDrawer = { controller.openDialog(ActiveDialog.APP_DRAWER) },
+                    onLaunchSplit = controller::launchSplitPreset,
+                    onSwapSplit = controller::swapSplitPreset,
+                    onSplitRatioChange = controller::setSplitPresetRatio,
+                    onOpenSplitManager = { controller.openDialog(ActiveDialog.SPLIT_MANAGER) }
+                )
             }
         }
 
@@ -408,7 +312,7 @@ fun CockpitScreen(controller: CockpitController) {
             visible = toastMsg != null,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 14.dp)
+                .padding(bottom = 86.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(99.dp),
@@ -456,6 +360,7 @@ private fun TopStatusPill(
             fontWeight = FontWeight.SemiBold,
             color = fg,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
     }
