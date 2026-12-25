@@ -1,7 +1,7 @@
 {
-  "versionName": "2.5.0",
-  "versionCode": 16,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.5.0.apk",
+  "versionName": "2.5.1",
+  "versionCode": 17,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.5.1.apk",
   "publishedAt": "2026-12-25",
-  "releaseNotes": "- ลบปุ่มปรับเสียง (Volume Up/Down/Slider/DSP) ออกจาก Media Control ทั้งฝั่ง Android และ Web เหลือเฉพาะปุ่มควบคุมสื่อจริง (Prev / Play-Pause / Next / Progress / สลับแอปสื่อ / ขยายเต็มจอ)\n- ยกเลิกรูปตัวรถจริง (aion-v-custom-cutout.png / #view-showroom) ออกทั้งหมด และแทนที่ด้วยผังโครงสร้างรถมุมบน (Structural EV Blueprint Canvas/SVG) คู่กับ TPMS 4 ล้อ (แรงดัน + อุณหภูมิยางแต่ละล้อ)\n- ปรับสัดส่วนความสูง flex/grid/weight ให้พอดีจอ 14.6 นิ้วโดยไม่ต้อง Scroll เหนือแถบแอปด้านล่าง พร้อมใช้ tabular-nums กับตัวเลขทุกจุดเพื่อไม่ให้การ์ดขยับกระตุก"
+  "releaseNotes": "- ลบปุ่มทดสอบ/จำลอง (Mock / Simulation) ทั้งหมดออกจากหน้าหลักและทุกหน้าต่าง (▶ ทดสอบขับ, 🧪 Mock Updater, ▶ ทดสอบเปิด Preset, 🧪 ทดสอบจำลอง OTP, รีเซ็ต/จำลองสิทธิ์ 9 ขั้นตอน)\n- ลบปุ่มปรับระยะ dp และปุ่มขยายเต็มจอมุมบนขวาออกทั้งหมด ใช้ขนาด dp เต็มสเกลและโหมดเต็มจอ (Sticky Immersive Fullscreen) ตลอดเวลา\n- แสดงเวลาและวันที่ภาษาไทยแบบเต็มในบรรทัดเดียวกันแนวนอน (ไม่วางวันที่ใต้เวลา)"
 }

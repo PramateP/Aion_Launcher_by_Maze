@@ -57,8 +57,8 @@
     <header class="hud-topbar">
       <div class="topbar-left">
         <div class="clock-widget topbar-clock">
-          <div id="hud-time" class="clock-time">19:35</div>
-          <div id="hud-date" class="clock-date">ส. 19 ธ.ค.</div>
+          <span id="hud-time" class="clock-time">19:35</span>
+          <span id="hud-date" class="clock-date">วันศุกร์ที่ 25 ธันวาคม 2569</span>
         </div>
 
         <button id="btn-network-menu" class="net-hud-pill online" title="สถานะเครือข่าย &amp; สลับ Wi-Fi / Cellular">
@@ -87,7 +87,7 @@
         </button>
 
         <button id="btn-app-updater" type="button" class="version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
-          <span id="app-version-tag">v2.5.0</span>
+          <span id="app-version-tag">v2.5.1</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
@@ -118,12 +118,6 @@
         <button id="btn-theme-toggle" class="theme-toggle-btn" title="สลับโหมดสี สว่าง (Light) / มืด (Dark)">
           <span id="theme-icon-wrap" class="theme-icon-wrap" aria-hidden="true"></span>
           <span id="theme-toggle-label" class="theme-toggle-label">โหมดมืด</span>
-        </button>
-
-        <button id="btn-fullscreen" class="icon-circle-btn" title="เต็มหน้าจอ 14.6 นิ้ว">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3" stroke-linecap="round"/>
-          </svg>
         </button>
       </div>
     </header>
@@ -246,7 +240,6 @@
           <div class="speedo-right-meta">
             <div class="speedo-meta-top">
               <div id="compass-badge" class="compass-pill">🧭 N 0°</div>
-              <button id="btn-drive-sim" class="sim-drive-btn">▶ ทดสอบขับ</button>
             </div>
             <div class="power-output-pill compact">
               กำลังไฟ <strong id="power-kw-val">0.0</strong> kW
@@ -315,7 +308,7 @@
                   </div>
                 </div>
 
-                <div class="svg-car-wrap" title="แตะที่ประตู ฝาท้าย หรือพอร์ตชาร์จเพื่อทดสอบสถานะ">
+                <div class="svg-car-wrap" title="ผังโครงสร้างตัวรถ AION V และสถานะประตู/ฝาท้าย/พอร์ตชาร์จ">
                   <svg id="aion-topdown-svg" viewBox="0 0 240 440" class="topdown-svg">
                     <defs>
                       <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
@@ -678,10 +671,9 @@
             <div class="gac-otp-verify-row">
               <div class="form-group">
                 <label for="cfg-otp-code">รหัส OTP จาก SMS (4–6 หลัก)</label>
-                <input id="cfg-otp-code" type="text" maxlength="8" placeholder="กรอกรหัส SMS OTP (บน PC ทดสอบใช้ 123456)" />
+                <input id="cfg-otp-code" type="text" maxlength="8" placeholder="กรอกรหัส SMS OTP 4–6 หลัก" />
               </div>
               <button id="btn-verify-otp" type="button" class="primary-action-btn">✅ ยืนยัน OTP และเชื่อมต่อรถ</button>
-              <button id="btn-gac-demo-otp" type="button" class="secondary-action-btn" title="ทดสอบล็อกอินจำลองบน PC เพื่อผ่าน WI-09">🧪 ทดสอบจำลอง (PC)</button>
             </div>
 
             <!-- Multi-vehicle selector shown after fetching vehicles -->
@@ -773,15 +765,13 @@
 
         <div class="modal-footer perm-wizard-footer">
           <div class="perm-footer-left">
-            <button id="btn-reset-perms" class="mini-ghost-btn" title="ล้างสถานะสิทธิ์เพื่อทดสอบขั้นตอนใหม่">รีเซ็ตขั้นตอน</button>
             <label class="perm-mute-toggle">
               <input type="checkbox" id="chk-mute-perm-autopopup" />
               <span>ไม่ต้องเปิดหน้านี้ซ้ำอัตโนมัติเมื่อเปิดแอป</span>
             </label>
-            <span id="perm-env-note" class="perm-env-note">โหมดพรีวิวบนคอม: กดปุ่มเพื่อจำลองการอนุญาตทีละขั้นตอนเหมือนบนกล่องจริง</span>
+            <span id="perm-env-note" class="perm-env-note">โหมดพรีวิวบนคอม: แสดงขั้นตอนการตั้งค่าสิทธิ์เหมือนบนกล่องจริง</span>
           </div>
           <div class="perm-footer-right">
-            <button id="btn-grant-all-perms" class="secondary-action-btn">⚡ จำลองอนุญาตครบ 9 ขั้นตอน</button>
             <button id="btn-finish-perms" class="secondary-action-btn">ข้ามไปหน้าใช้งานก่อน</button>
           </div>
         </div>
@@ -965,7 +955,6 @@
             </div>
 
             <div class="modal-footer split-form-footer">
-              <button id="btn-test-preset" type="button" class="secondary-action-btn">▶ ทดสอบเปิดคู่นี้</button>
               <button id="btn-save-preset" type="button" class="primary-action-btn">💾 บันทึกไว้บนหน้าแรก</button>
             </div>
           </div>
@@ -1055,7 +1044,7 @@
         <div class="updater-ver-compare-grid">
           <div class="updater-ver-card">
             <span class="updater-ver-label">เวอร์ชันปัจจุบันในเครื่อง</span>
-            <strong id="updater-current-ver" class="updater-ver-num">v1.6.0</strong>
+            <strong id="updater-current-ver" class="updater-ver-num">v2.5.1</strong>
             <span id="updater-env-meta" class="updater-ver-sub">ตรวจสอบสภาพแวดล้อม...</span>
           </div>
           <div class="updater-ver-arrow" aria-hidden="true">→</div>
@@ -1079,7 +1068,7 @@
             <span class="section-title">บันทึกการเปลี่ยนแปลง (Release Notes / Changelog)</span>
             <span id="updater-apk-meta" class="section-hint"></span>
           </div>
-          <div id="updater-notes-body" class="updater-notes-body">ยังไม่มีข้อมูลการอัปเดต — กด "เช็กอัปเดตตอนนี้" หรือ "จำลองพบเวอร์ชันใหม่ (Mock)" เพื่อทดสอบ</div>
+          <div id="updater-notes-body" class="updater-notes-body">ยังไม่มีข้อมูลการอัปเดต — กด "เช็กอัปเดตตอนนี้" เพื่อตรวจสอบเวอร์ชันล่าสุดจาก Git</div>
         </div>
 
         <div id="updater-progress-wrap" class="updater-progress-wrap hidden">
@@ -1101,7 +1090,6 @@
           <button id="btn-download-install-apk" type="button" class="secondary-action-btn" disabled>⬇️ ดาวน์โหลดและติดตั้ง APK</button>
           <button id="btn-install-ready-apk" type="button" class="primary-action-btn hidden">📦 ติดตั้งไฟล์ที่ดาวน์โหลดแล้ว</button>
           <button id="btn-open-git-release" type="button" class="secondary-action-btn">🌐 เปิดหน้า Git Release / Commit</button>
-          <button id="btn-mock-git-update" type="button" class="mini-ghost-btn" title="จำลองพบเวอร์ชันใหม่สำหรับทดสอบ UI และ Progress">🧪 จำลองพบเวอร์ชันใหม่ (Mock)</button>
         </div>
 
         <div class="updater-cfg-card">

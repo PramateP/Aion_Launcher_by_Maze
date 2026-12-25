@@ -1103,7 +1103,7 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '2.5.0';
+    return '2.5.1';
   }
 
   // ==================== Git App Updater (OTA Check, Download & FileProvider Install) ====================
@@ -1372,7 +1372,7 @@ export class AndroidBoxBridge {
           status: 'error',
           currentVersion,
           checkedAtMs: Date.now(),
-          message: 'ไม่มีการเชื่อมต่ออินเทอร์เน็ต — กด "จำลองพบเวอร์ชันใหม่ (Mock)" เพื่อทดสอบ UI ได้',
+          message: 'ไม่มีการเชื่อมต่ออินเทอร์เน็ต — กรุณาเชื่อมต่อ Wi-Fi หรือ 4G/5G แล้วลองเช็กอัปเดตอีกครั้ง',
         };
       }
     }

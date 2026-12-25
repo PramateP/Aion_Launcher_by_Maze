@@ -439,17 +439,8 @@ private fun SplitPresetManagerDialog(controller: CockpitController) {
                             )
                             controller.upsertSplitPreset(item)
                         },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     ) { Text("💾 บันทึก Preset") }
-                    FilledTonalButton(
-                        onClick = {
-                            val lName = apps.firstOrNull { it.packageName == leftPkg }?.label ?: leftPkg
-                            val rName = apps.firstOrNull { it.packageName == rightPkg }?.label ?: rightPkg
-                            controller.launchSplitPreset(
-                                SplitPresetItem(editingId, label, leftPkg, rightPkg, lName, rName, leftPct)
-                            )
-                        }
-                    ) { Text("▶ ทดสอบเปิด") }
                 }
             }
         }
@@ -1014,7 +1005,6 @@ private fun GitUpdaterDialog(controller: CockpitController) {
                     val url = u.htmlUrl.ifBlank { "https://github.com/$owner/$repo/releases" }
                     controller.openExternalUrl(url)
                 }) { Text("เปิด Git", maxLines = 1, softWrap = false) }
-                TextButton(onClick = { controller.triggerMockGitUpdate() }) { Text("🧪 Mock", maxLines = 1, softWrap = false) }
             }
 
             HorizontalDivider(color = p.outline)

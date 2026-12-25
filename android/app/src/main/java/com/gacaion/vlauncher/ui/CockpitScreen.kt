@@ -46,7 +46,6 @@ fun CockpitScreen(controller: CockpitController) {
     val tripB by controller.tripB.collectAsState()
     val tripHistory by controller.tripHistory.collectAsState()
     val toastMsg by controller.toastMessage.collectAsState()
-    val bottomSafeDp by controller.bottomSafePaddingDp.collectAsState()
 
     val sysInsets = WindowInsets.systemBars.asPaddingValues()
 
@@ -55,11 +54,10 @@ fun CockpitScreen(controller: CockpitController) {
             .fillMaxSize()
             .background(p.background)
             .padding(
-                start = sysInsets.calculateStartPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 10.dp,
-                end = sysInsets.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 10.dp,
+                start = sysInsets.calculateStartPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 8.dp,
+                end = sysInsets.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 8.dp,
                 top = sysInsets.calculateTopPadding() + 8.dp,
-                // Reserve safe bottom space so the vehicle's bottom HVAC bar never overlaps the dock
-                bottom = maxOf(sysInsets.calculateBottomPadding(), bottomSafeDp.dp)
+                bottom = sysInsets.calculateBottomPadding() + 8.dp
             )
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
@@ -96,7 +94,7 @@ fun CockpitScreen(controller: CockpitController) {
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
                                     clockTime,
@@ -107,9 +105,15 @@ fun CockpitScreen(controller: CockpitController) {
                                     maxLines = 1,
                                     softWrap = false
                                 )
-                                if (!isSplitPaneWidth) {
-                                    Text(clockDate, fontSize = 11.sp, color = p.textSecondary, maxLines = 1, softWrap = false)
-                                }
+                                Text(
+                                    clockDate,
+                                    fontSize = if (isCompactWidth) 11.5.sp else 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = p.textSecondary,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                             }
 
                             VerticalDivider(modifier = Modifier.height(20.dp), color = p.outline)
@@ -157,7 +161,7 @@ fun CockpitScreen(controller: CockpitController) {
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        // RIGHT: Live Weather + HVAC Safe Margin + Theme Toggle
+                        // RIGHT: Live Weather + Theme Toggle
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -201,20 +205,6 @@ fun CockpitScreen(controller: CockpitController) {
                                     )
                                 }
                             }
-
-                            Text(
-                                "${bottomSafeDp}dp",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = p.textSecondary,
-                                maxLines = 1,
-                                softWrap = false,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .background(p.surfaceHigh)
-                                    .clickable { controller.cycleBottomSafePadding() }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                            )
 
                             Box(
                                 modifier = Modifier
@@ -263,8 +253,7 @@ fun CockpitScreen(controller: CockpitController) {
                             onResetTrip = controller::resetTrip,
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
-                            onSyncNow = controller::fetchGacVehicleStatusNow,
-                            onToggleMockDrive = controller::toggleMockDrive
+                            onSyncNow = controller::fetchGacVehicleStatusNow
                         )
                     }
                 } else {
@@ -299,8 +288,7 @@ fun CockpitScreen(controller: CockpitController) {
                             onResetTrip = controller::resetTrip,
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
-                            onSyncNow = controller::fetchGacVehicleStatusNow,
-                            onToggleMockDrive = controller::toggleMockDrive
+                            onSyncNow = controller::fetchGacVehicleStatusNow
                         )
                     }
                 }

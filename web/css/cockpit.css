@@ -767,23 +767,36 @@ button, input, select {
   color: var(--md-on-surface-variant);
 }
 
-.clock-widget {
-  text-align: right;
-  padding: 0 6px;
+.clock-widget,
+.topbar-clock {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: baseline;
+  gap: 9px;
+  padding: 0 8px 0 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  text-align: left;
 }
 
 .clock-time {
   font-family: var(--font-num);
   font-size: 1.18rem;
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1;
   letter-spacing: 0.03em;
   color: var(--md-on-surface);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .clock-date {
-  font-size: 0.68rem;
+  font-size: 0.80rem;
+  font-weight: 500;
+  line-height: 1;
   color: var(--md-on-surface-variant);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .floating-assist-btn {
@@ -5152,7 +5165,9 @@ button, input, select {
   }
 }
 
-/* ==================== v2.5.0 ZERO-SCROLL PROPORTIONS, BLUEPRINT TPMS & TABULAR-NUMS ==================== */
+/* ==================== v2.5.1 ZERO-SCROLL FULL-SCALE IMMERSIVE, INLINE DATE & TABULAR-NUMS ==================== */
+#hud-time,
+#hud-date,
 #clock-time,
 #weather-temp,
 #media-cur-time,
@@ -5171,8 +5186,10 @@ button, input, select {
 }
 
 .cockpit-shell {
+  width: 100vw;
   height: 100vh;
-  padding: 8px 14px 10px;
+  height: 100dvh;
+  padding: 8px 10px;
   gap: 8px;
   overflow: hidden;
 }
@@ -5185,7 +5202,7 @@ button, input, select {
 
 .cockpit-body {
   gap: 8px;
-  padding-bottom: 8px;
+  padding-bottom: 0;
   overflow: hidden;
 }
 

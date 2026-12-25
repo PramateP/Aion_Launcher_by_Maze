@@ -45,7 +45,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.5.0).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.5.1).
  */
 class CockpitController(
     private val activity: Activity,
@@ -59,9 +59,6 @@ class CockpitController(
 
     private val _darkTheme = MutableStateFlow((prefs.getString("theme_mode", "dark") ?: "dark") != "light")
     val darkTheme: StateFlow<Boolean> = _darkTheme.asStateFlow()
-
-    private val _bottomSafePaddingDp = MutableStateFlow(prefs.getInt("bottom_safe_dp", 28).coerceIn(12, 56))
-    val bottomSafePaddingDp: StateFlow<Int> = _bottomSafePaddingDp.asStateFlow()
 
     private val _activeDialog = MutableStateFlow(ActiveDialog.NONE)
     val activeDialog: StateFlow<ActiveDialog> = _activeDialog.asStateFlow()
@@ -131,7 +128,6 @@ class CockpitController(
     private var lastGpsLocation: Location? = null
     private var locationListener: LocationListener? = null
     private var toastJob: Job? = null
-    private var mockDriveJob: Job? = null
     private var packageReceiverRegistered = false
     private var autoCheckJob: Job? = null
     private var mockCaptchaTargetX: Int = 148
@@ -167,7 +163,6 @@ class CockpitController(
     }
 
     fun destroy() {
-        mockDriveJob?.cancel()
         autoCheckJob?.cancel()
         toastJob?.cancel()
         scope.cancel()
@@ -215,24 +210,13 @@ class CockpitController(
         prefs.edit().putString("theme_mode", if (next) "dark" else "light").apply()
     }
 
-    fun cycleBottomSafePadding() {
-        val next = when (_bottomSafePaddingDp.value) {
-            16 -> 28
-            28 -> 40
-            else -> 16
-        }
-        _bottomSafePaddingDp.value = next
-        prefs.edit().putInt("bottom_safe_dp", next).apply()
-        showToast("ปรับระยะเผื่อขอบล่างสำหรับแถบแอร์เป็น ${next}dp")
-    }
-
     // ==================== Clock & Live Weather ====================
 
     private fun startClockLoop() {
-        val thDays = arrayOf("อา.", "จ.", "อ.", "พ.", "พฤ.", "ศ.", "ส.")
-        val thMonths = arrayOf(
-            "ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.",
-            "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."
+        val thFullDays = arrayOf("อาทิตย์", "จันทร์", "อังคาร", "พุธ", "พฤหัสบดี", "ศุกร์", "เสาร์")
+        val thFullMonths = arrayOf(
+            "มกราคม", "กุมภาพันธ์", "มีนาคม", "เมษายน", "พฤษภาคม", "มิถุนายน",
+            "กรกฎาคม", "สิงหาคม", "กันยายน", "ตุลาคม", "พฤศจิกายน", "ธันวาคม"
         )
         scope.launch {
             while (isActive) {
@@ -243,7 +227,8 @@ class CockpitController(
                 val dow = cal.get(Calendar.DAY_OF_WEEK) - 1
                 val dom = cal.get(Calendar.DAY_OF_MONTH)
                 val mon = cal.get(Calendar.MONTH)
-                _clockDate.value = "${thDays[dow.coerceIn(0, 6)]} $dom ${thMonths[mon.coerceIn(0, 11)]}"
+                val yearBe = cal.get(Calendar.YEAR) + 543
+                _clockDate.value = "วัน${thFullDays[dow.coerceIn(0, 6)]}ที่ $dom ${thFullMonths[mon.coerceIn(0, 11)]} $yearBe"
                 delay(1000L)
             }
         }
@@ -841,7 +826,6 @@ class CockpitController(
         val lm = activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return
         val listener = object : LocationListener {
             override fun onLocationChanged(loc: Location) {
-                if (_gps.value.mockDriveActive) return
                 val prev = lastGpsLocation
                 lastGpsLocation = loc
                 val kmh = if (loc.hasSpeed()) (loc.speed * 3.6f).coerceAtLeast(0f) else 0f
@@ -888,37 +872,6 @@ class CockpitController(
             val lm = activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             lm?.removeUpdates(listener)
         } catch (_: Exception) {}
-    }
-
-    fun toggleMockDrive() {
-        val next = !_gps.value.mockDriveActive
-        _gps.update { it.copy(mockDriveActive = next) }
-        mockDriveJob?.cancel()
-        if (next) {
-            showToast("เริ่มจำลองการขับขี่ (ทดสอบความเร็ว GPS & Trip A/B)")
-            mockDriveJob = scope.launch {
-                var phase = 0.0
-                while (isActive) {
-                    phase += 0.12
-                    val speed = (68.0 + sin(phase) * 28.0 + cos(phase * 1.9) * 9.0).coerceIn(0.0, 125.0)
-                    val deltaKm = (speed / 3600.0) * 0.5
-                    val eff = (13.4 + (speed / 120.0) * 3.1)
-                    _gps.update {
-                        it.copy(
-                            speedKmh = speed.toFloat(),
-                            headingDeg = ((it.headingDeg + 1.8f) % 360f)
-                        )
-                    }
-                    _vehicle.update { it.copy(consumptionKwh100 = (eff * 10).roundToInt() / 10.0) }
-                    accumulateTrip(deltaKm, 1L, speed.roundToInt())
-                    delay(500L)
-                }
-            }
-        } else {
-            _gps.update { it.copy(speedKmh = 0f) }
-            persistTripSlots()
-            showToast("หยุดจำลองการขับขี่แล้ว")
-        }
     }
 
     private fun accumulateTrip(deltaKm: Double, deltaSec: Long, speedKmh: Int) {
@@ -1672,7 +1625,6 @@ class CockpitController(
                     source = res.optString("source", ""),
                     latestVersion = res.optString("latestVersion", ""),
                     hasUpdate = hasUpd,
-                    isMock = false,
                     releaseNotes = res.optString("releaseNotes", ""),
                     publishedAt = res.optString("publishedAt", ""),
                     htmlUrl = res.optString("htmlUrl", ""),
@@ -1692,47 +1644,8 @@ class CockpitController(
         }
     }
 
-    fun triggerMockGitUpdate() {
-        val cur = _updater.value.currentVersion
-        val next = "2.6.0"
-        _updater.update {
-            it.copy(
-                status = "update_available",
-                source = "mock_preview",
-                latestVersion = next,
-                hasUpdate = true,
-                isMock = true,
-                releaseNotes = "• [Mock] ทดสอบอัปเดต AION V Cockpit Launcher v$next\n• ปรับปรุงความลื่นไหลของ Jetpack Compose บนจอ 14.6 นิ้ว\n• ทดสอบแถบดาวน์โหลด (%) โดยไม่ติดตั้งไฟล์ทับเครื่อง",
-                apkFileName = "AION-V-Cockpit-Launcher-v$next.apk",
-                apkSizeBytes = 3_200_000L,
-                htmlUrl = "https://github.com/${it.owner}/${it.repo}/releases",
-                message = "จำลองพบเวอร์ชันใหม่ v$next (Mock)"
-            )
-        }
-        showToast("จำลองพบอัปเดต v$next (จาก v$cur)")
-    }
-
     fun startGitApkDownload() {
         val u = _updater.value
-        if (u.isMock) {
-            scope.launch {
-                _updater.update { it.copy(downloading = true, downloadPercent = 0, message = "[Mock] กำลังดาวน์โหลด ${u.apkFileName}...") }
-                for (p in listOf(18, 36, 58, 79, 95, 100)) {
-                    delay(260L)
-                    _updater.update {
-                        it.copy(
-                            downloadPercent = p,
-                            downloadedBytes = (u.apkSizeBytes * p) / 100,
-                            totalBytes = u.apkSizeBytes,
-                            message = if (p < 100) "[Mock] กำลังดาวน์โหลด ${u.apkFileName} ($p%)" else "จำลองดาวน์โหลดเสร็จสิ้น (100%)"
-                        )
-                    }
-                }
-                _updater.update { it.copy(downloading = false, status = "up_to_date") }
-                showToast("จำลองดาวน์โหลด APK เสร็จสิ้น (บนกล่องจริงจะเปิดหน้าติดตั้งอัตโนมัติ)")
-            }
-            return
-        }
         val res = gitUpdater.startDownloadAndInstall(u.apkDownloadUrl, u.apkApiAssetUrl, u.apkFileName, u.token)
         if (!res.optBoolean("ok", false)) {
             showToast(res.optString("message", "เริ่มดาวน์โหลดไม่สำเร็จ"))

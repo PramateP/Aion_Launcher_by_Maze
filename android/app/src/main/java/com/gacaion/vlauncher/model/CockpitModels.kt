@@ -62,8 +62,7 @@ data class GpsDriveState(
     val lng: Double = 100.5018,
     val hasGps: Boolean = false,
     val speedKmh: Float = 0f,
-    val headingDeg: Float = 0f,
-    val mockDriveActive: Boolean = false
+    val headingDeg: Float = 0f
 )
 
 data class TireData(
@@ -175,7 +174,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.5.0",
+    val currentVersion: String = "2.5.1",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
@@ -185,7 +184,6 @@ data class GitUpdaterUiState(
     val latestVersion: String = "",
     val source: String = "",
     val hasUpdate: Boolean = false,
-    val isMock: Boolean = false,
     val releaseNotes: String = "",
     val publishedAt: String = "",
     val htmlUrl: String = "",

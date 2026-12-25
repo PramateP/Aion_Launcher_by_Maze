@@ -59,8 +59,7 @@ fun RightVehicleColumn(
     onResetTrip: (String) -> Unit,
     onSaveTrip: (String) -> Unit,
     onOpenTripHistory: () -> Unit,
-    onSyncNow: () -> Unit,
-    onToggleMockDrive: () -> Unit
+    onSyncNow: () -> Unit
 ) {
     val p = LocalCockpitPalette.current
 
@@ -85,8 +84,7 @@ fun RightVehicleColumn(
                         vehicle = vehicle,
                         gps = gps,
                         p = p,
-                        onSyncNow = onSyncNow,
-                        onToggleMockDrive = onToggleMockDrive
+                        onSyncNow = onSyncNow
                     )
 
                     // Main 2-Pane Zero-Scroll Grid
@@ -157,8 +155,7 @@ fun RightVehicleColumn(
                         vehicle = vehicle,
                         gps = gps,
                         p = p,
-                        onSyncNow = onSyncNow,
-                        onToggleMockDrive = onToggleMockDrive
+                        onSyncNow = onSyncNow
                     )
                     ChassisTpmsBlueprintCard(
                         modifier = Modifier
@@ -205,8 +202,7 @@ private fun VehicleHeaderStrip(
     vehicle: VehicleState,
     gps: GpsDriveState,
     p: CockpitPalette,
-    onSyncNow: () -> Unit,
-    onToggleMockDrive: () -> Unit
+    onSyncNow: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -294,13 +290,12 @@ private fun VehicleHeaderStrip(
             Icon(Icons.Rounded.Refresh, contentDescription = "ซิงค์", tint = p.primary, modifier = Modifier.size(14.dp))
         }
 
-        // Live GPS Speed Pill (tap to toggle Drive Simulator)
+        // Live GPS Speed Pill
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(10.dp))
                 .background(p.surfaceHigh)
-                .border(1.dp, if (gps.mockDriveActive) p.warning else p.outline, RoundedCornerShape(10.dp))
-                .clickable { onToggleMockDrive() }
+                .border(1.dp, p.outline, RoundedCornerShape(10.dp))
                 .padding(horizontal = 9.dp, vertical = 4.dp),
             verticalAlignment = Alignment.Bottom,
             horizontalArrangement = Arrangement.spacedBy(4.dp)

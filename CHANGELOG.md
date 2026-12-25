@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.5.1] - 2026-12-25
+
+### Changed & Removed (Remove Test/DP/Fullscreen Buttons, Always Full-Scale Immersive & Inline Full Thai Date)
+- **ลบปุ่มทดสอบ/จำลองออกจากหน้าหลักและหน้าต่างทั้งหมด (`CockpitScreen.kt`, `RightVehicleColumn.kt`, `CockpitDialogs.kt`, `CockpitViewModel.kt`, `CockpitModels.kt`, `web/index.html`, `web/js/app.js`, `web/js/android-bridge.js`)**:
+  - ถอดปุ่ม **`▶ ทดสอบขับ`** (`#btn-drive-sim`) และการแตะป้ายความเร็ว GPS เพื่อจำลองขับ (`toggleMockDrive` / `mockDriveActive`)
+  - ถอดปุ่ม **`🧪 Mock`** (`triggerMockGitUpdate` / `#btn-mock-git-update`) ใน Git App Updater, ปุ่ม **`▶ ทดสอบเปิด`** (`#btn-test-preset`) ใน Split Preset Manager, ปุ่ม **`🧪 ทดสอบจำลอง (PC)`** (`#btn-gac-demo-otp`) ในหน้าเข้าสู่ระบบ GAC และปุ่มรีเซ็ต/จำลองสิทธิ์ 9 ขั้นตอน (`#btn-reset-perms`, `#btn-grant-all-perms`) ใน Setup Wizard
+  - คงการทำงานของ PC Preview (`http://localhost:8787`) ให้เปิดใช้งานได้ปกติโดยไม่มี Error (`?.` optional chaining)
+- **ลบปุ่มปรับระยะ `dp` และปุ่มขยายเต็มจอมุมบนขวา — ใช้เต็มสเกลและเต็มจอตลอด (`MainActivity.kt`, `CockpitScreen.kt`, `CockpitViewModel.kt`, `web/index.html`, `web/css/cockpit.css`)**:
+  - ลบปุ่ม **`${bottomSafeDp}dp`** (`cycleBottomSafePadding`) และปุ่มขยายเต็มจอ (`#btn-fullscreen`) ออกจากมุมบนขวา
+  - ปรับขอบจอให้ใช้ขนาด **`dp` เต็มสเกล** (`padding = sysInsets + 8.dp` บน Android และ `100vw × 100dvh` / `padding-bottom: 0` บน Web)
+  - เพิ่ม `onWindowFocusChanged(hasFocus)` ใน `MainActivity.kt` เพื่อบังคับ **Sticky Immersive Fullscreen** ค้างไว้ตลอดเวลาแม้ปิด Dialog หรือสลับหน้าต่าง
+- **แสดงเวลาและวันที่ภาษาไทยแบบเต็มในแนวยาวบรรทัดเดียว (`CockpitViewModel.kt`, `CockpitScreen.kt`, `web/index.html`, `web/css/cockpit.css`, `web/js/app.js`)**:
+  - ปรับรูปแบบวันที่เป็นแบบเต็ม เช่น **`วันศุกร์ที่ 25 ธันวาคม 2569`** วางเคียงข้างเวลาในบรรทัดเดียวกันแนวนอน (`flex-direction: row; align-items: baseline; white-space: nowrap;`) และแสดงตลอดโดยไม่ซ่อนในหน้าจอแคบ
+
+---
+
 ## [2.5.0] - 2026-12-25
 
 ### Changed & Removed (Zero-Scroll Proportions, Remove Volume UI & Real Car Photo, Blueprint TPMS + `tabular-nums`)

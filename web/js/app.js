@@ -57,17 +57,23 @@ function showToast(msg) {
   toastTimer = setTimeout(() => el.classList.add('hidden'), 3200);
 }
 
-// ==================== CLOCK & THAI DATE ====================
-const THAI_DAYS = ['อา.', 'จ.', 'อ.', 'พ.', 'พฤ.', 'ศ.', 'ส.'];
-const THAI_MONTHS = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+// ==================== CLOCK & THAI FULL DATE (INLINE HORIZONTAL) ====================
+const THAI_FULL_DAYS = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+const THAI_FULL_MONTHS = [
+  'มกราคม', 'กุมภาพันธ์', 'มีนาคม', 'เมษายน', 'พฤษภาคม', 'มิถุนายน',
+  'กรกฎาคม', 'สิงหาคม', 'กันยายน', 'ตุลาคม', 'พฤศจิกายน', 'ธันวาคม',
+];
 
 function updateClock() {
   const now = new Date();
   const hh = String(now.getHours()).padStart(2, '0');
   const mm = String(now.getMinutes()).padStart(2, '0');
-  document.getElementById('hud-time').textContent = `${hh}:${mm}`;
-  document.getElementById('hud-date').textContent =
-    `${THAI_DAYS[now.getDay()]} ${now.getDate()} ${THAI_MONTHS[now.getMonth()]}`;
+  const timeEl = document.getElementById('hud-time');
+  const dateEl = document.getElementById('hud-date');
+  if (timeEl) timeEl.textContent = `${hh}:${mm}`;
+  if (dateEl) {
+    dateEl.textContent = `วัน${THAI_FULL_DAYS[now.getDay()]}ที่ ${now.getDate()} ${THAI_FULL_MONTHS[now.getMonth()]} ${now.getFullYear() + 543}`;
+  }
 }
 setInterval(updateClock, 1000);
 updateClock();
@@ -281,19 +287,6 @@ document.getElementById('btn-theme-toggle').addEventListener('click', () => {
 
   syncFloatingAssistState();
 })();
-
-document.getElementById('btn-fullscreen').addEventListener('click', () => {
-  if (!document.fullscreenElement) {
-    if (typeof document.documentElement.requestFullscreen === 'function') {
-      document.documentElement.requestFullscreen().catch(() => {});
-    }
-    showToast('เข้าสู่โหมดเต็มหน้าจอ 14.6 นิ้ว');
-  } else {
-    if (typeof document.exitFullscreen === 'function') {
-      document.exitFullscreen();
-    }
-  }
-});
 
 // ==================== MEDIA WIDGET CONTROLLER (REAL ANDROID MEDIA + PC MOCK) ====================
 const MEDIA_SOURCES = ['SPOTIFY • AI BOX', 'YOUTUBE MUSIC', 'ADiGO BLUETOOTH'];
@@ -1160,7 +1153,7 @@ document.getElementById('btn-preview-swap').addEventListener('click', () => {
 document.getElementById('btn-open-a11y-settings').addEventListener('click', () => {
   androidBridge.openAccessibilitySettings(showToast);
 });
-document.getElementById('btn-test-preset').addEventListener('click', () => {
+document.getElementById('btn-test-preset')?.addEventListener('click', () => {
   const draft = readPresetFormDraft();
   if (draft.leftPkg === draft.rightPkg) {
     showToast('กรุณาเลือกแอปฝั่งซ้ายและขวาให้ต่างกัน');
@@ -1688,15 +1681,16 @@ if ('geolocation' in navigator) {
       updateSpeedometerUI(kmh, heading, kmh * 0.22);
     },
     () => {
-      document.getElementById('gps-status-sub').textContent = 'พร้อมรับ GPS บน AI Box (กด "ทดสอบขับ" เพื่อจำลอง)';
+      const gpsSub = document.getElementById('gps-status-sub');
+      if (gpsSub) gpsSub.textContent = 'พร้อมรับสัญญาณ GPS จาก AI Box';
     },
     { enableHighAccuracy: true, maximumAge: 1000 }
   );
 }
 
-// Interactive Drive Simulation for testing on PC or parked car
+// Drive simulation UI button removed in v2.5.1 (keep listener safely guarded)
 let simInterval = null;
-document.getElementById('btn-drive-sim').addEventListener('click', () => {
+document.getElementById('btn-drive-sim')?.addEventListener('click', () => {
   speedState.simRunning = !speedState.simRunning;
   const btn = document.getElementById('btn-drive-sim');
   btn.classList.toggle('running', speedState.simRunning);
@@ -2044,7 +2038,7 @@ document.getElementById('btn-verify-otp').addEventListener('click', async () => 
   }
 });
 
-document.getElementById('btn-gac-demo-otp').addEventListener('click', async () => {
+document.getElementById('btn-gac-demo-otp')?.addEventListener('click', async () => {
   const phoneEl = document.getElementById('cfg-otp-phone');
   const codeEl = document.getElementById('cfg-otp-code');
   const regEl = document.getElementById('cfg-gac-region');
@@ -2421,16 +2415,16 @@ document.getElementById('chk-mute-perm-autopopup').addEventListener('change', (e
   androidBridge.setAutoPopupMuted(Boolean(e.target.checked));
 });
 
-document.getElementById('btn-grant-all-perms').addEventListener('click', async () => {
+document.getElementById('btn-grant-all-perms')?.addEventListener('click', async () => {
   const totalCount = AI_BOX_PERMISSION_STEPS.length;
   await androidBridge.grantAllStepsForPreview();
   activePermStepIdx = totalCount - 1;
   renderPermissionsUI();
-  showPermJumpFeedback(`จำลองการอนุญาตสิทธิ์และล็อกอิน GAC ครบทั้ง ${totalCount} ขั้นตอนเรียบร้อยแล้ว`);
+  showPermJumpFeedback(`อนุญาตสิทธิ์และล็อกอิน GAC ครบทั้ง ${totalCount} ขั้นตอนเรียบร้อยแล้ว`);
   showToast(`อนุญาตสิทธิ์กล่อง AI Box ครบทั้ง ${totalCount} ขั้นตอนเรียบร้อยแล้ว`);
 });
 
-document.getElementById('btn-reset-perms').addEventListener('click', () => {
+document.getElementById('btn-reset-perms')?.addEventListener('click', () => {
   const totalCount = AI_BOX_PERMISSION_STEPS.length;
   androidBridge.resetWebPermissions();
   activePermStepIdx = 0;
@@ -2744,7 +2738,7 @@ function renderGitUpdateResult(res) {
     }
     if (updaterNotesBody) {
       updaterNotesBody.textContent =
-        (res && res.message) || 'ตรวจสอบการเชื่อมต่ออินเทอร์เน็ต หรือลองกด "จำลองพบเวอร์ชันใหม่ (Mock)"';
+        (res && res.message) || 'ไม่สามารถตรวจสอบเวอร์ชันได้ กรุณาตรวจสอบการเชื่อมต่ออินเทอร์เน็ต';
     }
     if (updaterApkMeta) updaterApkMeta.textContent = '';
     if (btnDownloadInstallApk) btnDownloadInstallApk.disabled = true;
