@@ -4768,62 +4768,110 @@ button, input, select {
   grid-row: 4;
 }
 
-/* Bottom Horizontal Dock: Quick Apps + Split-Screen Presets */
+/* Two-Zone Horizontal Bottom Dock: Single Quick Apps vs Dual Split-Screen Presets */
 .bottom-apps-dock {
+  display: grid;
+  grid-template-columns: 52fr 48fr;
+  gap: 10px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  flex-shrink: 0;
+}
+
+.dock-zone-card {
+  border-radius: 18px;
+  padding: 7px 10px 8px;
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  box-shadow: var(--md-elevation-1);
+}
+
+.dock-zone-single {
+  background: var(--md-surface-low);
+  border: 1px solid var(--md-outline-variant);
+}
+
+.dock-zone-split {
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--md-primary-container) 24%, var(--md-surface-low)),
+    color-mix(in srgb, var(--md-primary-container) 10%, var(--md-surface-low))
+  );
+  border: 1.2px solid color-mix(in srgb, var(--md-primary) 52%, transparent);
+}
+
+.dock-zone-header {
+  display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 8px 12px;
-  min-height: 76px;
-  flex-shrink: 0;
-}
-
-.dock-apps-section {
-  flex: 1.15;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.dock-split-section {
-  flex: 0.85;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.dock-divider {
-  width: 1px;
-  align-self: stretch;
-  margin: 4px 0;
-  background: var(--md-outline-variant);
-  flex-shrink: 0;
-}
-
-.dock-head {
-  margin-bottom: 0;
+  justify-content: space-between;
   gap: 8px;
+  min-height: 18px;
 }
 
-.dock-title {
-  font-size: 0.72rem;
+.dock-zone-title {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--md-on-surface-variant);
   white-space: nowrap;
 }
 
-.dock-drawer-btn {
-  padding: 3px 9px;
-  font-size: 0.68rem;
+.dock-zone-title.split-accent {
+  color: var(--md-primary);
 }
 
+.dock-zone-hint {
+  font-size: 0.62rem;
+  color: var(--md-outline);
+  white-space: nowrap;
+}
+
+.dock-zone-body {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 60px;
+}
+
+.dock-edge-btn {
+  width: 66px;
+  height: 60px;
+  border-radius: 14px;
+  border: none;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: filter 0.14s ease, transform 0.12s ease;
+}
+
+.dock-edge-btn:hover {
+  filter: brightness(1.08);
+}
+
+.dock-edge-btn:active {
+  transform: scale(0.96);
+}
+
+/* Single Quick Apps: Vertical Squircle Tiles */
 .dock-apps-grid {
-  display: grid !important;
-  grid-auto-flow: column !important;
-  grid-auto-columns: minmax(76px, 1fr) !important;
-  grid-template-columns: none !important;
-  gap: 6px !important;
+  flex: 1;
+  min-width: 0;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -4834,17 +4882,170 @@ button, input, select {
 }
 
 .dock-apps-grid .app-tile {
-  min-height: 44px;
-  padding: 5px 6px;
+  flex: 0 0 74px;
+  width: 74px;
+  height: 60px;
+  min-height: 60px;
+  border-radius: 14px;
+  padding: 4px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-high);
 }
 
+.dock-apps-grid .app-tile.empty-slot {
+  background: var(--md-surface-lowest);
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--md-primary) 50%, transparent);
+}
+
+.dock-apps-grid .app-icon-box {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.dock-apps-grid .app-tile-name {
+  font-size: 0.62rem;
+  font-weight: 600;
+  max-width: 66px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Dual Split-Screen Presets: Wide Horizontal Capsules */
 .dock-split-grid {
-  display: grid !important;
-  grid-auto-flow: column !important;
-  grid-auto-columns: minmax(112px, 1fr) !important;
-  gap: 6px !important;
+  flex: 1;
+  min-width: 0;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center;
+  gap: 8px !important;
   overflow-x: auto;
   scrollbar-width: none;
+}
+
+.dock-split-grid .split-combo-btn {
+  flex: 0 0 auto;
+  min-width: 184px;
+  height: 60px;
+  border-radius: 15px;
+  padding: 5px 10px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  text-align: left;
+  background: var(--md-surface-high);
+  border: 1px solid color-mix(in srgb, var(--md-primary) 38%, transparent);
+}
+
+.dock-split-grid .split-combo-btn.add-new-tile {
+  min-width: 112px;
+  justify-content: center;
+  gap: 6px;
+  background: var(--md-surface-lowest);
+  border: 1px dashed color-mix(in srgb, var(--md-primary) 45%, transparent);
+}
+
+.split-add-plus {
+  font-size: 1.15rem;
+  font-weight: 700;
+  color: var(--md-primary);
+  line-height: 1;
+}
+
+.combo-dual-frame {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--md-surface-lowest);
+  border: 1px solid var(--md-outline-variant);
+  flex-shrink: 0;
+}
+
+.combo-dual-frame .combo-mini-icon,
+.combo-dual-frame .combo-mini-icon svg,
+.combo-dual-frame .combo-mini-icon img {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+}
+
+.combo-split-bar {
+  width: 2px;
+  height: 20px;
+  border-radius: 2px;
+  background: var(--md-primary);
+  flex-shrink: 0;
+}
+
+.combo-meta-col {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dock-split-grid .combo-meta-col strong {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--md-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 118px;
+}
+
+.combo-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dock-split-grid .combo-ratio-chip {
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 7px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.64rem;
+  font-weight: 700;
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  cursor: pointer;
+}
+
+.dock-split-grid .combo-ratio-chip:hover {
+  filter: brightness(1.08);
+}
+
+.dock-split-grid .combo-card-swap {
+  width: 30px;
+  height: 24px;
+  margin-left: 0;
+  border-radius: 7px;
+  font-size: 0.72rem;
+  background: var(--md-surface);
+  border: 1px solid var(--md-outline-variant);
+  color: var(--md-on-surface);
+}
+
+@media (max-width: 980px) {
+  .bottom-apps-dock {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
 }
 
 @media (max-width: 900px) {
@@ -4861,15 +5062,6 @@ button, input, select {
   .vehicle-telemetry-zone > .trip-computer-dock {
     grid-column: 1;
     grid-row: auto;
-  }
-  .bottom-apps-dock {
-    flex-direction: column;
-    align-items: stretch;
-  }
-  .dock-divider {
-    width: 100%;
-    height: 1px;
-    margin: 2px 0;
   }
 }
 

@@ -87,7 +87,7 @@
         </button>
 
         <button id="btn-app-updater" type="button" class="version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
-          <span id="app-version-tag">v2.4.0</span>
+          <span id="app-version-tag">v2.4.1</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
@@ -511,34 +511,40 @@
       </section>
     </main>
 
-    <!-- ==================== BOTTOM DOCK BAR: QUICK APPS + SPLIT-SCREEN PRESETS ==================== -->
-    <section class="panel-card bottom-apps-dock" id="bottom-apps-dock" aria-label="แถบแอปด่วนและคู่แอปด้านล่าง">
-      <div class="pinned-apps-block dock-apps-section">
-        <div class="section-head dock-head">
-          <button id="btn-open-drawer" class="drawer-trigger-btn dock-drawer-btn" title="แอปทั้งหมด">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="currentColor">
+    <!-- ==================== TWO-ZONE BOTTOM DOCK: SINGLE QUICK APPS + DUAL SPLIT PRESETS ==================== -->
+    <section class="bottom-apps-dock" id="bottom-apps-dock" aria-label="แถบแอปด่วนเดี่ยวและคู่แอปแบ่ง 2 จอด้านล่าง">
+      <div class="dock-zone-card dock-zone-single pinned-apps-block">
+        <div class="dock-zone-header">
+          <span class="dock-zone-title">📱 แอปด่วนเดี่ยว</span>
+          <span class="dock-zone-hint">กดค้างลบ • แตะ + เพิ่ม</span>
+        </div>
+        <div class="dock-zone-body">
+          <button id="btn-open-drawer" class="dock-edge-btn" title="แอปทั้งหมด">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor">
               <circle cx="5" cy="5" r="2"/><circle cx="12" cy="5" r="2"/><circle cx="19" cy="5" r="2"/>
               <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
               <circle cx="5" cy="19" r="2"/><circle cx="12" cy="19" r="2"/><circle cx="19" cy="19" r="2"/>
             </svg>
-            แอปทั้งหมด
+            <span>ทั้งหมด</span>
           </button>
-          <span class="section-title dock-title">แอปด่วน <small class="quick-hint-inline">(กดค้างลบ • แตะ + เพิ่ม)</small></span>
+          <div id="pinned-apps-grid" class="apps-grid dock-apps-grid"></div>
         </div>
-        <div id="pinned-apps-grid" class="apps-grid dock-apps-grid"></div>
       </div>
 
-      <div class="dock-divider" aria-hidden="true"></div>
-
-      <div class="split-presets-block dock-split-section">
-        <div class="section-head dock-head">
-          <span class="section-title dock-title">คู่แอป (Split)</span>
-          <div class="split-head-actions">
-            <button id="btn-quick-swap-split" class="split-quick-swap-btn" title="สลับฝั่งซ้าย-ขวาของคู่แอปล่าสุด">⇄ สลับ</button>
-            <button id="btn-manage-splits" class="split-manage-btn" title="เพิ่ม / แก้ไข / ลบ / ตั้งสัดส่วนคู่แอป">⚙️ จัดการ</button>
-          </div>
+      <div class="dock-zone-card dock-zone-split split-presets-block">
+        <div class="dock-zone-header">
+          <span class="dock-zone-title split-accent">◫ คู่แอปแบ่ง 2 จอ (Split)</span>
+          <button id="btn-quick-swap-split" class="split-quick-swap-btn" title="สลับฝั่งซ้าย-ขวาของคู่แอปล่าสุด">⇄ สลับล่าสุด</button>
         </div>
-        <div id="split-combos-list" class="split-combos-grid dock-split-grid"></div>
+        <div class="dock-zone-body">
+          <div id="split-combos-list" class="split-combos-grid dock-split-grid"></div>
+          <button id="btn-manage-splits" class="dock-edge-btn dock-manage-btn" title="เพิ่ม / แก้ไข / ลบ / ตั้งสัดส่วนคู่แอป">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="4" width="18" height="16" rx="2"/><line x1="12" y1="4" x2="12" y2="20"/>
+            </svg>
+            <span>จัดการ</span>
+          </button>
+        </div>
       </div>
     </section>
     </div><!-- /.cockpit-body -->

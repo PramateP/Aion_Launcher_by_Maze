@@ -695,6 +695,7 @@ function renderMiniAppIcon(app) {
 
 function renderSplitPresetsBar() {
   const splitContainer = document.getElementById('split-combos-list');
+  if (!splitContainer) return;
   splitContainer.innerHTML = '';
   const presets = androidBridge.loadSplitPresets();
 
@@ -702,20 +703,33 @@ function renderSplitPresetsBar() {
     const eff = androidBridge.resolvePresetForLayout(preset, currentLayout);
     const leftApp = androidBridge.getAppByPackage(eff.effectiveLeftPkg);
     const rightApp = androidBridge.getAppByPackage(eff.effectiveRightPkg);
+    const nextRatioPct = eff.effectiveLeftPercent === 50 ? 60 : eff.effectiveLeftPercent === 60 ? 40 : 50;
 
     const btn = document.createElement('button');
     btn.className = 'split-combo-btn';
     btn.title = `${eff.label}: ${eff.effectiveLeftName} + ${eff.effectiveRightName} (${eff.effectiveRatio})`;
     btn.innerHTML = `
-      <div class="combo-icons-pair">
+      <div class="combo-dual-frame" aria-hidden="true">
         <span class="combo-mini-icon">${renderMiniAppIcon(leftApp)}</span>
+        <span class="combo-split-bar"></span>
         <span class="combo-mini-icon">${renderMiniAppIcon(rightApp)}</span>
-        <span class="combo-ratio-chip">${eff.effectiveRatio}</span>
-        <span class="combo-card-swap" role="button" tabindex="0" title="สลับแอปซ้าย ↔ ขวา">⇄</span>
       </div>
-      <strong>${eff.label}</strong>
-      <span class="combo-sub">${eff.effectiveLeftName} + ${eff.effectiveRightName}</span>
+      <div class="combo-meta-col">
+        <strong>${eff.label}</strong>
+        <div class="combo-actions-row">
+          <span class="combo-ratio-chip" role="button" tabindex="0" title="แตะสลับสัดส่วน 50/50 · 60/40 · 40/60">${eff.effectiveRatio}</span>
+          <span class="combo-card-swap" role="button" tabindex="0" title="สลับแอปซ้าย ↔ ขวา">⇄</span>
+        </div>
+      </div>
     `;
+
+    btn.querySelector('.combo-ratio-chip').addEventListener('click', (e) => {
+      e.stopPropagation();
+      androidBridge.updateSplitPresetRatio(preset.id, nextRatioPct);
+      renderSplitPresetsBar();
+      showToast(`ปรับสัดส่วน "${eff.label}" เป็น ${nextRatioPct}/${100 - nextRatioPct} แล้ว`);
+    });
+
     btn.querySelector('.combo-card-swap').addEventListener('click', (e) => {
       e.stopPropagation();
       androidBridge.swapAndSyncPreset(preset.id, currentLayout, {
@@ -731,20 +745,18 @@ function renderSplitPresetsBar() {
         renderSplitEditorModal();
       }
     });
+
     btn.addEventListener('click', () => {
       androidBridge.launchSplitScreen(preset, currentLayout, showToast, openSplitPreviewModal);
     });
     splitContainer.appendChild(btn);
   });
 
-  if (presets.length < 3) {
+  if (presets.length < 6) {
     const addBtn = document.createElement('button');
     addBtn.className = 'split-combo-btn add-new-tile';
-    addBtn.innerHTML = `
-      <div class="combo-icons-pair">➕</div>
-      <strong>เพิ่มคู่แอป</strong>
-      <span class="combo-sub">ตั้งค่า Split-Screen</span>
-    `;
+    addBtn.title = 'เพิ่มหรือจัดการคู่แอป Split-Screen';
+    addBtn.innerHTML = `<span class="split-add-plus">+</span><strong>เพิ่มคู่แอป</strong>`;
     addBtn.addEventListener('click', () => openSplitEditorModal());
     splitContainer.appendChild(addBtn);
   }

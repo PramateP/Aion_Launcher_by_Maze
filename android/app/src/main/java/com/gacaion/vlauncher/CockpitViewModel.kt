@@ -45,7 +45,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.4.0).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.4.1).
  */
 class CockpitController(
     private val activity: Activity,
@@ -445,15 +445,17 @@ class CockpitController(
             "com.google.android.apps.youtube.music",
             "com.google.android.youtube",
             "com.android.vending",
-            "com.xatori.plugshare"
+            "com.xatori.plugshare",
+            "",
+            ""
         )
         val raw = prefs.getString("quick_apps_compose_v2", null)
             ?: prefs.getString("quick_apps_v1", null)
         if (!raw.isNullOrBlank()) {
             try {
                 val arr = JSONArray(raw)
-                val out = MutableList(6) { "" }
-                for (i in 0 until minOf(6, arr.length())) {
+                val out = MutableList(8) { "" }
+                for (i in 0 until minOf(8, arr.length())) {
                     val v = arr.opt(i)
                     out[i] = when (v) {
                         is JSONObject -> v.optString("packageName", "")
@@ -469,7 +471,7 @@ class CockpitController(
 
     private fun saveQuickAppSlots(slots: List<String>) {
         val arr = JSONArray()
-        slots.take(6).forEach { arr.put(it) }
+        slots.take(8).forEach { arr.put(it) }
         prefs.edit().putString("quick_apps_compose_v2", arr.toString()).commit()
     }
 

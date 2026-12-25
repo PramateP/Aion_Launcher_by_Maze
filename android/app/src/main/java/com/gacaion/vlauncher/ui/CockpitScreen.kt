@@ -312,7 +312,7 @@ fun CockpitScreen(controller: CockpitController) {
             visible = toastMsg != null,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 86.dp)
+                .padding(bottom = 104.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(99.dp),

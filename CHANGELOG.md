@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.4.1] - 2026-12-25
+
+### Changed (Distinct Two-Zone Bottom Dock: Single Quick Apps vs Dual-Icon Split Presets)
+- **แยกโครงสร้างและอัตลักษณ์ปุ่มแถบด้านล่างเป็น 2 โซนชัดเจน (`BottomAppsSplitDock.kt`, `CockpitViewModel.kt`, `CockpitScreen.kt`)**:
+  - **โซนซ้าย (~52%) — `📱 แอปด่วนเดี่ยว`:** การ์ดโทนเข้มเรียบ (`surface` + `outline`), ปุ่ม **`ทั้งหมด` (`66×60 dp`)** และปุ่มแอปเดี่ยวทรงสี่เหลี่ยมมนแนวตั้ง **`72×60 dp` (ห่าง `8 dp`)** แสดงไอคอนเดี่ยวใหญ่ `30 dp` ขยายเป็น **8 ช่อง** (migrate ข้อมูลเดิม 6 ช่องอัตโนมัติไม่สูญหาย) พร้อมเลื่อนแนวนอน กดค้างลบเป็นช่อง `+ เพิ่มแอป` และแตะ `+` เพื่อเลือกแอปบันทึกถาวร
+  - **โซนขวา (~48% ใกล้มือคนขับ RHD) — `◫ คู่แอปแบ่ง 2 จอ (Split)`:** การ์ดโทนฟ้า Cockpit Tinted (`primaryContainer` + ขอบสีฟ้า `primary`), ปุ่มคู่แอปทรงแคปซูลแนวนอนกว้าง **`min-width 178 dp × 60 dp` (ห่าง `8 dp`)** แสดง **กรอบจำลอง 2 หน้าจอ `[ไอคอนซ้าย | เส้นแบ่งสีฟ้า | ไอคอนขวา]`** พร้อมปุ่ม **สัดส่วน `50/50`, `60/40`, `40/60` (`height 24 dp`)** และปุ่ม **สลับซ้าย-ขวา `⇄` (`30×24 dp`, ห่าง `6 dp`)** ปิดท้ายด้วยปุ่ม `+ เพิ่มคู่` และ `จัดการ` (`64×60 dp`)
+  - รองรับการแรปเป็น 2 แถวอัตโนมัติเมื่อหน้าจอแคบ (`< 760 dp` / `< 980 px`) และคงระยะเผื่อขอบล่างพ้นแถบควบคุมแอร์รถเสมอ (ปรับระยะ Toast ขึ้นเป็น `bottom = 104 dp`)
+- **ซิงค์ PC Preview (`web/index.html`, `web/js/app.js`, `web/css/cockpit.css`, `web/js/android-bridge.js`)**:
+  - ปรับ `#bottom-apps-dock` เป็น 2 การ์ดโซน (`.dock-zone-single` และ `.dock-zone-split`) พร้อม `.combo-dual-frame` / `.combo-split-bar` และเพิ่ม event กดสลับสัดส่วน `50/50 · 60/40 · 40/60` โดยตรงบนปุ่มคู่แอป
+
+---
+
 ## [2.4.0] - 2026-12-23
 
 ### Changed (Custom Cutout Vehicle Dashboard, Full-Height Media Control & Bottom Quick/Split Dock)
