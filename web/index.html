@@ -87,7 +87,7 @@
         </button>
 
         <button id="btn-app-updater" type="button" class="version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
-          <span id="app-version-tag">v2.4.1</span>
+          <span id="app-version-tag">v2.5.0</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
@@ -185,20 +185,14 @@
 
           <div class="media-controls-row">
             <button id="btn-media-prev" class="media-btn" aria-label="เพลงก่อนหน้า">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
             </button>
             <button id="btn-media-play" class="media-btn play-primary" aria-label="เล่นหรือหยุดชั่วคราว">
-              <svg id="icon-play-svg" viewBox="0 0 24 24" width="24" height="24" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              <svg id="icon-play-svg" viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
             </button>
             <button id="btn-media-next" class="media-btn" aria-label="เพลงถัดไป">
-              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
             </button>
-            <div class="volume-box">
-              <button id="btn-vol-down" class="vol-step-btn" title="ลดเสียง" aria-label="ลดเสียง">−</button>
-              <input id="media-volume" type="range" min="0" max="100" value="72" />
-              <button id="btn-vol-up" class="vol-step-btn" title="เพิ่มเสียง" aria-label="เพิ่มเสียง">+</button>
-              <span id="media-vol-label" class="vol-pct-label">72%</span>
-            </div>
           </div>
         </div>
       </section>
@@ -261,62 +255,45 @@
           </div>
         </div>
 
-        <!-- 3. Tabbed Vehicle Visual & TPMS Stage -->
+        <!-- 3. Structural Chassis Blueprint & 4-Wheel TPMS Stage (Zero real car photo) -->
         <div class="vehicle-compact-stage">
           <div class="vehicle-stage-header compact">
             <div class="title-with-logo">
               <div id="model-eyebrow" class="model-eyebrow hidden">MAGAZINE BATTERY 2.0 • 75.3 kWh • MAX DC 180 kW</div>
               <div class="model-title-row">
                 <img id="official-model-logo" src="assets/vehicles/aion-v-logo-white.png" alt="AION V" class="official-model-logo" />
-                <h1 id="car-model-title" class="car-model-title">AION V 602 Luxury</h1>
+                <h1 id="car-model-title" class="car-model-title">602 Luxury</h1>
               </div>
-              <span id="visual-source-chip" class="visual-source-chip">Official GAC • สีส้ม Volcano Orange</span>
-            </div>
-
-            <div class="stage-tabs" role="tablist">
-              <button class="stage-tab active" data-view="showroom" id="tab-showroom">มุมมองรถจริง</button>
-              <button class="stage-tab" data-view="chassis" id="tab-chassis">โครงสร้าง & TPMS</button>
+              <span id="visual-source-chip" class="visual-source-chip">ผังโครงสร้างตัวรถ &amp; ลมยาง TPMS 4 ล้อ</span>
             </div>
           </div>
 
+          <div class="chassis-status-strip">
+            <button class="status-chip-btn" id="badge-lock-status">
+              <span class="badge-dot locked" id="badge-lock-dot"></span>
+              <span id="badge-lock-text">ประตูล็อกทั้งหมด</span>
+            </button>
+            <button class="status-chip-btn" id="badge-ac-status">
+              <span>❄️</span>
+              <span id="badge-ac-text">แอร์เปิด 23.0°C</span>
+            </button>
+            <button class="status-chip-btn" id="badge-fridge-status" title="แตะเพื่อสลับโหมดตู้เย็น AION V">
+              <span>🧊</span>
+              <span id="badge-fridge-text">ตู้เย็น แช่เย็น 3°C</span>
+            </button>
+            <button class="status-chip-btn" id="badge-chargeport-status">
+              <span>⚡</span>
+              <span id="badge-charge-text">พอร์ตชาร์จปิด</span>
+            </button>
+            <button class="status-chip-btn" id="badge-trunk-status">
+              <span>🚙</span>
+              <span id="badge-trunk-text">ฝาท้ายปิดสนิท</span>
+            </button>
+          </div>
+
           <div class="vehicle-stage-viewport">
-            <!-- VIEW A: Official GAC Vehicle Render View -->
-            <div id="view-showroom" class="car-view active">
-              <div class="hero-car-frame">
-                <div class="showroom-pedestal-ring"></div>
-                <img id="hero-car-img" src="assets/vehicles/aion-v-custom-cutout.png" alt="GAC AION V" class="hero-car-img cutout-car" />
-                <div id="charging-floor-glow" class="charging-floor-glow hidden"></div>
-                <div id="hazard-glow-overlay" class="hazard-glow-overlay hidden"></div>
-
-                <button class="floating-badge pos-top-left" id="badge-lock-status">
-                  <span class="badge-dot locked" id="badge-lock-dot"></span>
-                  <span id="badge-lock-text">ประตูล็อกทั้งหมด</span>
-                </button>
-
-                <button class="floating-badge pos-top-right" id="badge-ac-status">
-                  <span class="badge-icon">❄️</span>
-                  <span id="badge-ac-text">แอร์เปิด 23.0°C</span>
-                </button>
-
-                <button class="floating-badge pos-top-right-sub" id="badge-fridge-status" title="แตะเพื่อสลับโหมดตู้เย็น AION V (แช่เย็น / อุ่น / แช่แข็ง / ปิด)">
-                  <span class="badge-icon">🧊</span>
-                  <span id="badge-fridge-text">ตู้เย็น แช่เย็น 3°C</span>
-                </button>
-
-                <button class="floating-badge pos-bottom-left" id="badge-chargeport-status">
-                  <span class="badge-icon">⚡</span>
-                  <span id="badge-charge-text">พอร์ตชาร์จปิด</span>
-                </button>
-
-                <button class="floating-badge pos-bottom-right" id="badge-trunk-status">
-                  <span class="badge-icon">🚙</span>
-                  <span id="badge-trunk-text">ฝาท้ายปิดสนิท</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- VIEW B: Top-Down Interactive SVG Chassis, Doors & 4-Wheel TPMS -->
-            <div id="view-chassis" class="car-view">
+            <!-- Top-Down Interactive SVG Chassis, Doors & 4-Wheel TPMS (Pressure + Tire Temp) -->
+            <div id="view-chassis" class="car-view active">
               <div class="chassis-tpms-layout">
                 <div class="tpms-side-col left">
                   <div class="tpms-card" id="tpms-card-fl">

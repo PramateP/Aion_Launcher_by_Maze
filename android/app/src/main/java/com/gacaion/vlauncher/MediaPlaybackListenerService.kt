@@ -8,13 +8,9 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.AudioManager
 import android.media.MediaMetadata
-import android.media.VolumeProvider
-import android.media.audiofx.DynamicsProcessing
-import android.media.audiofx.Equalizer
 import android.media.session.MediaController
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
-import android.os.Build
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
@@ -23,8 +19,6 @@ import android.util.Log
 import android.view.KeyEvent
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
-import kotlin.math.log10
-import kotlin.math.roundToInt
 
 /**
  * NotificationListenerService + MediaSessionManager bridge for real playback telemetry & controls
@@ -70,114 +64,6 @@ class MediaPlaybackListenerService : NotificationListenerService() {
 
         @Volatile
         private var cachedArtworkBase64: String = ""
-
-        private const val PREFS_NAME = "aion_v_launcher_prefs"
-        private const val KEY_SW_VOLUME_PCT = "software_volume_pct"
-
-        @Volatile
-        private var softwareDspForced = false
-
-        @Volatile
-        private var lastVolumeMode = "stream"
-
-        private var dynamicsProc: Any? = null
-        private var globalEq: Equalizer? = null
-
-        private fun prefs(context: Context) =
-            context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-
-        private fun getStreamPct(am: AudioManager): Int {
-            val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-            val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-            return ((cur.toFloat() / max.toFloat()) * 100f).roundToInt().coerceIn(0, 100)
-        }
-
-        private fun applySoftwareVolume(context: Context, targetPct: Int): Int {
-            val pct = targetPct.coerceIn(0, 100)
-            prefs(context).edit().putInt(KEY_SW_VOLUME_PCT, pct).apply()
-            val gainDb = when {
-                pct <= 0 -> -60f
-                pct >= 100 -> 0f
-                else -> (20.0 * log10(pct / 100.0)).toFloat().coerceIn(-42f, 0f)
-            }
-            var dspOk = false
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                try {
-                    val dp = (dynamicsProc as? DynamicsProcessing) ?: run {
-                        val cfg = DynamicsProcessing.Config.Builder(
-                            DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
-                            2,
-                            false, 0,
-                            false, 0,
-                            false, 0,
-                            false
-                        ).build()
-                        DynamicsProcessing(0, 0, cfg).also { dynamicsProc = it }
-                    }
-                    dp.setInputGainAllChannelsTo(gainDb)
-                    dp.enabled = pct < 100
-                    dspOk = true
-                } catch (e: Exception) {
-                    Log.w(TAG, "DynamicsProcessing unavailable for session 0", e)
-                    try { (dynamicsProc as? DynamicsProcessing)?.release() } catch (_: Exception) {}
-                    dynamicsProc = null
-                }
-            }
-            if (!dspOk) {
-                try {
-                    val eq = globalEq ?: Equalizer(0, 0).also { globalEq = it }
-                    val range = eq.bandLevelRange
-                    val minMb = range.getOrNull(0)?.toInt() ?: -1500
-                    val maxMb = range.getOrNull(1)?.toInt() ?: 1500
-                    val levelMb = (gainDb * 100f).roundToInt().coerceIn(minMb, maxMb).toShort()
-                    val bands = eq.numberOfBands.toInt()
-                    for (b in 0 until bands) {
-                        eq.setBandLevel(b.toShort(), if (pct >= 100) 0.toShort() else levelMb)
-                    }
-                    eq.enabled = pct < 100
-                    dspOk = true
-                } catch (e: Exception) {
-                    Log.w(TAG, "Global Equalizer unavailable for session 0", e)
-                    try { globalEq?.release() } catch (_: Exception) {}
-                    globalEq = null
-                }
-            }
-            lastVolumeMode = if (dspOk) "software_dsp" else "fixed_carplay"
-            return pct
-        }
-
-        private fun resetSoftwareDspIfUnity() {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                    (dynamicsProc as? DynamicsProcessing)?.let {
-                        it.setInputGainAllChannelsTo(0f)
-                        it.enabled = false
-                    }
-                }
-            } catch (_: Exception) {}
-            try {
-                globalEq?.let { eq ->
-                    val bands = eq.numberOfBands.toInt()
-                    for (b in 0 until bands) {
-                        eq.setBandLevel(b.toShort(), 0.toShort())
-                    }
-                    eq.enabled = false
-                }
-            } catch (_: Exception) {}
-        }
-
-        fun getVolumeMode(context: Context): String {
-            return try {
-                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                if (am != null && (am.isVolumeFixed || softwareDspForced) && lastVolumeMode == "stream") {
-                    "software_dsp"
-                } else {
-                    lastVolumeMode
-                }
-            } catch (_: Exception) {
-                lastVolumeMode
-            }
-        }
 
         fun getActiveSessionPackages(context: Context): List<String> {
             val svc = instance ?: return emptyList()
@@ -245,137 +131,13 @@ class MediaPlaybackListenerService : NotificationListenerService() {
             }
         }
 
-        fun getVolumePercent(context: Context): Int {
-            return try {
-                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return 60
-                if (am.isVolumeFixed || softwareDspForced) {
-                    val saved = prefs(context).getInt(KEY_SW_VOLUME_PCT, 100).coerceIn(0, 100)
-                    if (saved < 100) {
-                        applySoftwareVolume(context, saved)
-                    } else if (lastVolumeMode == "stream") {
-                        lastVolumeMode = "software_dsp"
-                    }
-                    saved
-                } else {
-                    lastVolumeMode = "stream"
-                    getStreamPct(am)
-                }
-            } catch (_: Exception) {
-                60
-            }
-        }
-
-        fun setVolumePercent(context: Context, percent: Int): Int {
-            val pct = percent.coerceIn(0, 100)
-            return try {
-                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return pct
-                // Layer 2: Forward absolute volume to active MediaController when supported
-                val svc = instance
-                val controller = if (svc != null && isListenerEnabled(context)) svc.selectBestController() else null
-                if (controller != null) {
-                    try {
-                        val pInfo = controller.playbackInfo
-                        if (pInfo != null && pInfo.volumeControl == VolumeProvider.VOLUME_CONTROL_ABSOLUTE && pInfo.maxVolume > 0) {
-                            val remoteIdx = ((pct / 100f) * pInfo.maxVolume).roundToInt().coerceIn(0, pInfo.maxVolume)
-                            controller.setVolumeTo(remoteIdx, 0)
-                        }
-                    } catch (_: Exception) {}
-                }
-
-                // Layer 1: STREAM_MUSIC (when box is not fixed-volume)
-                if (!am.isVolumeFixed && !softwareDspForced) {
-                    val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-                    val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                    val targetIdx = ((pct / 100f) * max).roundToInt().coerceIn(0, max)
-                    try {
-                        am.setStreamVolume(AudioManager.STREAM_MUSIC, targetIdx, 0)
-                    } catch (_: SecurityException) {}
-                    val after = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                    if (targetIdx < cur && cur == max && after == max) {
-                        // AI Box firmware refused to lower STREAM_MUSIC from max -> engage software DSP
-                        softwareDspForced = true
-                        return applySoftwareVolume(context, pct)
-                    }
-                    lastVolumeMode = "stream"
-                    resetSoftwareDspIfUnity()
-                    return getStreamPct(am)
-                }
-
-                // Layer 3: Software DSP gain attenuation fallback (fixed-volume CarPlay AI Boxes)
-                applySoftwareVolume(context, pct)
-            } catch (_: Exception) {
-                getVolumePercent(context)
-            }
-        }
-
-        fun adjustVolume(context: Context, direction: Int): Int {
-            val stepDir = if (direction >= 0) AudioManager.ADJUST_RAISE else AudioManager.ADJUST_LOWER
-            return try {
-                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return 60
-                // Layer 2: Forward relative step to active MediaController when supported
-                val svc = instance
-                val controller = if (svc != null && isListenerEnabled(context)) svc.selectBestController() else null
-                if (controller != null) {
-                    try {
-                        val pInfo = controller.playbackInfo
-                        if (pInfo != null && pInfo.volumeControl != VolumeProvider.VOLUME_CONTROL_FIXED) {
-                            controller.adjustVolume(stepDir, 0)
-                        }
-                    } catch (_: Exception) {}
-                }
-
-                // Layer 1: STREAM_MUSIC (FLAG_SHOW_UI + explicit index fallback)
-                if (!am.isVolumeFixed && !softwareDspForced) {
-                    val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1)
-                    val cur = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                    try {
-                        am.adjustStreamVolume(AudioManager.STREAM_MUSIC, stepDir, AudioManager.FLAG_SHOW_UI)
-                    } catch (_: SecurityException) {
-                        try {
-                            am.adjustStreamVolume(AudioManager.STREAM_MUSIC, stepDir, 0)
-                        } catch (_: Exception) {}
-                    }
-                    var after = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                    if (after == cur && ((direction >= 0 && cur < max) || (direction < 0 && cur > 0))) {
-                        val targetIdx = (cur + if (direction >= 0) 1 else -1).coerceIn(0, max)
-                        try {
-                            am.setStreamVolume(AudioManager.STREAM_MUSIC, targetIdx, AudioManager.FLAG_SHOW_UI)
-                        } catch (_: SecurityException) {
-                            try {
-                                am.setStreamVolume(AudioManager.STREAM_MUSIC, targetIdx, 0)
-                            } catch (_: Exception) {}
-                        }
-                        after = am.getStreamVolume(AudioManager.STREAM_MUSIC)
-                    }
-                    if (direction < 0 && cur == max && after == max) {
-                        // Firmware locked stream at 100% -> engage software DSP attenuation
-                        softwareDspForced = true
-                        val saved = prefs(context).getInt(KEY_SW_VOLUME_PCT, 100)
-                        return applySoftwareVolume(context, saved - 5)
-                    }
-                    lastVolumeMode = "stream"
-                    resetSoftwareDspIfUnity()
-                    return getStreamPct(am)
-                }
-
-                // Layer 3: Software DSP gain attenuation fallback
-                val saved = prefs(context).getInt(KEY_SW_VOLUME_PCT, 100)
-                val delta = if (direction >= 0) 5 else -5
-                applySoftwareVolume(context, saved + delta)
-            } catch (_: Exception) {
-                getVolumePercent(context)
-            }
-        }
-
         fun getStatusJson(context: Context): String {
             val svc = instance
             val perm = isListenerEnabled(context)
-            val vol = getVolumePercent(context)
-            val volMode = getVolumeMode(context)
             if (svc != null && perm) {
                 val controller = svc.selectBestController()
                 if (controller != null) {
-                    return svc.buildSnapshotJson(controller, perm, vol, volMode)
+                    return svc.buildSnapshotJson(controller, perm)
                 }
             }
             return JSONObject().apply {
@@ -392,8 +154,6 @@ class MediaPlaybackListenerService : NotificationListenerService() {
                 put("positionMs", 0L)
                 put("durationMs", 0L)
                 put("artworkBase64", "")
-                put("volumePercent", vol)
-                put("volumeMode", volMode)
             }.toString()
         }
 
@@ -644,9 +404,7 @@ class MediaPlaybackListenerService : NotificationListenerService() {
 
     internal fun buildSnapshotJson(
         controller: MediaController,
-        permGranted: Boolean,
-        volPercent: Int,
-        volMode: String
+        permGranted: Boolean
     ): String {
         val meta = controller.metadata
         val pb = controller.playbackState
@@ -682,8 +440,6 @@ class MediaPlaybackListenerService : NotificationListenerService() {
             put("positionMs", pos.coerceAtLeast(0L))
             put("durationMs", duration.coerceAtLeast(0L))
             put("artworkBase64", artB64)
-            put("volumePercent", volPercent)
-            put("volumeMode", volMode)
         }.toString()
     }
 }

@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.5.0] - 2026-12-25
+
+### Changed & Removed (Zero-Scroll Proportions, Remove Volume UI & Real Car Photo, Blueprint TPMS + `tabular-nums`)
+- **ลบปุ่มปรับเสียง (Volume Up/Down/Slider/DSP) ออกทั้งหมด (`LeftMediaAppsColumn.kt`, `CockpitViewModel.kt`, `MediaPlaybackListenerService.kt`, `CockpitModels.kt`, `AndroidManifest.xml`, `web/`)**:
+  - ถอดสิทธิ์ `MODIFY_AUDIO_SETTINGS`, โค้ด `DynamicsProcessing`/`Equalizer`, `volumeReceiver`, `setVolumePercent`/`adjustVolume` และ UI ปรับเสียงทั้ง Android และ Web คงไว้เฉพาะปุ่มควบคุมหลักที่ทำงานได้จริง (`Prev`, `Play/Pause`, `Next`, `Progress`, สลับแหล่งสื่อ, เปิดเต็มจอ)
+  - ปรับขนาดปกอัลบั้มและระยะห่างภายในคอลัมน์ Media ให้รับกับความสูงจริง (`BoxWithConstraints` แนวตั้ง/แนวนอนอัตโนมัติ) พร้อม `maxLines` + `ellipsis` ไม่ดันปุ่มชิดขอบล่าง
+- **ยกเลิกรูปตัวรถจริง → ผังโครงสร้างรถ + TPMS 4 ล้อ (`RightVehicleColumn.kt`, `web/index.html`, `web/js/app.js`)**:
+  - ลบไฟล์ภาพ `aion-v-custom-cutout.png` (Android & Web), `VehicleCutoutHeroStage`, `_carHeroBitmap`, `#view-showroom`, `.stage-tabs` ออกทั้งหมด
+  - แสดง **ผังโครงสร้างรถมุมบน (Top-Down EV Blueprint `Canvas`/`SVG`)** คู่กับ **TPMS 4 ล้อ (แรงดัน + อุณหภูมิยางแต่ละล้อ `°C`)**, `SoC %`, ระยะทางวิ่ง, อุณหภูมิแบต, `HV Volt`, `12V`, ไมล์สะสม, อัตราสิ้นเปลือง, อุณหภูมิในรถ/ภายนอก และ `Trip A / Trip B` (`Reset`/`บันทึก`/`ประวัติ`) ครบจบในหน้าเดียวโดยไม่ต้อง Scroll
+- **จัดสัดส่วนความสูง & `tabular-nums` (`CockpitScreen.kt`, `BottomAppsSplitDock.kt`, `web/css/cockpit.css`)**:
+  - ใช้ `fontFeatureSettings = "tnum"` (Compose) และ `font-variant-numeric: tabular-nums` (CSS) กับตัวเลขทุกจุดเพื่อไม่ให้การ์ดขยับกระตุกเวลาตัวเลขเปลี่ยน
+  - ปรับความสูง Top Bar (`46 dp` / `46 px`) และแถบด้านล่าง 2 โซน (`88 dp` /ปุ่ม `56 px`) เพื่อคืนพื้นที่แนวตั้งและไม่เกิด Scrollbar เกินจำเป็นบนจอ 14.6 นิ้ว
+
+---
+
 ## [2.4.1] - 2026-12-25
 
 ### Changed (Distinct Two-Zone Bottom Dock: Single Quick Apps vs Dual-Icon Split Presets)

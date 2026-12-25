@@ -325,7 +325,6 @@ function renderMedia() {
   const artworkImg = document.getElementById('media-artwork-img');
   const eq = document.getElementById('eq-bars');
   const playSvg = document.getElementById('icon-play-svg');
-  const volLabel = document.getElementById('media-vol-label');
 
   if (useNative) {
     const title = nativeMediaSnapshot.title || 'กำลังเล่นสื่อบนกล่อง AI Box';
@@ -384,10 +383,6 @@ function renderMedia() {
         ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
         : '<path d="M8 5v14l11-7z"/>';
     }
-  }
-
-  if (volLabel) {
-    volLabel.textContent = `${mediaState.volumePercent}%`;
   }
 }
 
@@ -463,26 +458,6 @@ document.getElementById('btn-cycle-source').addEventListener('click', () => {
   renderMedia();
   showToast(`สลับแหล่งเสียงเป็น ${MEDIA_SOURCES[mediaState.sourceIdx]}`);
 });
-
-function handleVolumeStep(dir) {
-  if (androidBridge.isNativeApk) {
-    const nextVol = androidBridge.adjustMediaVolume(dir);
-    if (typeof nextVol === 'number' && !Number.isNaN(nextVol)) {
-      mediaState.volumePercent = nextVol;
-      if (nativeMediaSnapshot) nativeMediaSnapshot.volumePercent = nextVol;
-      renderMedia();
-      return;
-    }
-  }
-  mediaState.volumePercent = Math.max(0, Math.min(100, mediaState.volumePercent + (dir >= 0 ? 8 : -8)));
-  renderMedia();
-  showToast(`ระดับเสียงสื่อ: ${mediaState.volumePercent}%`);
-}
-
-const volDownBtn = document.getElementById('btn-vol-down');
-const volUpBtn = document.getElementById('btn-vol-up');
-if (volDownBtn) volDownBtn.addEventListener('click', () => handleVolumeStep(-1));
-if (volUpBtn) volUpBtn.addEventListener('click', () => handleVolumeStep(1));
 
 renderMedia();
 
@@ -1218,18 +1193,7 @@ document.getElementById('btn-close-split').addEventListener('click', () => {
 
 renderAppsAndSplitPresets();
 
-// ==================== VEHICLE STAGE TABS & CONTROLS ====================
-function switchCarView(viewName) {
-  document.querySelectorAll('.stage-tab').forEach((t) => {
-    t.classList.toggle('active', t.dataset.view === viewName);
-  });
-  document.getElementById('view-showroom').classList.toggle('active', viewName === 'showroom');
-  document.getElementById('view-chassis').classList.toggle('active', viewName === 'chassis');
-}
-
-document.querySelectorAll('.stage-tab').forEach((tab) => {
-  tab.addEventListener('click', () => switchCarView(tab.dataset.view));
-});
+// ==================== STRUCTURAL CHASSIS & TPMS CONTROLS ====================
 
 // Floating Badges & Chassis Quick Tap
 document.getElementById('badge-lock-status').addEventListener('click', () => {
@@ -1312,20 +1276,8 @@ function renderVehicleTelemetry(state, conn) {
   document.getElementById('gac-mode-label').textContent = modeNames[conn.mode] || conn.mode;
   document.getElementById('vehicle-plate').textContent = state.spec.vin.slice(-8);
 
-  // Always show the user's custom transparent cutout image with no color-switching filter
-  const heroImg = document.getElementById('hero-car-img');
-  if (heroImg) {
-    const customSrc = 'assets/vehicles/aion-v-custom-cutout.png';
-    if (heroImg.getAttribute('src') !== customSrc) {
-      heroImg.setAttribute('src', customSrc);
-    }
-    const isLightTheme = currentTheme === 'light';
-    heroImg.style.filter = isLightTheme
-      ? 'drop-shadow(0 12px 18px rgba(15, 28, 36, 0.22))'
-      : 'drop-shadow(0 16px 24px rgba(0, 0, 0, 0.56))';
-  }
-
   const visual = gac.getResolvedVisual();
+  const isLightTheme = currentTheme === 'light';
   // Official Logo, Model Title, Eyebrow & Source Chip
   const logoEl = document.getElementById('official-model-logo');
   if (logoEl) {
@@ -1343,7 +1295,7 @@ function renderVehicleTelemetry(state, conn) {
   const eyebrowEl = document.getElementById('model-eyebrow');
   if (eyebrowEl) eyebrowEl.textContent = state.spec.tagline || visual.model.tagline;
   const srcChip = document.getElementById('visual-source-chip');
-  if (srcChip) srcChip.textContent = 'GAC AION V • Custom Cutout';
+  if (srcChip) srcChip.textContent = 'ผังโครงสร้างตัวรถ & ลมยาง TPMS 4 ล้อ';
 
   const svgKwh = document.getElementById('svg-bat-kwh-text');
   if (svgKwh) svgKwh.textContent = `${state.spec.batteryCapacityKwh.toFixed(1)} kWh`;
@@ -1385,19 +1337,21 @@ function renderVehicleTelemetry(state, conn) {
   document.getElementById('bat-volt-val').textContent = `${state.hvVoltage.toFixed(1)} V`;
 
   const chargePill = document.getElementById('charging-pill');
-  const floorGlow = document.getElementById('charging-floor-glow');
-  if (state.isCharging) {
-    chargePill.classList.remove('hidden');
-    chargePill.textContent = `⚡ กำลังชาร์จ DC ${state.chargePowerKw.toFixed(1)} kW • อีก ${state.chargeRemainMin} นาทีเต็ม`;
-    floorGlow.classList.remove('hidden');
-  } else {
-    chargePill.classList.add('hidden');
-    floorGlow.classList.add('hidden');
+  if (chargePill) {
+    if (state.isCharging) {
+      chargePill.classList.remove('hidden');
+      chargePill.textContent = `⚡ กำลังชาร์จ DC ${state.chargePowerKw.toFixed(1)} kW • อีก ${state.chargeRemainMin} นาทีเต็ม`;
+    } else {
+      chargePill.classList.add('hidden');
+    }
   }
 
-  document.getElementById('hazard-glow-overlay').classList.toggle('hidden', !state.hazardOn);
+  const floorGlow = document.getElementById('charging-floor-glow');
+  if (floorGlow) floorGlow.classList.toggle('hidden', !state.isCharging);
+  const hazardEl = document.getElementById('hazard-glow-overlay');
+  if (hazardEl) hazardEl.classList.toggle('hidden', !state.hazardOn);
 
-  // 3D Showroom Floating Badges
+  // Status Chips
   const anyDoorOpen = state.doors.fl || state.doors.fr || state.doors.rl || state.doors.rr;
   const lockDot = document.getElementById('badge-lock-dot');
   lockDot.classList.toggle('unlocked', !state.isLocked || anyDoorOpen);

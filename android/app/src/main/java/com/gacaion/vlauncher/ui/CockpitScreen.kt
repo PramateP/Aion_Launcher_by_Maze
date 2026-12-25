@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -41,7 +42,6 @@ fun CockpitScreen(controller: CockpitController) {
     val splitPresets by controller.splitPresets.collectAsState()
     val quickAppSlots by controller.quickAppSlots.collectAsState()
     val installedApps by controller.installedApps.collectAsState()
-    val carHeroBitmap by controller.carHeroBitmap.collectAsState()
     val tripA by controller.tripA.collectAsState()
     val tripB by controller.tripB.collectAsState()
     val tripHistory by controller.tripHistory.collectAsState()
@@ -69,13 +69,13 @@ fun CockpitScreen(controller: CockpitController) {
 
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+                verticalArrangement = Arrangement.spacedBy(7.dp)
             ) {
-                // ==================== TOP BAR (CLEAN, NO DUPLICATE ODOMETER/CONSUMPTION) ====================
+                // ==================== TOP BAR (46.dp, TABULAR NUMS) ====================
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .height(46.dp),
                     shape = RoundedCornerShape(16.dp),
                     color = p.surface,
                     border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
@@ -98,7 +98,15 @@ fun CockpitScreen(controller: CockpitController) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(clockTime, fontSize = if (isCompactWidth) 17.sp else 19.sp, fontWeight = FontWeight.ExtraBold, color = p.textPrimary, maxLines = 1, softWrap = false)
+                                Text(
+                                    clockTime,
+                                    fontSize = if (isCompactWidth) 17.sp else 19.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = p.textPrimary,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                                 if (!isSplitPaneWidth) {
                                     Text(clockDate, fontSize = 11.sp, color = p.textSecondary, maxLines = 1, softWrap = false)
                                 }
@@ -163,9 +171,25 @@ fun CockpitScreen(controller: CockpitController) {
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text("${weather.emoji} ${weather.tempC}°C", fontSize = if (isCompactWidth) 11.sp else 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1, softWrap = false)
+                                Text(
+                                    "${weather.emoji} ${weather.tempC}°C",
+                                    fontSize = if (isCompactWidth) 11.sp else 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = p.textPrimary,
+                                    style = TextStyle(fontFeatureSettings = "tnum"),
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
                                 if (!isSplitPaneWidth) {
-                                    Text("💧 ${weather.rainProbPct}%", fontSize = 10.5.sp, color = p.primary, fontWeight = FontWeight.Medium, maxLines = 1, softWrap = false)
+                                    Text(
+                                        "💧 ${weather.rainProbPct}%",
+                                        fontSize = 10.5.sp,
+                                        color = p.primary,
+                                        fontWeight = FontWeight.Medium,
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
                                 if (!isCompactWidth) {
                                     Text(
@@ -224,8 +248,6 @@ fun CockpitScreen(controller: CockpitController) {
                             media = media,
                             onMediaAction = controller::mediaControl,
                             onSelectMediaSource = controller::selectMediaSource,
-                            onVolumeChange = controller::setVolumePercent,
-                            onVolumeStep = controller::adjustVolume,
                             onOpenMediaApp = controller::openActiveMediaApp,
                             onOpenMediaPermission = { controller.triggerWizardStep("media") }
                         )
@@ -234,7 +256,6 @@ fun CockpitScreen(controller: CockpitController) {
                             modifier = Modifier.weight(0.64f),
                             vehicle = vehicle,
                             gps = gps,
-                            carBitmap = carHeroBitmap,
                             tripA = tripA,
                             tripB = tripB,
                             tripHistoryCount = tripHistory.size,
@@ -257,12 +278,10 @@ fun CockpitScreen(controller: CockpitController) {
                         LeftMediaAppsColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(300.dp),
+                                .height(250.dp),
                             media = media,
                             onMediaAction = controller::mediaControl,
                             onSelectMediaSource = controller::selectMediaSource,
-                            onVolumeChange = controller::setVolumePercent,
-                            onVolumeStep = controller::adjustVolume,
                             onOpenMediaApp = controller::openActiveMediaApp,
                             onOpenMediaPermission = { controller.triggerWizardStep("media") }
                         )
@@ -270,10 +289,9 @@ fun CockpitScreen(controller: CockpitController) {
                         RightVehicleColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(560.dp),
+                                .height(540.dp),
                             vehicle = vehicle,
                             gps = gps,
-                            carBitmap = carHeroBitmap,
                             tripA = tripA,
                             tripB = tripB,
                             tripHistoryCount = tripHistory.size,

@@ -45,7 +45,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.4.1).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.5.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -125,9 +125,6 @@ class CockpitController(
     private val _updater = MutableStateFlow(loadInitialUpdaterState())
     val updater: StateFlow<GitUpdaterUiState> = _updater.asStateFlow()
 
-    private val _carHeroBitmap = MutableStateFlow<ImageBitmap?>(null)
-    val carHeroBitmap: StateFlow<ImageBitmap?> = _carHeroBitmap.asStateFlow()
-
     private val _appActionTarget = MutableStateFlow<InstalledAppInfo?>(null)
     val appActionTarget: StateFlow<InstalledAppInfo?> = _appActionTarget.asStateFlow()
 
@@ -136,7 +133,6 @@ class CockpitController(
     private var toastJob: Job? = null
     private var mockDriveJob: Job? = null
     private var packageReceiverRegistered = false
-    private var volumeReceiverRegistered = false
     private var autoCheckJob: Job? = null
     private var mockCaptchaTargetX: Int = 148
     private var lastSplitLeftPct: Int = 60
@@ -147,19 +143,9 @@ class CockpitController(
         }
     }
 
-    private val volumeReceiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context?, intent: Intent?) {
-            val pct = MediaPlaybackListenerService.getVolumePercent(activity)
-            val mode = MediaPlaybackListenerService.getVolumeMode(activity)
-            _media.update { it.copy(volumePercent = pct, volumeMode = mode) }
-        }
-    }
-
     fun start() {
-        loadCarHeroBitmapAsync()
         loadInstalledAppsAsync()
         registerPackageReceiver()
-        registerVolumeReceiver()
         refreshWizardStatus()
         refreshMediaSnapshot()
         refreshNetworkFromJson(networkMonitor.getStatusJson())
@@ -191,12 +177,6 @@ class CockpitController(
                 activity.unregisterReceiver(packageReceiver)
             } catch (_: Exception) {}
             packageReceiverRegistered = false
-        }
-        if (volumeReceiverRegistered) {
-            try {
-                activity.unregisterReceiver(volumeReceiver)
-            } catch (_: Exception) {}
-            volumeReceiverRegistered = false
         }
     }
 
@@ -338,18 +318,7 @@ class CockpitController(
         else -> "⛅" to "ปกติ"
     }
 
-    // ==================== Custom Vehicle Cutout Asset ====================
-
-    private fun loadCarHeroBitmapAsync() {
-        scope.launch(Dispatchers.IO) {
-            try {
-                activity.assets.open("vehicles/aion-v-custom-cutout.png").use { stream ->
-                    val bmp = BitmapFactory.decodeStream(stream)
-                    if (bmp != null) _carHeroBitmap.value = bmp.asImageBitmap()
-                }
-            } catch (_: Exception) {}
-        }
-    }
+    // ==================== Vehicle Telemetry Units ====================
 
     fun cycleTpmsUnit() {
         val next = when (_vehicle.value.tpmsUnit) {
@@ -373,19 +342,6 @@ class CockpitController(
             }
             activity.registerReceiver(packageReceiver, filter)
             packageReceiverRegistered = true
-        } catch (_: Exception) {}
-    }
-
-    private fun registerVolumeReceiver() {
-        if (volumeReceiverRegistered) return
-        try {
-            val filter = IntentFilter("android.media.VOLUME_CHANGED_ACTION")
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                activity.registerReceiver(volumeReceiver, filter, Context.RECEIVER_EXPORTED)
-            } else {
-                activity.registerReceiver(volumeReceiver, filter)
-            }
-            volumeReceiverRegistered = true
         } catch (_: Exception) {}
     }
 
@@ -760,7 +716,7 @@ class CockpitController(
         } catch (_: Exception) {}
     }
 
-    // ==================== MediaSession & Volume Bridge ====================
+    // ==================== MediaSession Bridge ====================
 
     fun refreshMediaSnapshot() {
         val json = JSONObject(MediaPlaybackListenerService.getStatusJson(activity))
@@ -827,9 +783,7 @@ class CockpitController(
             playing = json.optBoolean("playing", false),
             positionMs = json.optLong("positionMs", 0L),
             durationMs = json.optLong("durationMs", 210_000L).coerceAtLeast(1000L),
-            artwork = art,
-            volumePercent = json.optInt("volumePercent", 65),
-            volumeMode = json.optString("volumeMode", "stream")
+            artwork = art
         )
     }
 
@@ -869,32 +823,6 @@ class CockpitController(
     fun mediaControl(action: String) {
         MediaPlaybackListenerService.controlPlayback(activity, action)
         mainHandler.postDelayed({ refreshMediaSnapshot() }, 250L)
-    }
-
-    fun setVolumePercent(pct: Int) {
-        val actual = MediaPlaybackListenerService.setVolumePercent(activity, pct)
-        val mode = MediaPlaybackListenerService.getVolumeMode(activity)
-        _media.update { it.copy(volumePercent = actual, volumeMode = mode) }
-    }
-
-    fun adjustVolume(direction: Int) {
-        val actual = MediaPlaybackListenerService.adjustVolume(activity, direction)
-        val mode = MediaPlaybackListenerService.getVolumeMode(activity)
-        _media.update { it.copy(volumePercent = actual, volumeMode = mode) }
-        if (mode == "fixed_carplay") {
-            try {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    val panel = Intent("android.settings.panel.action.VOLUME").apply {
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    }
-                    if (panel.resolveActivity(activity.packageManager) != null) {
-                        activity.startActivity(panel)
-                        return
-                    }
-                }
-            } catch (_: Exception) {}
-            showToast("กล่องล็อกสัญญาณเสียงคงที่ผ่าน CarPlay — ปรับระดับเสียงที่ปุ่มพวงมาลัยรถ")
-        }
     }
 
     fun openActiveMediaApp() {
@@ -1766,7 +1694,7 @@ class CockpitController(
 
     fun triggerMockGitUpdate() {
         val cur = _updater.value.currentVersion
-        val next = "2.5.0"
+        val next = "2.6.0"
         _updater.update {
             it.copy(
                 status = "update_available",

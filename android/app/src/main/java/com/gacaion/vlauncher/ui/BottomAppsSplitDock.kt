@@ -62,7 +62,7 @@ fun BottomAppsSplitDock(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(94.dp),
+                    .height(88.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -174,14 +174,14 @@ private fun SingleQuickAppsZone(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(60.dp),
+                    .height(56.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // App Drawer Trigger Button
                 Column(
                     modifier = Modifier
-                        .size(width = 66.dp, height = 60.dp)
+                        .size(width = 66.dp, height = 56.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(p.primaryContainer)
                         .clickable { onOpenAppDrawer() }
@@ -219,7 +219,7 @@ private fun SingleQuickAppsZone(
                         val isEmpty = pkg.isBlank()
                         Column(
                             modifier = Modifier
-                                .size(width = 72.dp, height = 60.dp)
+                                .size(width = 72.dp, height = 56.dp)
                                 .clip(RoundedCornerShape(14.dp))
                                 .background(if (isEmpty) p.surfaceLowest else p.surfaceHigh)
                                 .border(
@@ -355,7 +355,7 @@ private fun SplitPresetsZone(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(60.dp),
+                        .height(56.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -378,7 +378,7 @@ private fun SplitPresetsZone(
                             }
                             Row(
                                 modifier = Modifier
-                                    .height(60.dp)
+                                    .height(56.dp)
                                     .widthIn(min = 178.dp)
                                     .clip(RoundedCornerShape(15.dp))
                                     .background(p.surfaceHigh)
@@ -469,7 +469,7 @@ private fun SplitPresetsZone(
                         // Trailing Add Pair Shortcut
                         Row(
                             modifier = Modifier
-                                .height(60.dp)
+                                .height(56.dp)
                                 .clip(RoundedCornerShape(15.dp))
                                 .background(p.surfaceLowest)
                                 .border(1.dp, p.primary.copy(alpha = 0.4f), RoundedCornerShape(15.dp))
@@ -498,7 +498,7 @@ private fun SplitPresetsZone(
                     // Manage Split Presets Button (Rightmost RHD side)
                     Column(
                         modifier = Modifier
-                            .size(width = 64.dp, height = 60.dp)
+                            .size(width = 64.dp, height = 56.dp)
                             .clip(RoundedCornerShape(14.dp))
                             .background(p.primaryContainer)
                             .clickable { onOpenSplitManager() }

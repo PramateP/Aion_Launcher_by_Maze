@@ -54,9 +54,7 @@ data class MediaState(
     val playing: Boolean = false,
     val positionMs: Long = 0L,
     val durationMs: Long = 210_000L,
-    val artwork: ImageBitmap? = null,
-    val volumePercent: Int = 65,
-    val volumeMode: String = "stream"
+    val artwork: ImageBitmap? = null
 )
 
 data class GpsDriveState(
@@ -177,7 +175,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.4.1",
+    val currentVersion: String = "2.5.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
