@@ -87,7 +87,7 @@
         </button>
 
         <button id="btn-app-updater" type="button" class="version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
-          <span id="app-version-tag">v2.5.1</span>
+          <span id="app-version-tag">v2.5.2</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
@@ -149,24 +149,26 @@
       <section class="panel-card apps-media-zone">
         <!-- Media Player Card -->
         <div class="media-card">
-          <div class="media-header">
-            <div class="media-artwork" id="media-artwork">
-              <img id="media-artwork-img" class="media-artwork-img hidden" alt="Album Artwork" />
+          <div class="media-source-row">
+            <span id="media-source-badge" class="source-badge">SPOTIFY • AI BOX</span>
+            <div class="media-head-actions">
+              <button id="btn-cycle-source" class="mini-ghost-btn">สลับแหล่งเสียง</button>
+              <button id="btn-media-expand" class="mini-ghost-btn" title="เปิดแอปสื่อเต็มจอ">↗ ขยาย</button>
+            </div>
+          </div>
+
+          <div class="media-artwork" id="media-artwork">
+            <img id="media-artwork-img" class="media-artwork-img hidden" alt="Album Artwork" />
+            <div class="media-artwork-placeholder">
               <div class="eq-bars" id="eq-bars">
                 <span></span><span></span><span></span><span></span>
               </div>
             </div>
-            <div class="media-info">
-              <div class="media-source-row">
-                <span id="media-source-badge" class="source-badge">SPOTIFY • AI BOX</span>
-                <div class="media-head-actions">
-                  <button id="btn-cycle-source" class="mini-ghost-btn">สลับแหล่งเสียง</button>
-                  <button id="btn-media-expand" class="mini-ghost-btn" title="เปิดแอปสื่อเต็มจอ">↗ ขยาย</button>
-                </div>
-              </div>
-              <h3 id="media-title" class="media-title">Midnight City Cruise</h3>
-              <p id="media-artist" class="media-artist">Synthwave EV Drive • ADiGO Spatial Audio</p>
-            </div>
+          </div>
+
+          <div class="media-info">
+            <h3 id="media-title" class="media-title">Midnight City Cruise</h3>
+            <p id="media-artist" class="media-artist">Synthwave EV Drive • ADiGO Spatial Audio</p>
           </div>
 
           <div class="media-progress-wrap">
@@ -1044,7 +1046,7 @@
         <div class="updater-ver-compare-grid">
           <div class="updater-ver-card">
             <span class="updater-ver-label">เวอร์ชันปัจจุบันในเครื่อง</span>
-            <strong id="updater-current-ver" class="updater-ver-num">v2.5.1</strong>
+            <strong id="updater-current-ver" class="updater-ver-num">v2.5.2</strong>
             <span id="updater-env-meta" class="updater-ver-sub">ตรวจสอบสภาพแวดล้อม...</span>
           </div>
           <div class="updater-ver-arrow" aria-hidden="true">→</div>

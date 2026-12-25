@@ -37,8 +37,9 @@ private val TabularTimeStyle = TextStyle(fontFeatureSettings = "tnum")
 
 /**
  * Balanced Media Player Column (~36% width on 14.6-inch landscape cockpit).
+ * - Half-card framed album artwork showcase with uniform breathable margins.
  * - Fits cleanly above the bottom dock with zero overflow or clipping.
- * - Volume controls have been completely removed; only real working playback controls remain.
+ * - Volume controls removed; only real working playback controls remain.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -58,149 +59,92 @@ fun LeftMediaAppsColumn(
         color = p.surface,
         border = BorderStroke(1.dp, p.outline)
     ) {
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+                .padding(horizontal = 16.dp, vertical = 14.dp)
         ) {
-            // 1. Source Switcher Bar (fixed 32.dp height)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(32.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            val isFullHeight = maxHeight >= 270.dp
+            val cardHeight = maxHeight
+
+            if (isFullHeight) {
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
                 ) {
-                    media.sources.forEach { src ->
-                        val bg = if (src.selected) p.primaryContainer else p.surfaceHigh
-                        val fg = if (src.selected) p.onPrimaryContainer else p.textSecondary
-                        Row(
-                            modifier = Modifier
-                                .height(30.dp)
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(bg)
-                                .border(
-                                    width = if (src.selected) 1.dp else 0.dp,
-                                    color = if (src.selected) p.primary else Color.Transparent,
-                                    shape = RoundedCornerShape(99.dp)
+                    // 1. Source Switcher Bar (fixed 32.dp height)
+                    MediaSourceHeaderBar(
+                        media = media,
+                        p = p,
+                        barHeight = 32,
+                        onSelectMediaSource = onSelectMediaSource,
+                        onOpenMediaPermission = onOpenMediaPermission,
+                        onOpenMediaApp = onOpenMediaApp
+                    )
+
+                    // 2. Half-Card Framed Album Artwork (~50%-54% of Card height, clean 22.dp side margins)
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .weight(1f)
+                            .clip(RoundedCornerShape(22.dp))
+                            .background(
+                                Brush.linearGradient(
+                                    listOf(p.primaryContainer, p.surfaceHigh, p.surfaceLowest)
                                 )
-                                .combinedClickable(
-                                    onClick = { onSelectMediaSource(src.packageName, false) },
-                                    onLongClick = { onSelectMediaSource(src.packageName, true) }
-                                )
-                                .padding(horizontal = 11.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            if (src.hasActiveSession) {
+                            )
+                            .border(1.dp, p.outline.copy(alpha = 0.8f), RoundedCornerShape(22.dp))
+                            .clickable { onOpenMediaApp() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (media.artwork != null) {
+                            Image(
+                                bitmap = media.artwork,
+                                contentDescription = media.title,
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier.fillMaxSize()
+                            )
+                        } else {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(6.dp)
+                                        .size(64.dp)
                                         .clip(CircleShape)
-                                        .background(p.success)
+                                        .background(Color.Black.copy(alpha = 0.18f))
+                                        .border(1.dp, p.outline.copy(alpha = 0.6f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.MusicNote,
+                                        contentDescription = null,
+                                        tint = p.primary,
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                }
+                                Text(
+                                    "แตะเพื่อเปิดแอปสื่อ",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = p.textSecondary,
+                                    maxLines = 1
                                 )
                             }
-                            Text(
-                                text = src.label,
-                                fontSize = 10.5.sp,
-                                fontWeight = if (src.selected) FontWeight.Bold else FontWeight.Medium,
-                                color = fg,
-                                maxLines = 1,
-                                softWrap = false
-                            )
                         }
                     }
-                }
 
-                if (!media.permissionGranted) {
-                    Text(
-                        text = "เปิดสิทธิ์",
-                        fontSize = 10.sp,
-                        color = p.warning,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(p.warningContainer)
-                            .clickable { onOpenMediaPermission() }
-                            .padding(horizontal = 8.dp, vertical = 6.dp)
-                    )
-                }
-
-                Box(
-                    modifier = Modifier
-                        .size(32.dp)
-                        .clip(CircleShape)
-                        .background(p.surfaceHigh)
-                        .border(1.dp, p.outline, CircleShape)
-                        .clickable { onOpenMediaApp() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Rounded.OpenInFull,
-                        contentDescription = "ขยายแอปสื่อเต็มจอ",
-                        tint = p.textPrimary,
-                        modifier = Modifier.size(16.dp)
-                    )
-                }
-            }
-
-            // 2. Adaptive Artwork & Track Showcase (fills exact remaining vertical room)
-            BoxWithConstraints(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                val midW = maxWidth
-                val midH = maxHeight
-                if (midH >= 190.dp) {
-                    val artSize = minOf(midW * 0.60f, midH - 84.dp).coerceIn(92.dp, 196.dp)
+                    // 3. Bottom Half: Track Info + Progress Bar + Playback Controls
                     Column(
-                        modifier = Modifier.fillMaxSize(),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(artSize)
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(Brush.linearGradient(listOf(p.primaryContainer, p.surfaceLowest)))
-                                .border(1.dp, p.outline.copy(alpha = 0.8f), RoundedCornerShape(22.dp))
-                                .clickable { onOpenMediaApp() },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            if (media.artwork != null) {
-                                Image(
-                                    bitmap = media.artwork,
-                                    contentDescription = media.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
-                                )
-                            } else {
-                                Column(
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Icon(Icons.Rounded.MusicNote, null, tint = p.primary, modifier = Modifier.size(artSize * 0.36f))
-                                    Text("แตะเปิดแอปสื่อ", fontSize = 10.sp, color = p.textMuted, maxLines = 1)
-                                }
-                            }
-                        }
-
                         Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 6.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
@@ -209,7 +153,7 @@ fun LeftMediaAppsColumn(
                                 fontSize = 16.5.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = p.textPrimary,
-                                maxLines = if (midH >= 230.dp) 2 else 1,
+                                maxLines = if (cardHeight >= 390.dp) 2 else 1,
                                 lineHeight = 20.sp,
                                 textAlign = TextAlign.Center,
                                 overflow = TextOverflow.Ellipsis
@@ -236,19 +180,47 @@ fun LeftMediaAppsColumn(
                                     .padding(horizontal = 10.dp, vertical = 2.dp)
                             )
                         }
+
+                        MediaProgressAndControls(
+                            media = media,
+                            p = p,
+                            onMediaAction = onMediaAction
+                        )
                     }
-                } else {
-                    val artSize = (midH - 12.dp).coerceIn(72.dp, 132.dp)
+                }
+            } else {
+                // Compact Split-Pane Fallback: Album Artwork takes ~46% width on the left
+                Column(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    MediaSourceHeaderBar(
+                        media = media,
+                        p = p,
+                        barHeight = 30,
+                        onSelectMediaSource = onSelectMediaSource,
+                        onOpenMediaPermission = onOpenMediaPermission,
+                        onOpenMediaApp = onOpenMediaApp
+                    )
+
                     Row(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(artSize)
+                                .fillMaxHeight()
+                                .padding(vertical = 2.dp)
+                                .weight(0.46f)
                                 .clip(RoundedCornerShape(18.dp))
-                                .background(Brush.linearGradient(listOf(p.primaryContainer, p.surfaceLowest)))
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(p.primaryContainer, p.surfaceHigh, p.surfaceLowest)
+                                    )
+                                )
                                 .border(1.dp, p.outline.copy(alpha = 0.8f), RoundedCornerShape(18.dp))
                                 .clickable { onOpenMediaApp() },
                             contentAlignment = Alignment.Center
@@ -261,119 +233,249 @@ fun LeftMediaAppsColumn(
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
-                                Icon(Icons.Rounded.MusicNote, null, tint = p.primary, modifier = Modifier.size(artSize * 0.42f))
+                                Box(
+                                    modifier = Modifier
+                                        .size(54.dp)
+                                        .clip(CircleShape)
+                                        .background(Color.Black.copy(alpha = 0.18f))
+                                        .border(1.dp, p.outline.copy(alpha = 0.6f), CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.MusicNote,
+                                        contentDescription = null,
+                                        tint = p.primary,
+                                        modifier = Modifier.size(28.dp)
+                                    )
+                                }
                             }
                         }
 
                         Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            modifier = Modifier
+                                .weight(0.54f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = media.title,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                color = p.textPrimary,
-                                maxLines = 2,
-                                lineHeight = 19.sp,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = media.artist,
-                                fontSize = 12.sp,
-                                color = p.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = media.sourceName,
-                                fontSize = 9.5.sp,
-                                color = p.primary,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .background(p.primaryContainer.copy(alpha = 0.6f))
-                                    .padding(horizontal = 9.dp, vertical = 2.dp)
+                            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    text = media.title,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = p.textPrimary,
+                                    maxLines = 2,
+                                    lineHeight = 19.sp,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = media.artist,
+                                    fontSize = 12.sp,
+                                    color = p.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = media.sourceName,
+                                    fontSize = 9.5.sp,
+                                    color = p.primary,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .padding(top = 1.dp)
+                                        .clip(RoundedCornerShape(99.dp))
+                                        .background(p.primaryContainer.copy(alpha = 0.6f))
+                                        .padding(horizontal = 9.dp, vertical = 2.dp)
+                                )
+                            }
+
+                            MediaProgressAndControls(
+                                media = media,
+                                p = p,
+                                onMediaAction = onMediaAction
                             )
                         }
                     }
                 }
             }
+        }
+    }
+}
 
-            // 3. Progress Bar + Core Playback Controls (Prev / Play-Pause / Next)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 2.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                val progress = if (media.durationMs > 0L) {
-                    (media.positionMs.toFloat() / media.durationMs.toFloat()).coerceIn(0f, 1f)
-                } else 0f
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(5.dp)
-                            .clip(RoundedCornerShape(99.dp)),
-                        color = p.primary,
-                        trackColor = p.track
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(formatMs(media.positionMs), fontSize = 10.5.sp, color = p.textMuted, style = TabularTimeStyle)
-                        Text(formatMs(media.durationMs), fontSize = 10.5.sp, color = p.textMuted, style = TabularTimeStyle)
-                    }
-                }
-
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun MediaSourceHeaderBar(
+    media: MediaState,
+    p: CockpitPalette,
+    barHeight: Int,
+    onSelectMediaSource: (String, Boolean) -> Unit,
+    onOpenMediaPermission: () -> Unit,
+    onOpenMediaApp: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(barHeight.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            media.sources.forEach { src ->
+                val bg = if (src.selected) p.primaryContainer else p.surfaceHigh
+                val fg = if (src.selected) p.onPrimaryContainer else p.textSecondary
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .height((barHeight - 2).dp)
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(bg)
+                        .border(
+                            width = if (src.selected) 1.dp else 0.dp,
+                            color = if (src.selected) p.primary else Color.Transparent,
+                            shape = RoundedCornerShape(99.dp)
+                        )
+                        .combinedClickable(
+                            onClick = { onSelectMediaSource(src.packageName, false) },
+                            onLongClick = { onSelectMediaSource(src.packageName, true) }
+                        )
+                        .padding(horizontal = 11.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally)
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(width = 54.dp, height = 44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(p.surfaceHigh)
-                            .border(1.dp, p.outline, RoundedCornerShape(14.dp))
-                            .clickable { onMediaAction("prev") },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Rounded.SkipPrevious, contentDescription = "ก่อนหน้า", tint = p.textPrimary, modifier = Modifier.size(25.dp))
-                    }
-                    Box(
-                        modifier = Modifier
-                            .size(width = 84.dp, height = 48.dp)
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(p.primary)
-                            .clickable { onMediaAction("toggle") },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (media.playing) "หยุด" else "เล่น",
-                            tint = p.onPrimary,
-                            modifier = Modifier.size(30.dp)
+                    if (src.hasActiveSession) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(p.success)
                         )
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(width = 54.dp, height = 44.dp)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(p.surfaceHigh)
-                            .border(1.dp, p.outline, RoundedCornerShape(14.dp))
-                            .clickable { onMediaAction("next") },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(Icons.Rounded.SkipNext, contentDescription = "ถัดไป", tint = p.textPrimary, modifier = Modifier.size(25.dp))
-                    }
+                    Text(
+                        text = src.label,
+                        fontSize = 10.5.sp,
+                        fontWeight = if (src.selected) FontWeight.Bold else FontWeight.Medium,
+                        color = fg,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
+            }
+        }
+
+        if (!media.permissionGranted) {
+            Text(
+                text = "เปิดสิทธิ์",
+                fontSize = 10.sp,
+                color = p.warning,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(p.warningContainer)
+                    .clickable { onOpenMediaPermission() }
+                    .padding(horizontal = 8.dp, vertical = 6.dp)
+            )
+        }
+
+        Box(
+            modifier = Modifier
+                .size(barHeight.dp)
+                .clip(CircleShape)
+                .background(p.surfaceHigh)
+                .border(1.dp, p.outline, CircleShape)
+                .clickable { onOpenMediaApp() },
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                Icons.Rounded.OpenInFull,
+                contentDescription = "ขยายแอปสื่อเต็มจอ",
+                tint = p.textPrimary,
+                modifier = Modifier.size(16.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun MediaProgressAndControls(
+    media: MediaState,
+    p: CockpitPalette,
+    onMediaAction: (String) -> Unit
+) {
+    val progress = if (media.durationMs > 0L) {
+        (media.positionMs.toFloat() / media.durationMs.toFloat()).coerceIn(0f, 1f)
+    } else 0f
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(5.dp)
+                    .clip(RoundedCornerShape(99.dp)),
+                color = p.primary,
+                trackColor = p.track
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(formatMs(media.positionMs), fontSize = 10.5.sp, color = p.textMuted, style = TabularTimeStyle)
+                Text(formatMs(media.durationMs), fontSize = 10.5.sp, color = p.textMuted, style = TabularTimeStyle)
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(width = 54.dp, height = 44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(p.surfaceHigh)
+                    .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                    .clickable { onMediaAction("prev") },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.SkipPrevious, contentDescription = "ก่อนหน้า", tint = p.textPrimary, modifier = Modifier.size(25.dp))
+            }
+            Box(
+                modifier = Modifier
+                    .size(width = 84.dp, height = 48.dp)
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(p.primary)
+                    .clickable { onMediaAction("toggle") },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = if (media.playing) "หยุด" else "เล่น",
+                    tint = p.onPrimary,
+                    modifier = Modifier.size(30.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .size(width = 54.dp, height = 44.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(p.surfaceHigh)
+                    .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                    .clickable { onMediaAction("next") },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(Icons.Rounded.SkipNext, contentDescription = "ถัดไป", tint = p.textPrimary, modifier = Modifier.size(25.dp))
             }
         }
     }

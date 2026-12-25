@@ -1103,7 +1103,7 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '2.5.1';
+    return '2.5.2';
   }
 
   // ==================== Git App Updater (OTA Check, Download & FileProvider Install) ====================

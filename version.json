@@ -1,7 +1,7 @@
 {
-  "versionName": "2.5.1",
-  "versionCode": 17,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.5.1.apk",
+  "versionName": "2.5.2",
+  "versionCode": 18,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.5.2.apk",
   "publishedAt": "2026-12-25",
-  "releaseNotes": "- ลบปุ่มทดสอบ/จำลอง (Mock / Simulation) ทั้งหมดออกจากหน้าหลักและทุกหน้าต่าง (▶ ทดสอบขับ, 🧪 Mock Updater, ▶ ทดสอบเปิด Preset, 🧪 ทดสอบจำลอง OTP, รีเซ็ต/จำลองสิทธิ์ 9 ขั้นตอน)\n- ลบปุ่มปรับระยะ dp และปุ่มขยายเต็มจอมุมบนขวาออกทั้งหมด ใช้ขนาด dp เต็มสเกลและโหมดเต็มจอ (Sticky Immersive Fullscreen) ตลอดเวลา\n- แสดงเวลาและวันที่ภาษาไทยแบบเต็มในบรรทัดเดียวกันแนวนอน (ไม่วางวันที่ใต้เวลา)"
+  "releaseNotes": "- ขยายกรอบแสดงภาพ Album Artwork ในการ์ด Media Control ให้ใหญ่ประมาณครึ่งหนึ่งของ Card (~50–54%) ทั้งแนวตั้งเต็มจอและแนวนอนแบบ Split-Pane\n- เว้น Margin จากขอบการ์ดซ้าย-ขวาอย่างสมมาตรและสวยงาม (22 dp บน Android / 24 px บน Web) พร้อมคงปุ่มควบคุมหลักและชื่อเพลงไม่ล้นขอบ"
 }

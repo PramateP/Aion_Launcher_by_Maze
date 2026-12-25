@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.5.2] - 2026-12-25
+
+### Changed (Half-Card Album Artwork Showcase with Balanced Margins)
+- **ขยายกรอบแสดงภาพ Album Artwork ให้ใหญ่ประมาณครึ่งหนึ่งของ Card (`LeftMediaAppsColumn.kt`, `web/index.html`, `web/css/cockpit.css`)**:
+  - **Android (`LeftMediaAppsColumn.kt`)**: ถอดการจำกัดขนาดสี่เหลี่ยม `196 dp` เดิม แล้วใช้ `Box` ที่กินพื้นที่ **`weight(1f)`** (~50–54% ของความสูงการ์ด) ภายในกรอบโค้งมน `22 dp` เว้นระยะขอบซ้าย-ขวาสมมาตร **`22 dp`** (`16 dp` Card padding + `6 dp` Artwork inset) และปรับโหมด Split-Pane แคบ (`< 270 dp`) ให้ภาพปกกิน **`weight(0.46f)`** ฝั่งซ้ายคู่กับปุ่มควบคุมฝั่งขวา
+  - **Web / PC Preview (`web/index.html`, `web/css/cockpit.css`)**: จัดโครงสร้างแถบเลือก Source ไว้ด้านบนสุด แล้วขยาย `#media-artwork` ด้วย `flex: 1 1 52%`, `width: calc(100% - 12px)` พร้อมเว้น Margin ซ้าย-ขวา `24 px` และวงกลม Placeholder สวยงามเมื่อยังไม่มีปกอัลบั้ม (พร้อม `z-index: 2` บน `.media-artwork-img`)
+
+---
+
 ## [2.5.1] - 2026-12-25
 
 ### Changed & Removed (Remove Test/DP/Fullscreen Buttons, Always Full-Scale Immersive & Inline Full Thai Date)
