@@ -1,7 +1,7 @@
 {
-  "versionName": "2.6.1",
-  "versionCode": 20,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.6.1.apk",
+  "versionName": "2.6.2",
+  "versionCode": 21,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.6.2.apk",
   "publishedAt": "2026-12-27",
-  "releaseNotes": "- แสดงชื่อรุ่น \"AION V 602 Luxury\" บนแอป Android APK จริงทั้งโหมด Demo และหลังเชื่อมต่อ GAC Cloud\n- ปรับโครงสร้างและสไตล์หน้าเว็บ PC Preview (web/) ให้ตรงกับ Native Jetpack Compose APK แบบ 1:1 (Top Bar แคปซูล, แท็บ Spotify/YT Music/YouTube, ผังรถ SUV + TPMS 4 ล้อ, วงแหวน SoC คู่ความเร็ว GPS, 4 การ์ดสถิติ, TRIP A/B และแถบทางลัด 50:50 พร้อม cache-busting ?v=2.6.1)"
+  "releaseNotes": "- เปลี่ยน App Icon ใหม่เป็น Adaptive Icon + ชุด Mipmap ครบ 5 ความละเอียด (mdpi–xxxhdpi) พร้อม safe inset 66/108 ไม่โดนครอปขอบบน Android AI Box\n- เพิ่มสคริปต์ tools/generate-android-icons.ps1 และอัปเดต favicon / PWA icon (web/assets/icon-512.png)"
 }

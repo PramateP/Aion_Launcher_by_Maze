@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.6.2] - 2026-12-27
+
+### Changed & Added (New AION Launcher Adaptive App Icon & Multi-Density Mipmap Set)
+- **สร้างชุดไอคอน Adaptive Icon และ Mipmap ครบ 5 ความละเอียด (`tools/generate-android-icons.ps1`, `tools/icon_source.jpg`)**:
+  - ตัดกรอบตาราง mockup ด้านนอกออก เหลือเฉพาะไอคอนหลักคมชัดพร้อม **safe inset `66%`** (`ic_launcher_foreground.png`: `108`–`432 px`) และ alpha feather `3%` เพื่อผสานเข้ากับพื้นหลัง gradient (`ic_launcher_background.xml`: `#293243 → #17202B`) โดยไม่ตัดส่วนสัญลักษณ์หรือข้อความ `"AION LAUNCHER"`
+  - สร้าง `ic_launcher.png` (rounded-square `22%`) และ `ic_launcher_round.png` (circle `82%`) ครบทั้ง `mipmap-mdpi`, `hdpi`, `xhdpi`, `xxhdpi`, `xxxhdpi` และ `web/assets/icon-512.png`
+- **อัปเดต `AndroidManifest.xml`, `mipmap-anydpi-v26/` และลบ `drawable/ic_launcher.xml` เก่า**:
+  - เปลี่ยน `android:icon="@mipmap/ic_launcher"` และ `android:roundIcon="@mipmap/ic_launcher_round"`
+  - อัปเดต `web/index.html` (`<link rel="icon">`, `?v=2.6.2`) และ `web/manifest.webmanifest` ให้ชี้ไปที่ `assets/icon-512.png`
+
+---
+
 ## [2.6.1] - 2026-12-27
 
 ### Changed (1:1 Web & Native APK Visual Parity + `"AION V 602 Luxury"` Display)
