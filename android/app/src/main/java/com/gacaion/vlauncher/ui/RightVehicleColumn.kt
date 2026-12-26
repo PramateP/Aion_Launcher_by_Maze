@@ -1,5 +1,7 @@
 package com.gacaion.vlauncher.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -17,6 +19,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,6 +29,8 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -36,7 +41,9 @@ import com.gacaion.vlauncher.model.TireData
 import com.gacaion.vlauncher.model.TripSlot
 import com.gacaion.vlauncher.model.VehicleState
 import java.util.Locale
+import kotlin.math.cos
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 private val TabularNum = TextStyle(fontFeatureSettings = "tnum")
 
@@ -88,44 +95,51 @@ fun RightVehicleColumn(
                         onOpenGacLogin = onOpenGacLogin
                     )
 
-                    // Main 2-Pane Zero-Scroll Grid
+                    // Main 2-Pane Zero-Scroll Grid (49% Center Blueprint + 4 Metrics | 51% Twin Gauges + Trip A/B)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Left Pane (48%): True-Proportion SUV Blueprint + Enlarged 4-Wheel TPMS
-                        ChassisTpmsBlueprintCard(
-                            modifier = Modifier
-                                .weight(0.48f)
-                                .fillMaxHeight(),
-                            vehicle = vehicle,
-                            p = p,
-                            onCycleTpmsUnit = onCycleTpmsUnit
-                        )
-
-                        // Right Pane (52%): Balanced 3-Tier Telemetry Stack
+                        // Center Pane (49%): True-Proportion SUV Blueprint + 4 Sub-Metrics Strip
                         Column(
                             modifier = Modifier
-                                .weight(0.52f)
+                                .weight(0.49f)
                                 .fillMaxHeight(),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
-                            BatteryPackCard(
+                            ChassisTpmsBlueprintCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(0.38f),
+                                    .weight(0.78f),
                                 vehicle = vehicle,
-                                gps = gps,
-                                p = p
+                                p = p,
+                                onCycleTpmsUnit = onCycleTpmsUnit
                             )
 
                             FourSubMetricsRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(0.24f),
+                                    .weight(0.22f),
                                 vehicle = vehicle,
+                                p = p
+                            )
+                        }
+
+                        // Right Driver Pane (51%): Enlarged Twin Instrument Cluster (SoC + Analog-Digital Speedo) + Trip A/B
+                        Column(
+                            modifier = Modifier
+                                .weight(0.51f)
+                                .fillMaxHeight(),
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            TwinGaugesClusterCard(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(0.62f),
+                                vehicle = vehicle,
+                                gps = gps,
                                 p = p
                             )
 
@@ -167,19 +181,19 @@ fun RightVehicleColumn(
                         p = p,
                         onCycleTpmsUnit = onCycleTpmsUnit
                     )
-                    BatteryPackCard(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(116.dp),
-                        vehicle = vehicle,
-                        gps = gps,
-                        p = p
-                    )
                     FourSubMetricsRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(68.dp),
                         vehicle = vehicle,
+                        p = p
+                    )
+                    TwinGaugesClusterCard(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp),
+                        vehicle = vehicle,
+                        gps = gps,
                         p = p
                     )
                     TripPairRow(
@@ -676,7 +690,7 @@ private fun StructuralChassisCanvas(
 }
 
 @Composable
-private fun BatteryPackCard(
+private fun TwinGaugesClusterCard(
     modifier: Modifier,
     vehicle: VehicleState,
     gps: GpsDriveState,
@@ -688,71 +702,166 @@ private fun BatteryPackCard(
             .background(p.surfaceHigh)
             .border(1.dp, p.outline.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        // Left Side: Enlarged SoC Ring + Remaining Range + Battery Temp/HV/12V
-        Row(
-            modifier = Modifier.weight(1.25f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        // Left Pod (48%): Enlarged SoC Ring + Remaining Range + Battery Telemetry
+        Column(
+            modifier = Modifier
+                .weight(0.48f)
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(14.dp))
+                .background(p.surfaceLowest)
+                .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Box(
-                modifier = Modifier.size(82.dp),
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "แบตเตอรี่ & ระยะทาง",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = p.textMuted,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    if (vehicle.isCharging) "⚡ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)} kW" else "SoC",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (vehicle.isCharging) p.success else p.primary,
+                    style = TabularNum,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
                 contentAlignment = Alignment.Center
             ) {
-                val sweep = ((vehicle.socPct.coerceIn(0.0, 100.0) / 100.0) * 360.0).toFloat()
+                val ringSize = minOf(maxWidth, maxHeight).coerceIn(84.dp, 136.dp)
+                val targetSweep = ((vehicle.socPct.coerceIn(0.0, 100.0) / 100.0) * 360.0).toFloat()
+                val animatedSweep by animateFloatAsState(
+                    targetValue = targetSweep,
+                    animationSpec = tween(durationMillis = 450),
+                    label = "socSweep"
+                )
                 val ringColor = when {
                     vehicle.socPct < 20.0 -> p.error
                     vehicle.socPct < 35.0 -> p.warning
                     else -> p.success
                 }
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    drawArc(
-                        color = p.track,
-                        startAngle = -90f,
-                        sweepAngle = 360f,
-                        useCenter = false,
-                        style = Stroke(width = 13f, cap = StrokeCap.Round)
-                    )
-                    drawArc(
-                        color = ringColor,
-                        startAngle = -90f,
-                        sweepAngle = sweep,
-                        useCenter = false,
-                        style = Stroke(width = 13f, cap = StrokeCap.Round)
-                    )
-                }
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        "${vehicle.socPct.roundToInt()}%",
-                        fontSize = 19.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = p.textPrimary,
-                        style = TabularNum,
-                        maxLines = 1
-                    )
-                    Text("SoC", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = p.textMuted)
+                Box(
+                    modifier = Modifier.size(ringSize),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val strokeW = (size.minDimension * 0.095f).coerceIn(10f, 16f)
+                        val inset = strokeW * 0.72f
+                        val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
+                        val topLeft = Offset(inset, inset)
+                        val cx = size.width / 2f
+                        val cy = size.height / 2f
+                        val tickOuter = (size.minDimension / 2f) - inset - strokeW * 0.85f
+                        val tickInner = tickOuter - (size.minDimension * 0.032f).coerceAtLeast(3.5f)
+
+                        // 12 subtle inner dial ticks
+                        for (i in 0 until 12) {
+                            val rad = Math.toRadians((-90.0 + i * 30.0))
+                            val sx = cx + tickInner * cos(rad).toFloat()
+                            val sy = cy + tickInner * sin(rad).toFloat()
+                            val ex = cx + tickOuter * cos(rad).toFloat()
+                            val ey = cy + tickOuter * sin(rad).toFloat()
+                            drawLine(
+                                color = p.outline.copy(alpha = 0.55f),
+                                start = Offset(sx, sy),
+                                end = Offset(ex, ey),
+                                strokeWidth = 2f,
+                                cap = StrokeCap.Round
+                            )
+                        }
+
+                        // Background track
+                        drawArc(
+                            color = p.track,
+                            startAngle = -90f,
+                            sweepAngle = 360f,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                        )
+                        // Soft glow halo
+                        drawArc(
+                            color = ringColor.copy(alpha = 0.22f),
+                            startAngle = -90f,
+                            sweepAngle = animatedSweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeW + 7f, cap = StrokeCap.Round)
+                        )
+                        // Main active arc
+                        drawArc(
+                            color = ringColor,
+                            startAngle = -90f,
+                            sweepAngle = animatedSweep,
+                            useCenter = false,
+                            topLeft = topLeft,
+                            size = arcSize,
+                            style = Stroke(width = strokeW, cap = StrokeCap.Round)
+                        )
+                    }
+
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Row(verticalAlignment = Alignment.Bottom) {
+                            Text(
+                                "${vehicle.socPct.roundToInt()}",
+                                fontSize = if (ringSize >= 108.dp) 25.sp else 21.sp,
+                                lineHeight = 26.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = p.textPrimary,
+                                style = TabularNum,
+                                maxLines = 1
+                            )
+                            Text(
+                                "%",
+                                fontSize = if (ringSize >= 108.dp) 13.5.sp else 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = ringColor,
+                                modifier = Modifier.padding(bottom = 2.dp)
+                            )
+                        }
+                        Text(
+                            "SoC",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = p.textMuted
+                        )
+                    }
                 }
             }
 
             Column(
-                modifier = Modifier.weight(1f),
+                horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Text(
-                    "ระยะทางวิ่งคงเหลือ",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = p.textSecondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
                         "${vehicle.rangeKm}",
-                        fontSize = 34.sp,
-                        lineHeight = 36.sp,
+                        fontSize = 24.sp,
+                        lineHeight = 25.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = p.primary,
                         style = TabularNum,
@@ -761,59 +870,35 @@ private fun BatteryPackCard(
                     )
                     Text(
                         "กม.",
-                        fontSize = 13.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = p.textSecondary,
-                        modifier = Modifier.padding(bottom = 4.dp)
+                        modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "🌡 ${String.format(Locale.US, "%.1f", vehicle.batteryTempC)}°C",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = p.textSecondary,
-                        style = TabularNum,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Text(
-                        "HV ${String.format(Locale.US, "%.0f", vehicle.hvVoltage)}V",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = p.textSecondary,
-                        style = TabularNum,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Text(
-                        "12V ${String.format(Locale.US, "%.1f", vehicle.aux12v)}V",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = p.textSecondary,
-                        style = TabularNum,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
+                Text(
+                    "🌡 ${String.format(Locale.US, "%.1f", vehicle.batteryTempC)}°C • HV ${String.format(Locale.US, "%.0f", vehicle.hvVoltage)}V • 12V ${String.format(Locale.US, "%.1f", vehicle.aux12v)}V",
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = p.textSecondary,
+                    style = TabularNum,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
-        // Right Side: Prominent Live GPS Speed HUD (utilizes previously empty right half)
+        // Right Pod (52%): Analog Needle + Small Scale Numbers + Digital Speedometer
         Column(
             modifier = Modifier
-                .weight(0.75f)
+                .weight(0.52f)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(14.dp))
                 .background(p.surfaceLowest)
                 .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-                .padding(horizontal = 11.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
-            horizontalAlignment = Alignment.Start
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -822,7 +907,7 @@ private fun BatteryPackCard(
             ) {
                 Text(
                     "ความเร็ว GPS",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = p.textMuted,
                     maxLines = 1,
@@ -838,39 +923,194 @@ private fun BatteryPackCard(
                 )
             }
 
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Text(
-                    "${gps.speedKmh.roundToInt()}",
-                    fontSize = 34.sp,
-                    lineHeight = 35.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = p.textPrimary,
-                    style = TabularNum,
-                    maxLines = 1,
-                    softWrap = false
+            AnalogDigitalSpeedometerGauge(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                speedKmh = gps.speedKmh,
+                p = p
+            )
+        }
+    }
+}
+
+@Composable
+private fun AnalogDigitalSpeedometerGauge(
+    modifier: Modifier,
+    speedKmh: Float,
+    p: CockpitPalette
+) {
+    val clamped = speedKmh.coerceIn(0f, 180f)
+    val animatedSpeed by animateFloatAsState(
+        targetValue = clamped,
+        animationSpec = tween(durationMillis = 280),
+        label = "speedNeedle"
+    )
+    val sweepTotal = 250f
+    val startAngle = 145f // 0 km/h bottom-left, 90 km/h top-center (270 deg), 180 km/h bottom-right
+
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val w = size.width
+            val h = size.height
+            val cx = w / 2f
+            val cy = h * 0.54f
+            val radius = minOf(w * 0.45f, h * 0.48f).coerceAtLeast(36f)
+            val strokeW = (radius * 0.105f).coerceIn(6f, 11f)
+            val arcTopLeft = Offset(cx - radius, cy - radius)
+            val arcSize = Size(radius * 2f, radius * 2f)
+
+            // Outer background 250-deg track
+            drawArc(
+                color = p.track,
+                startAngle = startAngle,
+                sweepAngle = sweepTotal,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+            )
+
+            // Redline accent track (150..180 km/h)
+            val redStart = startAngle + (150f / 180f) * sweepTotal
+            val redSweep = (30f / 180f) * sweepTotal
+            drawArc(
+                color = p.error.copy(alpha = 0.28f),
+                startAngle = redStart,
+                sweepAngle = redSweep,
+                useCenter = false,
+                topLeft = arcTopLeft,
+                size = arcSize,
+                style = Stroke(width = strokeW, cap = StrokeCap.Round)
+            )
+
+            // Active cyan progress arc with soft glow
+            val activeSweep = (animatedSpeed / 180f) * sweepTotal
+            if (activeSweep > 0.5f) {
+                val activeColor = if (animatedSpeed >= 150f) p.error else p.primary
+                drawArc(
+                    color = activeColor.copy(alpha = 0.24f),
+                    startAngle = startAngle,
+                    sweepAngle = activeSweep,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeW + 6f, cap = StrokeCap.Round)
                 )
-                Text(
-                    "กม./ชม.",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = p.textSecondary,
-                    modifier = Modifier.padding(bottom = 4.dp),
-                    maxLines = 1,
-                    softWrap = false
+                drawArc(
+                    color = activeColor,
+                    startAngle = startAngle,
+                    sweepAngle = activeSweep,
+                    useCenter = false,
+                    topLeft = arcTopLeft,
+                    size = arcSize,
+                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
                 )
             }
 
+            // 19 radial ticks (every 10 km/h) + 7 small scale numbers (0..180 every 30)
+            val tickOuter = radius - strokeW * 0.65f
+            val labelRadius = tickOuter - (radius * 0.24f)
+            val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                textAlign = android.graphics.Paint.Align.CENTER
+                textSize = (radius * 0.145f).coerceIn(14f, 22f)
+                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            }
+            for (stepKm in 0..180 step 10) {
+                val isMajor = stepKm % 30 == 0
+                val isRed = stepKm >= 150
+                val deg = startAngle + (stepKm / 180f) * sweepTotal
+                val rad = Math.toRadians(deg.toDouble())
+                val tickLen = if (isMajor) radius * 0.125f else radius * 0.07f
+                val innerR = tickOuter - tickLen
+                val tickColor = when {
+                    isRed -> p.error.copy(alpha = if (isMajor) 0.95f else 0.7f)
+                    isMajor -> p.textSecondary
+                    else -> p.textMuted.copy(alpha = 0.55f)
+                }
+                drawLine(
+                    color = tickColor,
+                    start = Offset(cx + innerR * cos(rad).toFloat(), cy + innerR * sin(rad).toFloat()),
+                    end = Offset(cx + tickOuter * cos(rad).toFloat(), cy + tickOuter * sin(rad).toFloat()),
+                    strokeWidth = if (isMajor) 2.8f else 1.7f,
+                    cap = StrokeCap.Round
+                )
+                if (isMajor) {
+                    val lx = cx + labelRadius * cos(rad).toFloat()
+                    val ly = cy + labelRadius * sin(rad).toFloat() - (textPaint.descent() + textPaint.ascent()) / 2f
+                    textPaint.color = (if (isRed) p.error else p.textMuted).toArgb()
+                    drawContext.canvas.nativeCanvas.drawText(stepKm.toString(), lx, ly, textPaint)
+                }
+            }
+
+            // Tapered glowing needle
+            val needleDeg = startAngle + (animatedSpeed / 180f) * sweepTotal
+            val needleRad = Math.toRadians(needleDeg.toDouble())
+            val tipLen = radius * 0.76f
+            val tailLen = radius * 0.18f
+            val halfBase = (radius * 0.042f).coerceIn(2.6f, 4.6f)
+            val cosN = cos(needleRad).toFloat()
+            val sinN = sin(needleRad).toFloat()
+            val perpX = -sinN
+            val perpY = cosN
+
+            val needlePath = Path().apply {
+                moveTo(cx + tipLen * cosN, cy + tipLen * sinN)
+                lineTo(cx - tailLen * cosN + halfBase * perpX, cy - tailLen * sinN + halfBase * perpY)
+                lineTo(cx - tailLen * cosN - halfBase * perpX, cy - tailLen * sinN - halfBase * perpY)
+                close()
+            }
+            val needleAccent = if (animatedSpeed >= 150f) p.error else p.primary
+            drawPath(
+                path = needlePath,
+                color = needleAccent.copy(alpha = 0.25f),
+                style = Stroke(width = 5f)
+            )
+            drawPath(path = needlePath, color = needleAccent)
+
+            // Dual-ring metallic hub cap
+            drawCircle(
+                color = p.surfaceHigh,
+                radius = (radius * 0.115f).coerceIn(6.5f, 11f),
+                center = Offset(cx, cy)
+            )
+            drawCircle(
+                color = p.primary,
+                radius = (radius * 0.115f).coerceIn(6.5f, 11f),
+                center = Offset(cx, cy),
+                style = Stroke(width = 2.2f)
+            )
+            drawCircle(
+                color = p.textPrimary,
+                radius = (radius * 0.048f).coerceIn(3f, 5f),
+                center = Offset(cx, cy)
+            )
+        }
+
+        // Crisp Digital Readout nested in lower open dial window
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 2.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             Text(
-                if (vehicle.isCharging) "⚡ ชาร์จ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)} kW" else vehicle.modeLabel,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (vehicle.isCharging) p.success else p.textSecondary,
+                "${clamped.roundToInt()}",
+                fontSize = 25.sp,
+                lineHeight = 25.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = p.textPrimary,
                 style = TabularNum,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                softWrap = false
+            )
+            Text(
+                "กม./ชม.",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = p.textSecondary,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
@@ -882,39 +1122,46 @@ private fun FourSubMetricsRow(
     vehicle: VehicleState,
     p: CockpitPalette
 ) {
-    Row(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        SubMetricBox(
-            Modifier.weight(1f).fillMaxHeight(),
-            label = "ไมล์สะสม",
-            mainValue = String.format(Locale.US, "%,d", vehicle.odometerKm),
-            unit = "กม.",
-            p = p
-        )
-        SubMetricBox(
-            Modifier.weight(1f).fillMaxHeight(),
-            label = "สิ้นเปลือง",
-            mainValue = String.format(Locale.US, "%.1f", vehicle.consumptionKwh100),
-            unit = "kWh",
-            p = p,
-            highlight = true
-        )
-        SubMetricBox(
-            Modifier.weight(1f).fillMaxHeight(),
-            label = "ในรถ",
-            mainValue = String.format(Locale.US, "%.1f", vehicle.cabinTempC),
-            unit = "°C",
-            p = p
-        )
-        SubMetricBox(
-            Modifier.weight(1f).fillMaxHeight(),
-            label = "ภายนอก",
-            mainValue = String.format(Locale.US, "%.0f", vehicle.outsideTempC),
-            unit = "°C",
-            p = p
-        )
+    BoxWithConstraints(modifier = modifier) {
+        val isTight = maxWidth < 360.dp
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(if (isTight) 6.dp else 8.dp)
+        ) {
+            SubMetricBox(
+                Modifier.weight(1f).fillMaxHeight(),
+                label = "ไมล์สะสม",
+                mainValue = String.format(Locale.US, "%,d", vehicle.odometerKm),
+                unit = "กม.",
+                isTight = isTight,
+                p = p
+            )
+            SubMetricBox(
+                Modifier.weight(1f).fillMaxHeight(),
+                label = "สิ้นเปลือง",
+                mainValue = String.format(Locale.US, "%.1f", vehicle.consumptionKwh100),
+                unit = "kWh",
+                isTight = isTight,
+                p = p,
+                highlight = true
+            )
+            SubMetricBox(
+                Modifier.weight(1f).fillMaxHeight(),
+                label = "ในรถ",
+                mainValue = String.format(Locale.US, "%.1f", vehicle.cabinTempC),
+                unit = "°C",
+                isTight = isTight,
+                p = p
+            )
+            SubMetricBox(
+                Modifier.weight(1f).fillMaxHeight(),
+                label = "ภายนอก",
+                mainValue = String.format(Locale.US, "%.0f", vehicle.outsideTempC),
+                unit = "°C",
+                isTight = isTight,
+                p = p
+            )
+        }
     }
 }
 
@@ -924,6 +1171,7 @@ private fun SubMetricBox(
     label: String,
     mainValue: String,
     unit: String,
+    isTight: Boolean,
     p: CockpitPalette,
     highlight: Boolean = false
 ) {
@@ -932,13 +1180,13 @@ private fun SubMetricBox(
             .clip(RoundedCornerShape(14.dp))
             .background(p.surfaceHigh)
             .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 8.dp, vertical = 6.dp),
+            .padding(horizontal = if (isTight) 4.dp else 7.dp, vertical = 5.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text(
             label,
-            fontSize = 11.5.sp,
+            fontSize = if (isTight) 10.5.sp else 11.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = p.textSecondary,
             maxLines = 1,
@@ -946,12 +1194,12 @@ private fun SubMetricBox(
         )
         Row(
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+            horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
                 mainValue,
-                fontSize = 19.sp,
-                lineHeight = 22.sp,
+                fontSize = if (isTight) 15.5.sp else 18.sp,
+                lineHeight = if (isTight) 18.sp else 21.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = if (highlight) p.primary else p.textPrimary,
                 style = TabularNum,
@@ -960,12 +1208,12 @@ private fun SubMetricBox(
             )
             Text(
                 unit,
-                fontSize = 10.5.sp,
+                fontSize = if (isTight) 9.5.sp else 10.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.textMuted,
                 maxLines = 1,
                 softWrap = false,
-                modifier = Modifier.padding(bottom = 2.dp)
+                modifier = Modifier.padding(bottom = 1.dp)
             )
         }
     }

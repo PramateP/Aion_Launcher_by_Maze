@@ -1,7 +1,7 @@
 {
-  "versionName": "2.7.0",
-  "versionCode": 22,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.7.0.apk",
+  "versionName": "2.7.1",
+  "versionCode": 23,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.7.1.apk",
   "publishedAt": "2026-12-27",
-  "releaseNotes": "- Auto-Refresh หลังต่อเน็ต/ฟื้นจากพักเครื่อง (เปิด-ปิดได้) และโหมดประหยัดดาต้า Cellular (ปรับความถี่ซิงค์ GAC 30 วิ / 90 วิ / 3 นาที / กดเอง)\n- ปุ่มกู้คืนหน้าโฮม & จัดการแอปค้าง (รีสตาร์ทผ่าน killBackgroundProcesses และลัดเปิด App Info เพื่อ Force Stop) ทั้งในเมนูเครื่องมือและกดค้างใน App Drawer\n- แยกสถานะเซสชัน GAC Cloud ชัดเจน 4 แบบ (Connected / รอเน็ต / ยืนยันบัญชีใหม่ / Demo) พร้อมปุ่มลัดเปิดหน้า Login ทันทีเมื่อหมดอายุ\n- สำรองและกู้คืนค่าตั้งค่า Backup & Restore (Export / Import JSON และ Clipboard สำหรับ Quick Apps, Split Presets, Trip A/B, ประวัติทริป และตั้งค่าซิงค์)"
+  "releaseNotes": "- ย้ายแถบสถิติย่อย 4 ช่อง (ไมล์สะสม | สิ้นเปลือง | ในรถ | ภายนอก) มาไว้คอลัมน์กลางใต้ผังโครงสร้างรถ & TPMS\n- ขยายวงแหวนแบตเตอรี่ SoC (12 ขีดสเกล + วงแสง Glow) พร้อมระยะทางวิ่งและค่า Temp/HV/12V\n- อัปเกรดมาตรวัดความเร็ว GPS เป็นหน้าปัดเข็มอนาล็อก 250° (0–180 กม./ชม., ขีดสเกล 19 ขีด + ตัวเลขย่อย 0–180, เข็มเรืองแสงเคลื่อนไหวนุ่มนวล) คู่ตัวเลขดิจิทัลด้านล่างทั้งบน Android และ PC Preview"
 }

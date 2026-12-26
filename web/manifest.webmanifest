@@ -1,7 +1,7 @@
 {
-  "name": "AION V Cockpit Launcher v2.7.0",
+  "name": "AION V Cockpit Launcher v2.7.1",
   "short_name": "AION V",
-  "description": "Custom 14.6-inch RHD Android AI Box Home Launcher (v2.7.0) with Auto-Refresh & Cellular Data-Saver, Quick Home/App Recovery, Explicit GAC Session State, Backup & Restore, Adaptive Icon, and 1:1 Web/Native Parity",
+  "description": "Custom 14.6-inch RHD Android AI Box Home Launcher (v2.7.1) with Center 4-Metric Strip, Enlarged Twin Instrument Cluster (SoC + Analog-Digital Needle Speedometer), Auto-Refresh, Backup & Restore, and 1:1 Web/Native Parity",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",

@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.7.1] - 2026-12-27
+
+### Changed & Added (Center 4-Metric Strip + Enlarged Twin Instrument Cluster: SoC Ring & Analog-Digital Speedometer)
+- **ย้ายแถวสถิติย่อย 4 ช่องไปคอลัมน์กลาง (`RightVehicleColumn.kt`, `web/index.html`, `web/css/cockpit.css`)**:
+  - ย้ายการ์ด **`ไมล์สะสม | สิ้นเปลือง | ในรถ | ภายนอก`** ไปวางใต้ผังโครงสร้างรถ & TPMS ในคอลัมน์กลาง (`49%`: `78%` Blueprint/TPMS + `22%` 4 Sub-Metrics) พร้อมปรับขนาดฟอนต์ Responsive ด้วย `BoxWithConstraints` (Android) และ `clamp()` (Web)
+- **ขยาย `SoC` และ `ความเร็ว GPS` เป็น Twin Cockpit Instrument Cluster (`RightVehicleColumn.kt`, `web/index.html`, `web/css/cockpit.css`, `web/js/app.js`)**:
+  - **ฝั่งซ้าย (`48%` — SoC Pod):** ขยายวงแหวน **`SoC`** (`84–136 dp` / `viewBox 112×112`) พร้อมขีดสเกลย่อย 12 ขีด วงแสงเรือง (glow arc) แอนิเมชันนุ่มนวล ตัวเลข `SoC %` ใหญ่ขึ้น และแสดงระยะทางวิ่ง + `Temp • HV • 12V` ด้านล่างอย่างสมมาตร
+  - **ฝั่งขวา (`52%` — Analog-Digital Speedometer Pod):** อัปเกรดเป็นหน้าปัดเข็มอนาล็อก `250°` (`0–180 กม./ชม.`, `startAngle = 145°`, `90 กม./ชม.` อยู่ตำแหน่ง 12 นาฬิกา) มีขีดสเกล 19 ขีด ตัวเลขย่อย (`0, 30, 60, 90, 120, 150, 180` พร้อม Redline โซน `150–180`), แถบโค้งเรืองแสง, เข็มปลายเรียวแบบแอนิเมชัน (`animateFloatAsState` / SVG `rotate`) + ดุมเข็ม 2 ชั้น และตัวเลขความเร็วดิจิทัลคมชัดด้านล่าง
+  - ซิงค์ทั้ง **Light & Dark Theme** แบบ 1:1 และอัปเดต `versionCode = 23` / `versionName = "2.7.1"`
+
+---
+
 ## [2.7.0] - 2026-12-27
 
 ### Added (Auto-Refresh & Cellular Data-Saver, Home/App Recovery, GAC Session States & Backup/Restore)

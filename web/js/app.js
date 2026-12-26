@@ -1381,10 +1381,8 @@ function renderVehicleTelemetry(state, conn) {
   const batModeEl = document.getElementById('battery-mode-label');
   if (batModeEl) {
     batModeEl.textContent = state.isCharging
-      ? `⚡ ชาร์จ ${state.chargePowerKw.toFixed(1)} kW`
-      : conn.mode === 'demo'
-      ? 'Demo'
-      : 'GAC Cloud';
+      ? `⚡ ${state.chargePowerKw.toFixed(1)} kW`
+      : 'SoC';
     batModeEl.style.color = state.isCharging ? 'var(--md-success)' : '';
   }
 
@@ -1417,12 +1415,18 @@ function renderVehicleTelemetry(state, conn) {
   const socEl = document.getElementById('bat-soc-val');
   if (socEl) socEl.textContent = socRounded;
   const socArc = document.getElementById('bat-soc-arc');
+  const socGlow = document.getElementById('bat-soc-glow');
   if (socArc) {
-    const circ = 216.77;
+    const circ = 289.03;
     const clamped = Math.max(0, Math.min(100, Number(state.soc) || 0));
     const dash = (clamped / 100) * circ;
+    const ringColor = clamped < 20 ? '#FF8A80' : clamped < 35 ? '#FFB74D' : '#5EE094';
     socArc.setAttribute('stroke-dasharray', `${dash.toFixed(2)} ${circ}`);
-    socArc.setAttribute('stroke', clamped < 20 ? '#FF8A80' : clamped < 35 ? '#FFB74D' : '#5EE094');
+    socArc.setAttribute('stroke', ringColor);
+    if (socGlow) {
+      socGlow.setAttribute('stroke-dasharray', `${dash.toFixed(2)} ${circ}`);
+      socGlow.setAttribute('stroke', ringColor);
+    }
   }
   const rangeEl = document.getElementById('bat-range-val');
   if (rangeEl) rangeEl.textContent = state.rangeKm;
@@ -1534,8 +1538,8 @@ gac.subscribe(renderVehicleTelemetry);
 gac.startPolling();
 
 // ==================== GPS SPEEDOMETER, DRIVE SIMULATOR & TRIP A / TRIP B ====================
-const MAX_GAUGE_SPEED = 180; // km/h full 240-deg sweep (r=48 -> 201px arc of 302px circumference)
-const ARC_MAX_LEN = 201;
+const MAX_GAUGE_SPEED = 180; // km/h full 250-deg sweep (r=74 -> 322.89px arc of 464.96px circumference)
+const ARC_MAX_LEN = 322.89;
 
 let tripData = androidBridge.loadTripData();
 let lastGpsFix = null;
@@ -1724,9 +1728,26 @@ function headingToCompass(deg) {
 
 function updateSpeedometerUI(kmh, heading = 0, powerKw = 0) {
   const clamped = Math.max(0, Math.min(MAX_GAUGE_SPEED, kmh));
-  const arcLen = (clamped / MAX_GAUGE_SPEED) * ARC_MAX_LEN;
+  const ratio = clamped / MAX_GAUGE_SPEED;
+  const arcLen = ratio * ARC_MAX_LEN;
+  const isRed = clamped >= 150;
+  const arcColor = isRed ? 'var(--md-error)' : 'var(--md-primary)';
   const arcEl = document.getElementById('speedo-arc');
-  if (arcEl) arcEl.setAttribute('stroke-dasharray', `${arcLen.toFixed(1)} 302`);
+  if (arcEl) {
+    arcEl.setAttribute('stroke-dasharray', `${arcLen.toFixed(1)} 464.96`);
+    arcEl.setAttribute('stroke', arcColor);
+  }
+  const arcGlowEl = document.getElementById('speedo-arc-glow');
+  if (arcGlowEl) {
+    arcGlowEl.setAttribute('stroke-dasharray', `${arcLen.toFixed(1)} 464.96`);
+    arcGlowEl.setAttribute('stroke', arcColor);
+  }
+  const needleEl = document.getElementById('speedo-needle');
+  if (needleEl) {
+    const needleDeg = 145 + ratio * 250;
+    needleEl.setAttribute('transform', `rotate(${needleDeg.toFixed(1)} 100 98)`);
+    needleEl.classList.toggle('redline', isRed);
+  }
   const speedEl = document.getElementById('speed-value');
   if (speedEl) speedEl.textContent = Math.round(kmh);
   const compEl = document.getElementById('compass-badge');
