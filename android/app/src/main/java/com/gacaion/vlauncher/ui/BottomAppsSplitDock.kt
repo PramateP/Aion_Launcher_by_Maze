@@ -22,7 +22,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -30,11 +29,9 @@ import com.gacaion.vlauncher.model.InstalledAppInfo
 import com.gacaion.vlauncher.model.SplitPresetItem
 
 /**
- * Two-Zone Bottom Dock for the 14.6-inch RHD cockpit display:
- * - Left Zone (~52%): Single Quick Apps (neutral dark card, vertical squircle single-icon tiles, 8 slots)
- * - Right Zone (~48%): Split-Screen Presets (cyan-tinted card, wide dual-icon capsules with divider bar,
- *   ratio toggle chip, and left/right swap button)
- * Wraps cleanly into two stacked cards when window width < 760.dp.
+ * Symmetrical Two-Zone Bottom Dock (50% | 50%) for the 14.6-inch RHD cockpit display:
+ * - Left Zone (50%): Icon-Only Single Quick Apps (app names hidden on Home — zero clipping!).
+ * - Right Zone (50%): Single-Row Dual-Icon Split-Screen Capsules (`[Left|Right] + [Ratio] + [Swap]`).
  */
 @Composable
 fun BottomAppsSplitDock(
@@ -62,13 +59,13 @@ fun BottomAppsSplitDock(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(88.dp),
+                    .height(92.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 SingleQuickAppsZone(
                     modifier = Modifier
-                        .weight(0.52f)
+                        .weight(0.50f)
                         .fillMaxHeight(),
                     slots = slots,
                     appsByPkg = appsByPkg,
@@ -80,7 +77,7 @@ fun BottomAppsSplitDock(
                 )
                 SplitPresetsZone(
                     modifier = Modifier
-                        .weight(0.48f)
+                        .weight(0.50f)
                         .fillMaxHeight(),
                     splitPresets = splitPresets,
                     appsByPkg = appsByPkg,
@@ -146,7 +143,7 @@ private fun SingleQuickAppsZone(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
+                .padding(horizontal = 12.dp, vertical = 7.dp),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
             Row(
@@ -155,8 +152,8 @@ private fun SingleQuickAppsZone(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "📱 แอปด่วนเดี่ยว",
-                    fontSize = 10.sp,
+                    "📱 แอปด่วน",
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = p.textSecondary,
                     maxLines = 1,
@@ -164,7 +161,7 @@ private fun SingleQuickAppsZone(
                 )
                 Text(
                     "กดค้างลบ • แตะ + เพิ่ม",
-                    fontSize = 8.5.sp,
+                    fontSize = 10.sp,
                     color = p.textMuted,
                     maxLines = 1,
                     softWrap = false
@@ -178,34 +175,24 @@ private fun SingleQuickAppsZone(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // App Drawer Trigger Button
-                Column(
+                // App Drawer Trigger (Icon-Only 56×56 squircle)
+                Box(
                     modifier = Modifier
-                        .size(width = 66.dp, height = 56.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(15.dp))
                         .background(p.primaryContainer)
-                        .clickable { onOpenAppDrawer() }
-                        .padding(horizontal = 4.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
+                        .clickable { onOpenAppDrawer() },
+                    contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         Icons.Rounded.Apps,
                         contentDescription = "แอปทั้งหมด",
                         tint = p.onPrimaryContainer,
-                        modifier = Modifier.size(22.dp)
-                    )
-                    Text(
-                        "ทั้งหมด",
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = p.onPrimaryContainer,
-                        maxLines = 1,
-                        softWrap = false
+                        modifier = Modifier.size(28.dp)
                     )
                 }
 
-                // 8 Single Quick App Vertical Squircle Tiles (Horizontally Scrollable)
+                // 8 Icon-Only Quick App Squircles (No labels on Home — clean & unclipped)
                 Row(
                     modifier = Modifier
                         .weight(1f)
@@ -217,15 +204,15 @@ private fun SingleQuickAppsZone(
                     slots.forEachIndexed { idx, pkg ->
                         val app = if (pkg.isNotBlank()) appsByPkg[pkg] else null
                         val isEmpty = pkg.isBlank()
-                        Column(
+                        Box(
                             modifier = Modifier
-                                .size(width = 72.dp, height = 56.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .size(56.dp)
+                                .clip(RoundedCornerShape(15.dp))
                                 .background(if (isEmpty) p.surfaceLowest else p.surfaceHigh)
                                 .border(
                                     width = 1.dp,
                                     color = if (isEmpty) p.primary.copy(alpha = 0.45f) else p.outline.copy(alpha = 0.55f),
-                                    shape = RoundedCornerShape(14.dp)
+                                    shape = RoundedCornerShape(15.dp)
                                 )
                                 .combinedClickable(
                                     onClick = {
@@ -234,58 +221,39 @@ private fun SingleQuickAppsZone(
                                     onLongClick = {
                                         if (!isEmpty) onClearQuickSlot(idx) else onPickQuickSlot(idx)
                                     }
-                                )
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                                ),
+                            contentAlignment = Alignment.Center
                         ) {
                             if (isEmpty) {
                                 Icon(
                                     Icons.Rounded.Add,
                                     contentDescription = "เพิ่มแอป",
                                     tint = p.primary,
-                                    modifier = Modifier.size(22.dp)
+                                    modifier = Modifier.size(26.dp)
                                 )
-                                Text(
-                                    "เพิ่มแอป",
-                                    fontSize = 9.sp,
-                                    color = p.textMuted,
-                                    maxLines = 1,
-                                    softWrap = false
+                            } else if (app?.icon != null) {
+                                Image(
+                                    bitmap = app.icon,
+                                    contentDescription = app.label,
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(10.dp))
                                 )
                             } else {
-                                if (app?.icon != null) {
-                                    Image(
-                                        bitmap = app.icon,
-                                        contentDescription = app.label,
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .clip(RoundedCornerShape(8.dp))
+                                Box(
+                                    modifier = Modifier
+                                        .size(38.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(p.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Apps,
+                                        contentDescription = pkg,
+                                        tint = p.primary,
+                                        modifier = Modifier.size(22.dp)
                                     )
-                                } else {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(30.dp)
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .background(p.primaryContainer),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            Icons.Rounded.Apps,
-                                            null,
-                                            tint = p.primary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
                                 }
-                                Text(
-                                    app?.label ?: pkg.substringAfterLast('.').replaceFirstChar { it.uppercase() },
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = p.textPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
                             }
                         }
                     }
@@ -327,7 +295,7 @@ private fun SplitPresetsZone(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                    .padding(horizontal = 12.dp, vertical = 7.dp),
                 verticalArrangement = Arrangement.SpaceBetween
             ) {
                 Row(
@@ -337,7 +305,7 @@ private fun SplitPresetsZone(
                 ) {
                     Text(
                         "◫ คู่แอปแบ่ง 2 จอ (Split)",
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         color = p.primary,
                         maxLines = 1,
@@ -345,7 +313,7 @@ private fun SplitPresetsZone(
                     )
                     Text(
                         "แตะเปิดคู่ • สลับฝั่ง/สัดส่วน",
-                        fontSize = 8.5.sp,
+                        fontSize = 10.sp,
                         color = p.textMuted,
                         maxLines = 1,
                         softWrap = false
@@ -359,7 +327,7 @@ private fun SplitPresetsZone(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // Horizontally Scrollable Wide Dual-Icon Split Capsules
+                    // Single-Row Dual-Icon Split Capsules (zero 2-line stacking, zero bottom clipping)
                     Row(
                         modifier = Modifier
                             .weight(1f)
@@ -379,146 +347,108 @@ private fun SplitPresetsZone(
                             Row(
                                 modifier = Modifier
                                     .height(56.dp)
-                                    .widthIn(min = 178.dp)
                                     .clip(RoundedCornerShape(15.dp))
                                     .background(p.surfaceHigh)
-                                    .border(1.dp, p.primary.copy(alpha = 0.36f), RoundedCornerShape(15.dp))
+                                    .border(1.dp, p.primary.copy(alpha = 0.38f), RoundedCornerShape(15.dp))
                                     .clickable { onLaunchSplit(preset) }
-                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                    .padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                // Dual-Screen Icon Frame: [Left Icon | Cyan Divider | Right Icon]
+                                // Dual-Screen Icon Frame: [30.dp Left | 2.dp Cyan Bar | 30.dp Right]
                                 Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(10.dp))
                                         .background(p.surfaceLowest)
-                                        .border(1.dp, p.outline, RoundedCornerShape(10.dp))
-                                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                                        .border(1.dp, p.outline.copy(alpha = 0.7f), RoundedCornerShape(10.dp))
+                                        .padding(horizontal = 7.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
-                                    DockMiniAppIcon(leftApp, preset.leftName, p, 24.dp)
+                                    DockMiniAppIcon(leftApp, preset.leftName, p, 30.dp)
                                     Box(
                                         modifier = Modifier
                                             .width(2.dp)
-                                            .height(20.dp)
+                                            .height(24.dp)
                                             .clip(RoundedCornerShape(2.dp))
                                             .background(p.primary)
                                     )
-                                    DockMiniAppIcon(rightApp, preset.rightName, p, 24.dp)
+                                    DockMiniAppIcon(rightApp, preset.rightName, p, 30.dp)
                                 }
 
-                                // Title + Tactile Ratio & Swap Controls
-                                Column(
-                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                // Inline Ratio Chip (34.dp tall — easy touch target, unclipped)
+                                Box(
+                                    modifier = Modifier
+                                        .height(34.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(p.primaryContainer)
+                                        .clickable { onSplitRatioChange(preset.id, nextRatio) }
+                                        .padding(horizontal = 10.dp),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        preset.label,
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = p.textPrimary,
+                                        preset.ratioLabel,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        color = p.onPrimaryContainer,
                                         maxLines = 1,
-                                        softWrap = false,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.widthIn(max = 116.dp)
+                                        softWrap = false
                                     )
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .height(24.dp)
-                                                .clip(RoundedCornerShape(7.dp))
-                                                .background(p.primaryContainer)
-                                                .clickable { onSplitRatioChange(preset.id, nextRatio) }
-                                                .padding(horizontal = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                preset.ratioLabel,
-                                                fontSize = 9.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = p.onPrimaryContainer,
-                                                maxLines = 1,
-                                                softWrap = false
-                                            )
-                                        }
-                                        Box(
-                                            modifier = Modifier
-                                                .size(width = 30.dp, height = 24.dp)
-                                                .clip(RoundedCornerShape(7.dp))
-                                                .background(p.surface)
-                                                .border(1.dp, p.outline, RoundedCornerShape(7.dp))
-                                                .clickable { onSwapSplit(preset.id) },
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Icon(
-                                                Icons.Rounded.SwapHoriz,
-                                                contentDescription = "สลับซ้าย-ขวา",
-                                                tint = p.textPrimary,
-                                                modifier = Modifier.size(15.dp)
-                                            )
-                                        }
-                                    }
+                                }
+
+                                // Inline Swap Button (34×34.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .size(34.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(p.surface)
+                                        .border(1.dp, p.outline, RoundedCornerShape(9.dp))
+                                        .clickable { onSwapSplit(preset.id) },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.SwapHoriz,
+                                        contentDescription = "สลับซ้าย-ขวา",
+                                        tint = p.textPrimary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
                                 }
                             }
                         }
 
-                        // Trailing Add Pair Shortcut
-                        Row(
+                        // Trailing Add Pair Icon-Only Squircle
+                        Box(
                             modifier = Modifier
-                                .height(56.dp)
+                                .size(width = 52.dp, height = 56.dp)
                                 .clip(RoundedCornerShape(15.dp))
                                 .background(p.surfaceLowest)
-                                .border(1.dp, p.primary.copy(alpha = 0.4f), RoundedCornerShape(15.dp))
-                                .clickable { onOpenSplitManager() }
-                                .padding(horizontal = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                .border(1.dp, p.primary.copy(alpha = 0.45f), RoundedCornerShape(15.dp))
+                                .clickable { onOpenSplitManager() },
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 Icons.Rounded.Add,
                                 contentDescription = "เพิ่มคู่แอป",
                                 tint = p.primary,
-                                modifier = Modifier.size(19.dp)
-                            )
-                            Text(
-                                "เพิ่มคู่",
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = p.textSecondary,
-                                maxLines = 1,
-                                softWrap = false
+                                modifier = Modifier.size(24.dp)
                             )
                         }
                     }
 
-                    // Manage Split Presets Button (Rightmost RHD side)
-                    Column(
+                    // Manage Split Presets Icon-Only Button (Rightmost RHD side)
+                    Box(
                         modifier = Modifier
-                            .size(width = 64.dp, height = 56.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .size(56.dp)
+                            .clip(RoundedCornerShape(15.dp))
                             .background(p.primaryContainer)
-                            .clickable { onOpenSplitManager() }
-                            .padding(horizontal = 4.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                            .clickable { onOpenSplitManager() },
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             Icons.Rounded.ViewColumn,
                             contentDescription = "จัดการคู่แอป",
                             tint = p.onPrimaryContainer,
-                            modifier = Modifier.size(21.dp)
-                        )
-                        Text(
-                            "จัดการ",
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = p.onPrimaryContainer,
-                            maxLines = 1,
-                            softWrap = false
+                            modifier = Modifier.size(26.dp)
                         )
                     }
                 }
@@ -540,19 +470,19 @@ private fun DockMiniAppIcon(
             contentDescription = app.label,
             modifier = Modifier
                 .size(size)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(7.dp))
         )
     } else {
         Box(
             modifier = Modifier
                 .size(size)
-                .clip(RoundedCornerShape(6.dp))
+                .clip(RoundedCornerShape(7.dp))
                 .background(p.primaryContainer),
             contentAlignment = Alignment.Center
         ) {
             Text(
                 fallbackName.take(1).uppercase(),
-                fontSize = 10.5.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.primary
             )

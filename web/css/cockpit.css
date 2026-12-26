@@ -5416,3 +5416,196 @@ button, input, select {
     grid-row: auto;
   }
 }
+
+/* ==================== v2.6.0 SYMMETRY, TRUE SUV RATIO, LARGER FONTS, ICON-ONLY DOCK & COLLAPSIBLE SHORTCUTS ==================== */
+.cockpit-body > .cockpit-grid {
+  grid-template-columns: 38fr 62fr;
+  gap: 10px;
+}
+
+.dock-toggle-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-high);
+  color: var(--md-on-surface);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+}
+
+.dock-toggle-pill:hover {
+  border-color: var(--md-primary);
+}
+
+.dock-toggle-pill.active {
+  background: var(--md-primary-container);
+  border-color: var(--md-primary);
+  color: var(--md-on-primary-container);
+}
+
+.bottom-apps-dock {
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+.bottom-apps-dock.hidden {
+  display: none !important;
+}
+
+.dock-zone-card {
+  padding: 7px 12px;
+  gap: 5px;
+}
+
+/* Icon-Only Single Quick Apps on Home (Zero Clipped Names) */
+.dock-edge-btn {
+  width: 56px;
+  height: 56px;
+  min-height: 56px;
+  border-radius: 15px;
+}
+
+.dock-edge-btn span {
+  display: none !important;
+}
+
+.dock-apps-grid .app-tile {
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  min-height: 56px;
+  padding: 0;
+  border-radius: 15px;
+  display: grid;
+  place-items: center;
+}
+
+.dock-apps-grid .app-tile-name {
+  display: none !important;
+}
+
+.dock-apps-grid .app-icon-box {
+  width: 38px;
+  height: 38px;
+  border-radius: 10px;
+}
+
+/* Single-Row Dual-Icon Split Capsules (Zero Clipped Ratio Chips) */
+.dock-split-grid .split-combo-btn {
+  flex: 0 0 auto;
+  min-width: auto;
+  height: 56px;
+  padding: 0 10px;
+  gap: 8px;
+  align-items: center;
+  border-radius: 15px;
+}
+
+.dock-split-grid .split-combo-btn.add-new-tile {
+  min-width: 52px;
+  width: 52px;
+  padding: 0;
+  justify-content: center;
+}
+
+.combo-dual-frame {
+  padding: 6px 7px;
+  gap: 6px;
+}
+
+.combo-dual-frame .combo-mini-icon,
+.combo-dual-frame .combo-mini-icon svg,
+.combo-dual-frame .combo-mini-icon img {
+  width: 30px;
+  height: 30px;
+  border-radius: 7px;
+}
+
+.combo-split-bar {
+  width: 2px;
+  height: 24px;
+}
+
+.dock-split-grid .combo-ratio-chip {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 9px;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.dock-split-grid .combo-card-swap {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  font-size: 1rem;
+}
+
+/* Enlarged Readable Typography & True SUV Blueprint Aspect Ratio */
+.apps-media-zone > .media-card {
+  padding: 12px 14px;
+  gap: 10px;
+}
+
+.apps-media-zone .media-title {
+  font-size: 1.22rem;
+}
+
+.apps-media-zone .media-artist {
+  font-size: 0.86rem;
+}
+
+.vehicle-telemetry-zone {
+  padding: 12px 14px;
+  gap: 10px;
+}
+
+.vehicle-telemetry-zone .topdown-svg {
+  aspect-ratio: 240 / 440;
+  width: auto;
+  height: calc(100% - 28px);
+  max-width: 100%;
+  margin: 0 auto;
+}
+
+.tpms-pos {
+  font-size: 0.80rem;
+}
+
+.tpms-val-row strong {
+  font-size: 1.55rem;
+}
+
+.tpms-temp-row {
+  font-size: 0.86rem;
+}
+
+.odo-temp-label {
+  font-size: 0.78rem;
+}
+
+.odo-temp-val {
+  font-size: 1.18rem;
+}
+
+.soc-number,
+.range-number {
+  font-size: 2.1rem;
+}
+
+.trip-dist-value {
+  font-size: 1.75rem;
+}
+
+.trip-mini-btn {
+  height: 34px;
+  font-size: 0.80rem;
+}

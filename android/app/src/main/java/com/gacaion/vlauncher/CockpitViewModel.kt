@@ -45,7 +45,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.5.2).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.6.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -59,6 +59,9 @@ class CockpitController(
 
     private val _darkTheme = MutableStateFlow((prefs.getString("theme_mode", "dark") ?: "dark") != "light")
     val darkTheme: StateFlow<Boolean> = _darkTheme.asStateFlow()
+
+    private val _dockVisible = MutableStateFlow(prefs.getBoolean("bottom_dock_visible", true))
+    val dockVisible: StateFlow<Boolean> = _dockVisible.asStateFlow()
 
     private val _activeDialog = MutableStateFlow(ActiveDialog.NONE)
     val activeDialog: StateFlow<ActiveDialog> = _activeDialog.asStateFlow()
@@ -208,6 +211,12 @@ class CockpitController(
         val next = !_darkTheme.value
         _darkTheme.value = next
         prefs.edit().putString("theme_mode", if (next) "dark" else "light").apply()
+    }
+
+    fun toggleBottomDock() {
+        val next = !_dockVisible.value
+        _dockVisible.value = next
+        prefs.edit().putBoolean("bottom_dock_visible", next).apply()
     }
 
     // ==================== Clock & Live Weather ====================

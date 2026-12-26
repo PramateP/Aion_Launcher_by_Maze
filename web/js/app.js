@@ -288,6 +288,40 @@ document.getElementById('btn-theme-toggle').addEventListener('click', () => {
   syncFloatingAssistState();
 })();
 
+// ==================== COLLAPSIBLE BOTTOM SHORTCUTS DOCK ====================
+(function initBottomDockToggle() {
+  const DOCK_VIS_KEY = 'aion_v_bottom_dock_visible';
+  const dockEl = document.getElementById('bottom-apps-dock');
+  const toggleBtn = document.getElementById('btn-toggle-dock');
+  const arrowEl = document.getElementById('dock-toggle-arrow');
+  const labelEl = document.getElementById('dock-toggle-label');
+  if (!dockEl || !toggleBtn) return;
+
+  let visible = true;
+  try {
+    const saved = localStorage.getItem(DOCK_VIS_KEY);
+    if (saved === '0') visible = false;
+  } catch (_) {}
+
+  function applyDockVisibility() {
+    dockEl.classList.toggle('hidden', !visible);
+    toggleBtn.classList.toggle('active', !visible);
+    toggleBtn.setAttribute('aria-pressed', visible ? 'false' : 'true');
+    if (arrowEl) arrowEl.textContent = visible ? '▾' : '▴';
+    if (labelEl) labelEl.textContent = visible ? 'ซ่อนทางลัด' : 'ทางลัด';
+  }
+
+  toggleBtn.addEventListener('click', () => {
+    visible = !visible;
+    try {
+      localStorage.setItem(DOCK_VIS_KEY, visible ? '1' : '0');
+    } catch (_) {}
+    applyDockVisibility();
+  });
+
+  applyDockVisibility();
+})();
+
 // ==================== MEDIA WIDGET CONTROLLER (REAL ANDROID MEDIA + PC MOCK) ====================
 const MEDIA_SOURCES = ['SPOTIFY • AI BOX', 'YOUTUBE MUSIC', 'ADiGO BLUETOOTH'];
 const PLAYLIST = [
@@ -682,13 +716,8 @@ function renderSplitPresetsBar() {
         <span class="combo-split-bar"></span>
         <span class="combo-mini-icon">${renderMiniAppIcon(rightApp)}</span>
       </div>
-      <div class="combo-meta-col">
-        <strong>${eff.label}</strong>
-        <div class="combo-actions-row">
-          <span class="combo-ratio-chip" role="button" tabindex="0" title="แตะสลับสัดส่วน 50/50 · 60/40 · 40/60">${eff.effectiveRatio}</span>
-          <span class="combo-card-swap" role="button" tabindex="0" title="สลับแอปซ้าย ↔ ขวา">⇄</span>
-        </div>
-      </div>
+      <span class="combo-ratio-chip" role="button" tabindex="0" title="แตะสลับสัดส่วน 50/50 · 60/40 · 40/60">${eff.effectiveRatio}</span>
+      <span class="combo-card-swap" role="button" tabindex="0" title="สลับแอปซ้าย ↔ ขวา">⇄</span>
     `;
 
     btn.querySelector('.combo-ratio-chip').addEventListener('click', (e) => {
@@ -724,7 +753,7 @@ function renderSplitPresetsBar() {
     const addBtn = document.createElement('button');
     addBtn.className = 'split-combo-btn add-new-tile';
     addBtn.title = 'เพิ่มหรือจัดการคู่แอป Split-Screen';
-    addBtn.innerHTML = `<span class="split-add-plus">+</span><strong>เพิ่มคู่แอป</strong>`;
+    addBtn.innerHTML = `<span class="split-add-plus">+</span>`;
     addBtn.addEventListener('click', () => openSplitEditorModal());
     splitContainer.appendChild(addBtn);
   }

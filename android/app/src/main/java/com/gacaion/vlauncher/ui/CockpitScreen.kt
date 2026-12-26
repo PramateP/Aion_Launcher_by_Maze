@@ -1,7 +1,12 @@
 package com.gacaion.vlauncher.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -46,6 +51,7 @@ fun CockpitScreen(controller: CockpitController) {
     val tripB by controller.tripB.collectAsState()
     val tripHistory by controller.tripHistory.collectAsState()
     val toastMsg by controller.toastMessage.collectAsState()
+    val dockVisible by controller.dockVisible.collectAsState()
 
     val sysInsets = WindowInsets.systemBars.asPaddingValues()
 
@@ -67,13 +73,13 @@ fun CockpitScreen(controller: CockpitController) {
 
             Column(
                 modifier = Modifier.fillMaxSize(),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // ==================== TOP BAR (46.dp, TABULAR NUMS) ====================
+                // ==================== TOP BAR (48.dp, TABULAR NUMS) ====================
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(46.dp),
+                        .height(48.dp),
                     shape = RoundedCornerShape(16.dp),
                     color = p.surface,
                     border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
@@ -81,7 +87,7 @@ fun CockpitScreen(controller: CockpitController) {
                     Row(
                         modifier = Modifier
                             .fillMaxSize()
-                            .padding(horizontal = 12.dp),
+                            .padding(horizontal = 14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         // LEFT: Time/Date + Compact System Status
@@ -90,7 +96,7 @@ fun CockpitScreen(controller: CockpitController) {
                                 .weight(1f)
                                 .horizontalScroll(rememberScrollState()),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
@@ -98,7 +104,7 @@ fun CockpitScreen(controller: CockpitController) {
                             ) {
                                 Text(
                                     clockTime,
-                                    fontSize = if (isCompactWidth) 17.sp else 19.sp,
+                                    fontSize = if (isCompactWidth) 18.sp else 20.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = p.textPrimary,
                                     style = TextStyle(fontFeatureSettings = "tnum"),
@@ -107,7 +113,7 @@ fun CockpitScreen(controller: CockpitController) {
                                 )
                                 Text(
                                     clockDate,
-                                    fontSize = if (isCompactWidth) 11.5.sp else 12.5.sp,
+                                    fontSize = if (isCompactWidth) 12.sp else 13.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = p.textSecondary,
                                     style = TextStyle(fontFeatureSettings = "tnum"),
@@ -161,23 +167,23 @@ fun CockpitScreen(controller: CockpitController) {
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        // RIGHT: Live Weather + Theme Toggle
+                        // RIGHT: Live Weather + Hide/Show Shortcuts Toggle + Theme Toggle
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(99.dp))
                                     .background(p.surfaceHigh)
                                     .clickable { controller.refreshWeatherNow() }
-                                    .padding(horizontal = if (isCompactWidth) 8.dp else 10.dp, vertical = 5.dp),
+                                    .padding(horizontal = if (isCompactWidth) 9.dp else 11.dp, vertical = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
                                     "${weather.emoji} ${weather.tempC}°C",
-                                    fontSize = if (isCompactWidth) 11.sp else 12.sp,
+                                    fontSize = if (isCompactWidth) 11.5.sp else 12.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = p.textPrimary,
                                     style = TextStyle(fontFeatureSettings = "tnum"),
@@ -187,7 +193,7 @@ fun CockpitScreen(controller: CockpitController) {
                                 if (!isSplitPaneWidth) {
                                     Text(
                                         "💧 ${weather.rainProbPct}%",
-                                        fontSize = 10.5.sp,
+                                        fontSize = 11.5.sp,
                                         color = p.primary,
                                         fontWeight = FontWeight.Medium,
                                         style = TextStyle(fontFeatureSettings = "tnum"),
@@ -198,7 +204,7 @@ fun CockpitScreen(controller: CockpitController) {
                                 if (!isCompactWidth) {
                                     Text(
                                         "พรุ่งนี้ ${weather.tomorrowMinC}–${weather.tomorrowMaxC}°C",
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         color = p.textSecondary,
                                         maxLines = 1,
                                         softWrap = false
@@ -206,9 +212,41 @@ fun CockpitScreen(controller: CockpitController) {
                                 }
                             }
 
+                            // Hide / Show Bottom Shortcuts Dock Toggle
+                            Row(
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(if (dockVisible) p.surfaceHigh else p.primaryContainer)
+                                    .border(
+                                        width = 1.dp,
+                                        color = if (dockVisible) p.outline else p.primary,
+                                        shape = RoundedCornerShape(99.dp)
+                                    )
+                                    .clickable { controller.toggleBottomDock() }
+                                    .padding(horizontal = 11.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    if (dockVisible) Icons.Rounded.KeyboardArrowDown else Icons.Rounded.KeyboardArrowUp,
+                                    contentDescription = if (dockVisible) "ซ่อนทางลัด" else "แสดงทางลัด",
+                                    tint = if (dockVisible) p.textPrimary else p.onPrimaryContainer,
+                                    modifier = Modifier.size(17.dp)
+                                )
+                                Text(
+                                    if (dockVisible) "ซ่อนทางลัด" else "ทางลัด",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (dockVisible) p.textPrimary else p.onPrimaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+
                             Box(
                                 modifier = Modifier
-                                    .size(32.dp)
+                                    .size(34.dp)
                                     .clip(CircleShape)
                                     .background(p.surfaceHigh)
                                     .clickable { controller.toggleTheme() },
@@ -218,14 +256,14 @@ fun CockpitScreen(controller: CockpitController) {
                                     if (p.isDark) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
                                     contentDescription = "สลับธีม",
                                     tint = p.textPrimary,
-                                    modifier = Modifier.size(17.dp)
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
                     }
                 }
 
-                // ==================== UPPER STAGE: EXPANDED MEDIA (36%) + VEHICLE SHOWROOM (64%) ====================
+                // ==================== UPPER STAGE: SYMMETRICAL MEDIA (38%) + VEHICLE (62%) ====================
                 if (!isSplitPaneWidth) {
                     Row(
                         modifier = Modifier
@@ -234,7 +272,7 @@ fun CockpitScreen(controller: CockpitController) {
                         horizontalArrangement = Arrangement.spacedBy(colGap)
                     ) {
                         LeftMediaAppsColumn(
-                            modifier = Modifier.weight(0.36f),
+                            modifier = Modifier.weight(0.38f),
                             media = media,
                             onMediaAction = controller::mediaControl,
                             onSelectMediaSource = controller::selectMediaSource,
@@ -243,7 +281,7 @@ fun CockpitScreen(controller: CockpitController) {
                         )
 
                         RightVehicleColumn(
-                            modifier = Modifier.weight(0.64f),
+                            modifier = Modifier.weight(0.62f),
                             vehicle = vehicle,
                             gps = gps,
                             tripA = tripA,
@@ -278,7 +316,7 @@ fun CockpitScreen(controller: CockpitController) {
                         RightVehicleColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(540.dp),
+                                .height(560.dp),
                             vehicle = vehicle,
                             gps = gps,
                             tripA = tripA,
@@ -293,20 +331,26 @@ fun CockpitScreen(controller: CockpitController) {
                     }
                 }
 
-                // ==================== BOTTOM DOCK: QUICK APPS + SPLIT-SCREEN PRESETS ====================
-                BottomAppsSplitDock(
-                    quickAppSlots = quickAppSlots,
-                    splitPresets = splitPresets,
-                    installedApps = installedApps,
-                    onLaunchApp = controller::launchApp,
-                    onClearQuickSlot = controller::clearQuickAppSlot,
-                    onPickQuickSlot = controller::openQuickAppPickerForSlot,
-                    onOpenAppDrawer = { controller.openDialog(ActiveDialog.APP_DRAWER) },
-                    onLaunchSplit = controller::launchSplitPreset,
-                    onSwapSplit = controller::swapSplitPreset,
-                    onSplitRatioChange = controller::setSplitPresetRatio,
-                    onOpenSplitManager = { controller.openDialog(ActiveDialog.SPLIT_MANAGER) }
-                )
+                // ==================== COLLAPSIBLE BOTTOM DOCK (50% ICON-ONLY APPS | 50% SINGLE-ROW SPLIT) ====================
+                AnimatedVisibility(
+                    visible = dockVisible,
+                    enter = expandVertically() + fadeIn(),
+                    exit = shrinkVertically() + fadeOut()
+                ) {
+                    BottomAppsSplitDock(
+                        quickAppSlots = quickAppSlots,
+                        splitPresets = splitPresets,
+                        installedApps = installedApps,
+                        onLaunchApp = controller::launchApp,
+                        onClearQuickSlot = controller::clearQuickAppSlot,
+                        onPickQuickSlot = controller::openQuickAppPickerForSlot,
+                        onOpenAppDrawer = { controller.openDialog(ActiveDialog.APP_DRAWER) },
+                        onLaunchSplit = controller::launchSplitPreset,
+                        onSwapSplit = controller::swapSplitPreset,
+                        onSplitRatioChange = controller::setSplitPresetRatio,
+                        onOpenSplitManager = { controller.openDialog(ActiveDialog.SPLIT_MANAGER) }
+                    )
+                }
             }
         }
 
@@ -318,7 +362,7 @@ fun CockpitScreen(controller: CockpitController) {
             visible = toastMsg != null,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(bottom = 104.dp)
+                .padding(bottom = if (dockVisible) 106.dp else 20.dp)
         ) {
             Surface(
                 shape = RoundedCornerShape(99.dp),
@@ -328,7 +372,7 @@ fun CockpitScreen(controller: CockpitController) {
                 Text(
                     text = toastMsg.orEmpty(),
                     color = Color.White,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp)
                 )
@@ -350,7 +394,7 @@ private fun TopStatusPill(
             .clip(RoundedCornerShape(99.dp))
             .background(bg)
             .clickable { onClick() }
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
@@ -362,7 +406,7 @@ private fun TopStatusPill(
         )
         Text(
             text = text,
-            fontSize = 11.sp,
+            fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
             color = fg,
             maxLines = 1,

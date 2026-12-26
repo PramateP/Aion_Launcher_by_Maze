@@ -16,7 +16,7 @@ import com.gacaion.vlauncher.ui.CockpitScreen
 
 /**
  * Native Kotlin + Jetpack Compose Home Launcher Activity (`android.intent.category.HOME`)
- * for the 14.6-inch RHD AION V Android AI Box display (v2.5.2).
+ * for the 14.6-inch RHD AION V Android AI Box display (v2.6.0).
  */
 class MainActivity : ComponentActivity() {
 

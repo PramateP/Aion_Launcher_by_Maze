@@ -36,10 +36,10 @@ import com.gacaion.vlauncher.model.MediaState
 private val TabularTimeStyle = TextStyle(fontFeatureSettings = "tnum")
 
 /**
- * Balanced Media Player Column (~36% width on 14.6-inch landscape cockpit).
- * - Half-card framed album artwork showcase with uniform breathable margins.
- * - Fits cleanly above the bottom dock with zero overflow or clipping.
- * - Volume controls removed; only real working playback controls remain.
+ * Symmetrical Media Player Column (38% width on 14.6-inch landscape cockpit).
+ * - Matches RightVehicleColumn outer padding (14.dp × 12.dp), header height (36.dp), and gap (10.dp)
+ *   so the Album Artwork top edge aligns on the exact same horizontal plane as the Blueprint & Battery cards.
+ * - Half-card framed album artwork showcase with enlarged driving-friendly typography.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -62,7 +62,7 @@ fun LeftMediaAppsColumn(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 16.dp, vertical = 14.dp)
+                .padding(horizontal = 14.dp, vertical = 12.dp)
         ) {
             val isFullHeight = maxHeight >= 270.dp
             val cardHeight = maxHeight
@@ -70,19 +70,19 @@ fun LeftMediaAppsColumn(
             if (isFullHeight) {
                 Column(
                     modifier = Modifier.fillMaxSize(),
-                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // 1. Source Switcher Bar (fixed 32.dp height)
+                    // 1. Source Switcher Bar (fixed 36.dp — aligned with VehicleHeaderStrip)
                     MediaSourceHeaderBar(
                         media = media,
                         p = p,
-                        barHeight = 32,
+                        barHeight = 36,
                         onSelectMediaSource = onSelectMediaSource,
                         onOpenMediaPermission = onOpenMediaPermission,
                         onOpenMediaApp = onOpenMediaApp
                     )
 
-                    // 2. Half-Card Framed Album Artwork (~50%-54% of Card height, clean 22.dp side margins)
+                    // 2. Half-Card Framed Album Artwork (~50%-54% of Card height, symmetrical margins)
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -112,7 +112,7 @@ fun LeftMediaAppsColumn(
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(64.dp)
+                                        .size(68.dp)
                                         .clip(CircleShape)
                                         .background(Color.Black.copy(alpha = 0.18f))
                                         .border(1.dp, p.outline.copy(alpha = 0.6f), CircleShape),
@@ -122,12 +122,12 @@ fun LeftMediaAppsColumn(
                                         Icons.Rounded.MusicNote,
                                         contentDescription = null,
                                         tint = p.primary,
-                                        modifier = Modifier.size(34.dp)
+                                        modifier = Modifier.size(36.dp)
                                     )
                                 }
                                 Text(
                                     "แตะเพื่อเปิดแอปสื่อ",
-                                    fontSize = 11.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Medium,
                                     color = p.textSecondary,
                                     maxLines = 1
@@ -141,7 +141,7 @@ fun LeftMediaAppsColumn(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 4.dp),
-                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
@@ -150,17 +150,17 @@ fun LeftMediaAppsColumn(
                         ) {
                             Text(
                                 text = media.title,
-                                fontSize = 16.5.sp,
+                                fontSize = 19.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = p.textPrimary,
-                                maxLines = if (cardHeight >= 390.dp) 2 else 1,
-                                lineHeight = 20.sp,
+                                maxLines = if (cardHeight >= 400.dp) 2 else 1,
+                                lineHeight = 23.sp,
                                 textAlign = TextAlign.Center,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 text = media.artist,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.5.sp,
                                 color = p.textSecondary,
                                 maxLines = 1,
                                 textAlign = TextAlign.Center,
@@ -168,16 +168,16 @@ fun LeftMediaAppsColumn(
                             )
                             Text(
                                 text = media.sourceName,
-                                fontSize = 9.5.sp,
+                                fontSize = 10.5.sp,
                                 color = p.primary,
                                 fontWeight = FontWeight.Bold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier
-                                    .padding(top = 1.dp)
+                                    .padding(top = 2.dp)
                                     .clip(RoundedCornerShape(99.dp))
-                                    .background(p.primaryContainer.copy(alpha = 0.6f))
-                                    .padding(horizontal = 10.dp, vertical = 2.dp)
+                                    .background(p.primaryContainer.copy(alpha = 0.65f))
+                                    .padding(horizontal = 11.dp, vertical = 3.dp)
                             )
                         }
 
@@ -197,7 +197,7 @@ fun LeftMediaAppsColumn(
                     MediaSourceHeaderBar(
                         media = media,
                         p = p,
-                        barHeight = 30,
+                        barHeight = 32,
                         onSelectMediaSource = onSelectMediaSource,
                         onOpenMediaPermission = onOpenMediaPermission,
                         onOpenMediaApp = onOpenMediaApp
@@ -260,23 +260,23 @@ fun LeftMediaAppsColumn(
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(
                                     text = media.title,
-                                    fontSize = 15.sp,
+                                    fontSize = 16.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = p.textPrimary,
                                     maxLines = 2,
-                                    lineHeight = 19.sp,
+                                    lineHeight = 20.sp,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = media.artist,
-                                    fontSize = 12.sp,
+                                    fontSize = 12.5.sp,
                                     color = p.textSecondary,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = media.sourceName,
-                                    fontSize = 9.5.sp,
+                                    fontSize = 10.sp,
                                     color = p.primary,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
@@ -284,7 +284,7 @@ fun LeftMediaAppsColumn(
                                     modifier = Modifier
                                         .padding(top = 1.dp)
                                         .clip(RoundedCornerShape(99.dp))
-                                        .background(p.primaryContainer.copy(alpha = 0.6f))
+                                        .background(p.primaryContainer.copy(alpha = 0.65f))
                                         .padding(horizontal = 9.dp, vertical = 2.dp)
                                 )
                             }
@@ -323,7 +323,7 @@ private fun MediaSourceHeaderBar(
             modifier = Modifier
                 .weight(1f)
                 .horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             media.sources.forEach { src ->
@@ -343,22 +343,22 @@ private fun MediaSourceHeaderBar(
                             onClick = { onSelectMediaSource(src.packageName, false) },
                             onLongClick = { onSelectMediaSource(src.packageName, true) }
                         )
-                        .padding(horizontal = 11.dp),
+                        .padding(horizontal = 13.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     if (src.hasActiveSession) {
                         Box(
                             modifier = Modifier
-                                .size(6.dp)
+                                .size(7.dp)
                                 .clip(CircleShape)
                                 .background(p.success)
                         )
                     }
                     Text(
                         text = src.label,
-                        fontSize = 10.5.sp,
-                        fontWeight = if (src.selected) FontWeight.Bold else FontWeight.Medium,
+                        fontSize = 12.sp,
+                        fontWeight = if (src.selected) FontWeight.Bold else FontWeight.SemiBold,
                         color = fg,
                         maxLines = 1,
                         softWrap = false
@@ -370,16 +370,16 @@ private fun MediaSourceHeaderBar(
         if (!media.permissionGranted) {
             Text(
                 text = "เปิดสิทธิ์",
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 color = p.warning,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
                     .background(p.warningContainer)
                     .clickable { onOpenMediaPermission() }
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
             )
         }
 
@@ -396,7 +396,7 @@ private fun MediaSourceHeaderBar(
                 Icons.Rounded.OpenInFull,
                 contentDescription = "ขยายแอปสื่อเต็มจอ",
                 tint = p.textPrimary,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(18.dp)
             )
         }
     }
@@ -414,14 +414,14 @@ private fun MediaProgressAndControls(
 
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(9.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             LinearProgressIndicator(
                 progress = { progress },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(5.dp)
+                    .height(6.dp)
                     .clip(RoundedCornerShape(99.dp)),
                 color = p.primary,
                 trackColor = p.track
@@ -430,8 +430,20 @@ private fun MediaProgressAndControls(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(formatMs(media.positionMs), fontSize = 10.5.sp, color = p.textMuted, style = TabularTimeStyle)
-                Text(formatMs(media.durationMs), fontSize = 10.5.sp, color = p.textMuted, style = TabularTimeStyle)
+                Text(
+                    formatMs(media.positionMs),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = p.textSecondary,
+                    style = TabularTimeStyle
+                )
+                Text(
+                    formatMs(media.durationMs),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = p.textSecondary,
+                    style = TabularTimeStyle
+                )
             }
         }
 
@@ -442,18 +454,18 @@ private fun MediaProgressAndControls(
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 54.dp, height = 44.dp)
+                    .size(width = 58.dp, height = 46.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(p.surfaceHigh)
                     .border(1.dp, p.outline, RoundedCornerShape(14.dp))
                     .clickable { onMediaAction("prev") },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.SkipPrevious, contentDescription = "ก่อนหน้า", tint = p.textPrimary, modifier = Modifier.size(25.dp))
+                Icon(Icons.Rounded.SkipPrevious, contentDescription = "ก่อนหน้า", tint = p.textPrimary, modifier = Modifier.size(26.dp))
             }
             Box(
                 modifier = Modifier
-                    .size(width = 84.dp, height = 48.dp)
+                    .size(width = 90.dp, height = 50.dp)
                     .clip(RoundedCornerShape(99.dp))
                     .background(p.primary)
                     .clickable { onMediaAction("toggle") },
@@ -463,19 +475,19 @@ private fun MediaProgressAndControls(
                     if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = if (media.playing) "หยุด" else "เล่น",
                     tint = p.onPrimary,
-                    modifier = Modifier.size(30.dp)
+                    modifier = Modifier.size(32.dp)
                 )
             }
             Box(
                 modifier = Modifier
-                    .size(width = 54.dp, height = 44.dp)
+                    .size(width = 58.dp, height = 46.dp)
                     .clip(RoundedCornerShape(14.dp))
                     .background(p.surfaceHigh)
                     .border(1.dp, p.outline, RoundedCornerShape(14.dp))
                     .clickable { onMediaAction("next") },
                 contentAlignment = Alignment.Center
             ) {
-                Icon(Icons.Rounded.SkipNext, contentDescription = "ถัดไป", tint = p.textPrimary, modifier = Modifier.size(25.dp))
+                Icon(Icons.Rounded.SkipNext, contentDescription = "ถัดไป", tint = p.textPrimary, modifier = Modifier.size(26.dp))
             }
         }
     }
