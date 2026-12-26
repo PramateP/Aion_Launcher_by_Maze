@@ -1,7 +1,7 @@
 {
-  "versionName": "2.6.0",
-  "versionCode": 19,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.6.0.apk",
+  "versionName": "2.6.1",
+  "versionCode": 20,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.6.1.apk",
   "publishedAt": "2026-12-27",
-  "releaseNotes": "- แก้สัดส่วนผังรถมุมบน (SUV Blueprint) เป็น 1:2.04 (aspectRatio 0.49f) พร้อมกระจกมองข้าง/กระจกหน้า-หลังสมส่วน ไม่ยืดยาว และขยายตัวเลขลมยาง/อุณหภูมิยาง TPMS 4 ล้อ\n- ย้ายความเร็ว GPS (กม./ชม. + ทิศทาง) ลงการ์ดแบตเตอรี่ฝั่งขวา ขยายวงแหวน SoC (82 dp) / ระยะทาง (34 sp) / สถิติ 4 ช่อง / Trip A-B (27 sp + เวลา + Max speed + ปุ่ม Reset/บันทึก สูง 36 dp)\n- แถบด้านล่าง 50:50: แอปด่วนเดี่ยวเป็น Icon-Only (56×56 dp ซ่อนชื่อแอปในหน้า Home) และคู่แอป Split เป็นแคปซูลแถวเดียวไม่โดนตัดขอบ\n- ปรับสมมาตรคอลัมน์ซ้าย-ขวา (38:62) ให้ขอบบนปกอัลบั้ม/ผังรถ/แบตเตอรี่ตรงระนาบเดียวกันและขยายฟอนต์ทั้งหน้า\n- เพิ่มปุ่ม \"▾ ซ่อนทางลัด / ▴ ทางลัด\" บน Top Bar พร้อมบันทึกค่าถาวร เพื่อขยาย Media + ข้อมูลรถเต็มหน้าจอได้ทันที"
+  "releaseNotes": "- แสดงชื่อรุ่น \"AION V 602 Luxury\" บนแอป Android APK จริงทั้งโหมด Demo และหลังเชื่อมต่อ GAC Cloud\n- ปรับโครงสร้างและสไตล์หน้าเว็บ PC Preview (web/) ให้ตรงกับ Native Jetpack Compose APK แบบ 1:1 (Top Bar แคปซูล, แท็บ Spotify/YT Music/YouTube, ผังรถ SUV + TPMS 4 ล้อ, วงแหวน SoC คู่ความเร็ว GPS, 4 การ์ดสถิติ, TRIP A/B และแถบทางลัด 50:50 พร้อม cache-busting ?v=2.6.1)"
 }

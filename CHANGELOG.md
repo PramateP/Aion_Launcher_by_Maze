@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.6.1] - 2026-12-27
+
+### Changed (1:1 Web & Native APK Visual Parity + `"AION V 602 Luxury"` Display)
+- **แสดงชื่อรุ่น `"AION V 602 Luxury"` บนแอป Android จริง (`CockpitModels.kt`, `CockpitViewModel.kt`)**:
+  - เปลี่ยนค่าเริ่มต้น `VehicleState.modelName` เป็น **`"AION V 602 Luxury"`** และเพิ่ม `formatAionModelDisplayName()` เพื่อคงชื่อรุ่น **`"AION V 602 Luxury"`** ไว้เสมอแม้หลังเชื่อมต่อ GAC International Cloud (ซึ่งส่งคืนเพียง `"AION V"`)
+- **รื้อโครงสร้างหน้าเว็บ PC Preview ให้ตรงกับ Native Jetpack Compose แบบ 1:1 (`web/index.html`, `web/css/cockpit.css`, `web/js/app.js`)**:
+  - ซิงค์ชุดสี `:root` และ `[data-theme="light"]` ให้ตรงกับ `DarkCockpitPalette` / `LightCockpitPalette` ใน `CockpitTheme.kt`
+  - **Top Bar:** แคปซูลสถานะชั้นเดียวจุดสี, สภาพอากาศแนวนอน, ปุ่ม `▾ ซ่อนทางลัด` และปุ่มสลับธีมวงกลม `34×34 px`
+  - **Media Card (38%):** แท็บ `Spotify | YT Music | YouTube` + ปุ่มขยายวงกลม `36 px`, ปกอัลบั้มตัวอย่าง SVG, ชื่อเพลง/ศิลปิน/ป้ายแหล่งเสียง และแถบ `Progress` แยกบรรทัดเวลาซ้าย-ขวา
+  - **Vehicle Card (62%):** หัวการ์ด **`AION V 602 Luxury` + VIN + สถานะ + ซิงค์**, ผัง SUV `220×450` (`aspect-ratio: 0.49`) + TPMS 4 ล้อ, **วงแหวน `SoC 82 px` คู่ `ความเร็ว GPS` HUD**, แถว 4 การ์ดสถิติ, `TRIP A / B` (`⏱ เวลา • Max กม./ชม.` + ปุ่ม `Reset` / `บันทึก` สูง `36 px`) และเพิ่ม query `?v=2.6.1` กัน browser cache
+
+---
+
 ## [2.6.0] - 2026-12-27
 
 ### Changed & Added (Symmetrical Cockpit UX, True SUV Blueprint Ratio, Larger Driving Fonts, Icon-Only Dock & Collapsible Shortcuts)

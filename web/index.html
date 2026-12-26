@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" id="meta-theme-color" content="#0F1417" />
+  <meta name="theme-color" id="meta-theme-color" content="#0A0F14" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -25,11 +25,11 @@
         }
         document.documentElement.setAttribute('data-theme', t);
         var mc = document.getElementById('meta-theme-color');
-        if (mc) mc.setAttribute('content', t === 'light' ? '#F5FAFC' : '#0F1417');
+        if (mc) mc.setAttribute('content', t === 'light' ? '#EEF4F7' : '#0A0F14');
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/cockpit.css" />
+  <link rel="stylesheet" href="css/cockpit.css?v=2.6.1" />
   <script>
     (function () {
       window.__AION_BOOT_ERRORS__ = [];
@@ -53,65 +53,54 @@
 </head>
 <body>
   <div id="cockpit-app" class="cockpit-shell rhd-layout">
-    <!-- ==================== TOP HUD STATUS BAR ==================== -->
+    <!-- ==================== TOP HUD STATUS BAR (1:1 NATIVE COMPOSE PARITY) ==================== -->
     <header class="hud-topbar">
       <div class="topbar-left">
         <div class="clock-widget topbar-clock">
           <span id="hud-time" class="clock-time">19:35</span>
-          <span id="hud-date" class="clock-date">วันศุกร์ที่ 25 ธันวาคม 2569</span>
+          <span id="hud-date" class="clock-date">วันเสาร์ที่ 26 ธันวาคม 2569</span>
         </div>
 
-        <button id="btn-network-menu" class="net-hud-pill online" title="สถานะเครือข่าย &amp; สลับ Wi-Fi / Cellular">
-          <span id="net-hud-dot" class="net-hud-dot"></span>
-          <span id="net-hud-icon" class="net-hud-icon"></span>
-          <div class="net-hud-meta">
-            <strong id="net-hud-type">Online</strong>
-            <span id="net-hud-name">กำลังตรวจสอบ...</span>
-          </div>
-          <div id="net-signal-bars" class="signal-bars" aria-hidden="true">
+        <span class="topbar-v-divider" aria-hidden="true"></span>
+
+        <button id="btn-network-menu" class="top-status-pill net-hud-pill online" title="สถานะเครือข่าย &amp; สลับ Wi-Fi / Cellular">
+          <span id="net-hud-dot" class="status-dot online"></span>
+          <span id="net-hud-name">Wi-Fi</span>
+          <span id="net-hud-icon" class="sr-hidden"></span>
+          <strong id="net-hud-type" class="sr-hidden">Online</strong>
+          <div id="net-signal-bars" class="sr-hidden" aria-hidden="true">
             <span></span><span></span><span></span><span></span>
           </div>
         </button>
 
-        <button id="btn-gac-settings" class="gac-status-pill" title="เข้าสู่ระบบ GAC AION (เบอร์โทร + Snap Captcha + OTP)">
-          <span id="gac-dot" class="status-dot online"></span>
-          <span class="brand-tag">GAC</span>
-          <span id="gac-mode-label" class="sync-label">Demo</span>
-          <span class="pill-divider">|</span>
-          <span id="vehicle-plate" class="plate-label">AION V</span>
+        <button id="btn-gac-settings" class="top-status-pill gac-status-pill" title="เข้าสู่ระบบ GAC AION (เบอร์โทร + Snap Captcha + OTP)">
+          <span id="gac-dot" class="status-dot offline"></span>
+          <span id="gac-mode-label">GAC (Demo)</span>
+          <span id="vehicle-plate" class="sr-hidden">AION V</span>
         </button>
 
-        <button id="btn-permissions-menu" class="perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
-          <span class="perm-shield-icon">🛡️</span>
+        <button id="btn-permissions-menu" class="top-status-pill perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
+          <span id="perm-dot" class="status-dot offline"></span>
           <span id="perm-pill-text">WI 0/9</span>
         </button>
 
-        <button id="btn-app-updater" type="button" class="version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
-          <span id="app-version-tag">v2.6.0</span>
+        <button id="btn-app-updater" type="button" class="top-status-pill version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
+          <span class="status-dot primary-dot"></span>
+          <span id="app-version-tag">v2.6.1</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
 
       <div class="topbar-right">
-        <div id="weather-pill" class="weather-widget weather-rich" title="แตะเพื่ออัปเดตสภาพอากาศสดจากพิกัด GPS">
-          <span id="weather-icon" class="weather-emoji">⛅</span>
-          <div class="weather-meta">
-            <strong id="weather-temp">32°C</strong>
-            <span id="weather-city">กรุงเทพฯ</span>
-          </div>
-          <span class="weather-extra" id="weather-rain">💧 ฝน 20%</span>
-          <span class="weather-extra" id="weather-tomorrow">พรุ่งนี้ 25–34°C</span>
+        <div id="weather-pill" class="weather-pill-native" title="แตะเพื่ออัปเดตสภาพอากาศสดจากพิกัด GPS">
+          <span id="weather-icon">☀️</span>
+          <strong id="weather-temp">31°C</strong>
+          <span id="weather-city" class="sr-hidden">กรุงเทพฯ</span>
+          <span class="weather-rain-inline" id="weather-rain">💧 0%</span>
+          <span class="weather-tom-inline" id="weather-tomorrow">พรุ่งนี้ 22–28°C</span>
         </div>
 
-        <button id="btn-sync-now" class="icon-pill-btn hidden-compact" title="ซิงค์สถานะรถทันที">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2">
-            <path d="M21 12a9 9 0 0 0-15.3-6.4L3 8M3 3v5h5M3 12a9 9 0 0 0 15.3 6.4L21 16M21 21v-5h-5" stroke-linecap="round" stroke-linejoin="round"/>
-          </svg>
-          <span id="last-sync-text">เมื่อสักครู่</span>
-        </button>
-
-        <button id="btn-floating-assist-toggle" class="floating-assist-btn" title="ปุ่มทางลัด Accessibility Shortcut (Home / Back / Split)">
-          <span aria-hidden="true">♿</span>
+        <button id="btn-floating-assist-toggle" class="hidden" aria-hidden="true">
           <span id="floating-assist-label">ทางลัด</span>
         </button>
 
@@ -120,9 +109,9 @@
           <span id="dock-toggle-label">ซ่อนทางลัด</span>
         </button>
 
-        <button id="btn-theme-toggle" class="theme-toggle-btn" title="สลับโหมดสี สว่าง (Light) / มืด (Dark)">
+        <button id="btn-theme-toggle" class="theme-circle-btn" title="สลับโหมดสี สว่าง (Light) / มืด (Dark)">
           <span id="theme-icon-wrap" class="theme-icon-wrap" aria-hidden="true"></span>
-          <span id="theme-toggle-label" class="theme-toggle-label">โหมดมืด</span>
+          <span id="theme-toggle-label" class="sr-hidden">โหมดมืด</span>
         </button>
       </div>
     </header>
@@ -150,22 +139,33 @@
       </aside>
 
       <main class="cockpit-grid">
-      <!-- ZONE 1: EXPANDED FULL-HEIGHT MEDIA PLAYER -->
+      <!-- ZONE 1 (38%): MEDIA PLAYER (1:1 NATIVE COMPOSE PARITY) -->
       <section class="panel-card apps-media-zone">
-        <!-- Media Player Card -->
         <div class="media-card">
-          <div class="media-source-row">
-            <span id="media-source-badge" class="source-badge">SPOTIFY • AI BOX</span>
-            <div class="media-head-actions">
-              <button id="btn-cycle-source" class="mini-ghost-btn">สลับแหล่งเสียง</button>
-              <button id="btn-media-expand" class="mini-ghost-btn" title="เปิดแอปสื่อเต็มจอ">↗ ขยาย</button>
+          <div class="media-source-bar">
+            <div class="media-src-tabs" role="tablist" aria-label="เลือกแอปสื่อ">
+              <button type="button" class="media-src-tab active" data-src-idx="0"><span class="src-active-dot"></span>Spotify</button>
+              <button type="button" class="media-src-tab" data-src-idx="1">YT Music</button>
+              <button type="button" class="media-src-tab" data-src-idx="2">YouTube</button>
             </div>
+            <button id="btn-media-expand" type="button" class="media-expand-circle" title="เปิดแอปสื่อเต็มจอ" aria-label="เปิดแอปสื่อเต็มจอ">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>
+                <line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+              </svg>
+            </button>
           </div>
 
           <div class="media-artwork" id="media-artwork">
             <img id="media-artwork-img" class="media-artwork-img hidden" alt="Album Artwork" />
             <div class="media-artwork-placeholder">
-              <div class="eq-bars" id="eq-bars">
+              <div class="art-circle-badge">
+                <svg viewBox="0 0 24 24" width="36" height="36" fill="currentColor">
+                  <path d="M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z"/>
+                </svg>
+              </div>
+              <span class="art-hint-label">แตะเพื่อเปิดแอปสื่อ</span>
+              <div class="eq-bars sr-hidden" id="eq-bars">
                 <span></span><span></span><span></span><span></span>
               </div>
             </div>
@@ -174,315 +174,292 @@
           <div class="media-info">
             <h3 id="media-title" class="media-title">Midnight City Cruise</h3>
             <p id="media-artist" class="media-artist">Synthwave EV Drive • ADiGO Spatial Audio</p>
+            <span id="media-source-badge" class="source-badge-pill">SPOTIFY • AI BOX</span>
           </div>
 
-          <div class="media-progress-wrap">
-            <span id="media-cur-time">01:42</span>
-            <div class="media-progress-bar">
-              <div id="media-progress-fill" class="media-progress-fill" style="width: 46%"></div>
+          <div class="media-bottom-stack">
+            <div class="media-progress-stack">
+              <div class="media-progress-bar">
+                <div id="media-progress-fill" class="media-progress-fill" style="width: 46%"></div>
+              </div>
+              <div class="media-time-row">
+                <span id="media-cur-time">01:42</span>
+                <span id="media-dur-time">03:48</span>
+              </div>
             </div>
-            <span id="media-dur-time">03:48</span>
-          </div>
 
-          <div class="media-controls-row">
-            <button id="btn-media-prev" class="media-btn" aria-label="เพลงก่อนหน้า">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
-            </button>
-            <button id="btn-media-play" class="media-btn play-primary" aria-label="เล่นหรือหยุดชั่วคราว">
-              <svg id="icon-play-svg" viewBox="0 0 24 24" width="28" height="28" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-            </button>
-            <button id="btn-media-next" class="media-btn" aria-label="เพลงถัดไป">
-              <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
-            </button>
+            <div class="media-controls-row">
+              <button id="btn-media-prev" class="media-btn" aria-label="เพลงก่อนหน้า">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+              </button>
+              <button id="btn-media-play" class="media-btn play-primary" aria-label="เล่นหรือหยุดชั่วคราว">
+                <svg id="icon-play-svg" viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+              </button>
+              <button id="btn-media-next" class="media-btn" aria-label="เพลงถัดไป">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+              </button>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- ZONE 2 (CENTER-RIGHT 64%): UNIFIED VEHICLE DETAILS & CUSTOM CUTOUT SHOWCASE -->
+      <!-- ZONE 2 (62%): VEHICLE DASHBOARD (1:1 NATIVE COMPOSE PARITY) -->
       <section class="panel-card vehicle-telemetry-zone">
-        <!-- 1. Unified 4-Cell Vehicle Metrics Strip (Odometer | Consumption | Cabin | Outside) -->
-        <div class="right-odo-temp-strip">
-          <div class="odo-temp-cell">
-            <span class="odo-temp-label">ไมล์สะสม</span>
-            <strong id="hud-odometer" class="odo-temp-val">4,286 กม.</strong>
-          </div>
-          <div class="odo-temp-cell">
-            <span class="odo-temp-label">อัตราสิ้นเปลือง</span>
-            <strong id="hud-consumption" class="odo-temp-val accent">14.2 kWh/100</strong>
-          </div>
-          <div class="odo-temp-cell">
-            <span class="odo-temp-label">ห้องโดยสาร</span>
-            <strong id="hud-cabin-temp" class="odo-temp-val">24.5°C</strong>
-          </div>
-          <div class="odo-temp-cell">
-            <span class="odo-temp-label">ภายนอก</span>
-            <strong id="hud-outside-temp" class="odo-temp-val">32°C</strong>
-          </div>
-        </div>
-
-        <!-- 2. Compact GPS Speedometer + Power (kW) -->
-        <div class="driver-speedo-compact">
-          <div class="speedo-mini-ring">
-            <svg viewBox="0 0 120 120" class="speedo-svg-compact">
-              <defs>
-                <linearGradient id="speedGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-                  <stop offset="0%" style="stop-color:var(--md-primary)"/>
-                  <stop offset="65%" style="stop-color:var(--md-tertiary)"/>
-                  <stop offset="100%" style="stop-color:var(--md-success)"/>
-                </linearGradient>
-              </defs>
-              <circle cx="60" cy="60" r="48" fill="none" style="stroke:var(--md-track)" stroke-width="9"
-                      stroke-dasharray="201 302" stroke-dashoffset="0" stroke-linecap="round"
-                      transform="rotate(150 60 60)"/>
-              <circle id="speedo-arc" cx="60" cy="60" r="48" fill="none" stroke="url(#speedGrad)" stroke-width="9"
-                      stroke-dasharray="0 302" stroke-dashoffset="0" stroke-linecap="round"
-                      transform="rotate(150 60 60)"/>
-            </svg>
-            <div class="speedo-mini-center">
-              <div id="speed-value" class="speed-digits-compact">0</div>
-              <div class="speed-unit-compact">KM/H</div>
-            </div>
-          </div>
-
-          <div class="speedo-right-meta">
-            <div class="speedo-meta-top">
-              <div id="compass-badge" class="compass-pill">🧭 N 0°</div>
-            </div>
-            <div class="power-output-pill compact">
-              กำลังไฟ <strong id="power-kw-val">0.0</strong> kW
-            </div>
-            <div id="gps-status-sub" class="gps-sub compact">พร้อมรับสัญญาณ GPS จาก AI Box</div>
-          </div>
-        </div>
-
-        <!-- 3. Structural Chassis Blueprint & 4-Wheel TPMS Stage (Zero real car photo) -->
-        <div class="vehicle-compact-stage">
-          <div class="vehicle-stage-header compact">
-            <div class="title-with-logo">
-              <div id="model-eyebrow" class="model-eyebrow hidden">MAGAZINE BATTERY 2.0 • 75.3 kWh • MAX DC 180 kW</div>
-              <div class="model-title-row">
-                <img id="official-model-logo" src="assets/vehicles/aion-v-logo-white.png" alt="AION V" class="official-model-logo" />
-                <h1 id="car-model-title" class="car-model-title">602 Luxury</h1>
-              </div>
-              <span id="visual-source-chip" class="visual-source-chip">ผังโครงสร้างตัวรถ &amp; ลมยาง TPMS 4 ล้อ</span>
-            </div>
-          </div>
-
-          <div class="chassis-status-strip">
-            <button class="status-chip-btn" id="badge-lock-status">
-              <span class="badge-dot locked" id="badge-lock-dot"></span>
-              <span id="badge-lock-text">ประตูล็อกทั้งหมด</span>
+        <!-- 1. Header Strip (36px — aligned on exact same plane as Media source bar) -->
+        <div class="vehicle-header-strip">
+          <div class="veh-head-left">
+            <img id="official-model-logo" src="assets/vehicles/aion-v-logo-white.png" alt="AION V" class="sr-hidden" />
+            <div id="model-eyebrow" class="sr-hidden">MAGAZINE BATTERY 2.0 • 75.3 kWh</div>
+            <span id="visual-source-chip" class="sr-hidden">ผังโครงสร้างตัวรถ &amp; ลมยาง TPMS 4 ล้อ</span>
+            <h1 id="car-model-title" class="veh-model-name">AION V 602 Luxury</h1>
+            <span id="vehicle-vin-short" class="veh-vin-chip">088168</span>
+            <button type="button" class="veh-status-chip" id="badge-lock-status">
+              <span class="sr-hidden" id="badge-lock-dot"></span>
+              <span id="badge-lock-text">🔒 ล็อก</span>
             </button>
-            <button class="status-chip-btn" id="badge-ac-status">
-              <span>❄️</span>
-              <span id="badge-ac-text">แอร์เปิด 23.0°C</span>
+            <button type="button" class="veh-status-chip" id="badge-ac-status">
+              <span id="badge-ac-text">❄️ แอร์เปิด</span>
             </button>
-            <button class="status-chip-btn" id="badge-fridge-status" title="แตะเพื่อสลับโหมดตู้เย็น AION V">
-              <span>🧊</span>
-              <span id="badge-fridge-text">ตู้เย็น แช่เย็น 3°C</span>
+            <button type="button" class="veh-status-chip hidden" id="badge-fridge-status">
+              <span id="badge-fridge-text">🧊 ตู้เย็น</span>
             </button>
-            <button class="status-chip-btn" id="badge-chargeport-status">
-              <span>⚡</span>
-              <span id="badge-charge-text">พอร์ตชาร์จปิด</span>
+            <button type="button" class="veh-status-chip hidden" id="badge-chargeport-status">
+              <span id="badge-charge-text">⚡ ชาร์จ</span>
             </button>
-            <button class="status-chip-btn" id="badge-trunk-status">
-              <span>🚙</span>
-              <span id="badge-trunk-text">ฝาท้ายปิดสนิท</span>
+            <button type="button" class="veh-status-chip hidden" id="badge-trunk-status">
+              <span id="badge-trunk-text">🚙 ฝาท้ายเปิด</span>
             </button>
           </div>
-
-          <div class="vehicle-stage-viewport">
-            <!-- Top-Down Interactive SVG Chassis, Doors & 4-Wheel TPMS (Pressure + Tire Temp) -->
-            <div id="view-chassis" class="car-view active">
-              <div class="chassis-tpms-layout">
-                <div class="tpms-side-col left">
-                  <div class="tpms-card" id="tpms-card-fl">
-                    <div class="tpms-pos">FL หน้าซ้าย</div>
-                    <div class="tpms-val-row">
-                      <strong id="tpms-fl-val">36.2</strong>
-                      <span class="tpms-unit">PSI</span>
-                    </div>
-                    <div class="tpms-temp-row"><span id="tpms-fl-temp">33°C</span></div>
-                  </div>
-
-                  <div class="tpms-card" id="tpms-card-rl">
-                    <div class="tpms-pos">RL หลังซ้าย</div>
-                    <div class="tpms-val-row">
-                      <strong id="tpms-rl-val">36.5</strong>
-                      <span class="tpms-unit">PSI</span>
-                    </div>
-                    <div class="tpms-temp-row"><span id="tpms-rl-temp">32°C</span></div>
-                  </div>
-                </div>
-
-                <div class="svg-car-wrap" title="ผังโครงสร้างตัวรถ AION V และสถานะประตู/ฝาท้าย/พอร์ตชาร์จ">
-                  <svg id="aion-topdown-svg" viewBox="0 0 240 440" class="topdown-svg">
-                    <defs>
-                      <linearGradient id="bodyGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" style="stop-color:var(--svg-body-top)"/>
-                        <stop offset="50%" style="stop-color:var(--svg-body-mid)"/>
-                        <stop offset="100%" style="stop-color:var(--svg-body-bot)"/>
-                      </linearGradient>
-                      <linearGradient id="glassGrad" x1="0" y1="0" x2="1" y2="1">
-                        <stop offset="0%" style="stop-color:var(--svg-glass-1)"/>
-                        <stop offset="100%" style="stop-color:var(--svg-glass-2)"/>
-                      </linearGradient>
-                    </defs>
-
-                    <polygon id="svg-beam-l" points="48,38 22,2 82,2 76,38" style="fill:var(--svg-beam)" />
-                    <polygon id="svg-beam-r" points="164,38 158,2 218,2 192,38" style="fill:var(--svg-beam)" />
-
-                    <rect id="svg-wheel-fl" x="24" y="88" width="18" height="58" rx="6" style="fill:var(--svg-wheel-fill);stroke:var(--md-primary)" stroke-width="2"/>
-                    <rect id="svg-wheel-fr" x="198" y="88" width="18" height="58" rx="6" style="fill:var(--svg-wheel-fill);stroke:var(--md-primary)" stroke-width="2"/>
-                    <rect id="svg-wheel-rl" x="24" y="294" width="18" height="58" rx="6" style="fill:var(--svg-wheel-fill);stroke:var(--md-primary)" stroke-width="2"/>
-                    <rect id="svg-wheel-rr" x="198" y="294" width="18" height="58" rx="6" style="fill:var(--svg-wheel-fill);stroke:var(--md-primary)" stroke-width="2"/>
-
-                    <path d="M56 36 C86 24, 154 24, 184 36 C200 44, 204 72, 204 115 L204 345 C204 388, 194 408, 174 414 C144 422, 96 422, 66 414 C46 408, 36 388, 36 345 L36 115 C36 72, 40 44, 56 36 Z"
-                          fill="url(#bodyGrad)" style="stroke:var(--md-outline-variant)" stroke-width="2.5"/>
-
-                    <rect x="46" y="42" width="24" height="14" rx="4" style="fill:var(--svg-glass-1);stroke:var(--md-primary)" stroke-width="1.8"/>
-                    <line x1="53" y1="44" x2="53" y2="54" style="stroke:var(--md-primary)" stroke-width="2.8" stroke-linecap="round"/>
-                    <line x1="62" y1="44" x2="62" y2="54" style="stroke:var(--md-primary)" stroke-width="2.8" stroke-linecap="round"/>
-
-                    <rect x="170" y="42" width="24" height="14" rx="4" style="fill:var(--svg-glass-1);stroke:var(--md-primary)" stroke-width="1.8"/>
-                    <line x1="178" y1="44" x2="178" y2="54" style="stroke:var(--md-primary)" stroke-width="2.8" stroke-linecap="round"/>
-                    <line x1="187" y1="44" x2="187" y2="54" style="stroke:var(--md-primary)" stroke-width="2.8" stroke-linecap="round"/>
-
-                    <line x1="54" y1="158" x2="54" y2="336" style="stroke:var(--md-outline)" stroke-width="2.5" stroke-linecap="round"/>
-                    <line x1="186" y1="158" x2="186" y2="336" style="stroke:var(--md-outline)" stroke-width="2.5" stroke-linecap="round"/>
-                    <path d="M58 112 C86 98, 154 98, 182 112 L174 162 L66 162 Z" fill="url(#glassGrad)" style="stroke:var(--md-outline-variant)" stroke-width="1.5"/>
-                    <rect x="64" y="168" width="112" height="145" rx="12" style="fill:var(--svg-glass-1);stroke:var(--md-outline-variant)" stroke-width="1.5"/>
-                    <path d="M66 320 L174 320 L180 364 C150 374, 90 374, 60 364 Z" fill="url(#glassGrad)" style="stroke:var(--md-outline-variant)" stroke-width="1.5"/>
-
-                    <rect x="76" y="182" width="88" height="118" rx="8" style="fill:var(--md-success-container);stroke:var(--md-success)" stroke-opacity="0.55" stroke-dasharray="4 3"/>
-                    <text id="svg-bat-kwh-text" x="120" y="245" text-anchor="middle" style="fill:var(--md-on-success-container)" font-size="11" font-family="Chakra Petch" font-weight="700">75.3 kWh</text>
-
-                    <g id="svg-door-fl" class="svg-hitbox" data-door="fl">
-                      <path d="M36 142 L46 142 L46 232 L36 232 Z" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
-                    </g>
-                    <g id="svg-door-fr" class="svg-hitbox" data-door="fr">
-                      <path d="M194 142 L204 142 L204 232 L194 232 Z" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
-                    </g>
-                    <g id="svg-door-rl" class="svg-hitbox" data-door="rl">
-                      <path d="M36 238 L46 238 L46 318 L36 318 Z" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
-                    </g>
-                    <g id="svg-door-rr" class="svg-hitbox" data-door="rr">
-                      <path d="M194 238 L204 238 L204 318 L194 318 Z" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
-                    </g>
-
-                    <g id="svg-charge-port" class="svg-hitbox">
-                      <circle cx="203" cy="116" r="7" fill="#0F172A" style="stroke:var(--md-success)" stroke-width="2.2"/>
-                    </g>
-
-                    <g id="svg-trunk" class="svg-hitbox">
-                      <rect x="74" y="396" width="92" height="16" rx="6" fill="#1E293B" stroke="#38BDF8" stroke-width="2"/>
-                    </g>
-
-                    <path id="svg-tail-l" d="M46 398 L72 406" style="stroke:var(--md-error)" stroke-width="3.5" stroke-linecap="round"/>
-                    <path id="svg-tail-r" d="M194 398 L168 406" style="stroke:var(--md-error)" stroke-width="3.5" stroke-linecap="round"/>
-                  </svg>
-                  <button id="btn-tpms-unit" class="tpms-unit-toggle">หน่วยวัด: PSI (แตะเพื่อเปลี่ยน)</button>
-                </div>
-
-                <div class="tpms-side-col right">
-                  <div class="tpms-card" id="tpms-card-fr">
-                    <div class="tpms-pos">FR หน้าขวา</div>
-                    <div class="tpms-val-row">
-                      <strong id="tpms-fr-val">36.0</strong>
-                      <span class="tpms-unit">PSI</span>
-                    </div>
-                    <div class="tpms-temp-row"><span id="tpms-fr-temp">33°C</span></div>
-                  </div>
-
-                  <div class="tpms-card" id="tpms-card-rr">
-                    <div class="tpms-pos">RR หลังขวา</div>
-                    <div class="tpms-val-row">
-                      <strong id="tpms-rr-val">35.8</strong>
-                      <span class="tpms-unit">PSI</span>
-                    </div>
-                    <div class="tpms-temp-row"><span id="tpms-rr-temp">32°C</span></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 3. Compact Magazine Battery & Range Card -->
-        <div class="battery-telemetry-bar compact">
-          <div class="bat-main-numbers">
-            <div class="soc-block">
-              <span class="bat-label">แบตเตอรี่ (SoC)</span>
-              <div class="soc-big-row">
-                <strong id="bat-soc-val" class="soc-number">82</strong>
-                <span class="soc-pct">%</span>
-                <span id="charging-pill" class="charging-pill hidden">⚡ 68.5 kW</span>
-              </div>
-            </div>
-
-            <div class="range-block">
-              <span class="bat-label">ระยะทางวิ่งได้</span>
-              <div class="range-big-row">
-                <strong id="bat-range-val" class="range-number">494</strong>
-                <span class="range-unit">km</span>
-                <span id="bat-wltp-val" class="wltp-sub">(~426 WLTP)</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="bat-bar-track">
-            <div id="bat-bar-fill" class="bat-bar-fill" style="width: 82%"></div>
-          </div>
-
-          <div class="bat-sub-metrics">
-            <span>อุณหภูมิ: <strong id="bat-temp-val">31.2°C</strong></span>
-            <span>HV: <strong id="bat-volt-val">396.4 V</strong></span>
-            <span>SoH: <strong>99.4%</strong></span>
-          </div>
-        </div>
-
-        <!-- 4. Trip A / Trip B & History -->
-        <div class="trip-computer-dock compact-right" id="trip-computer-dock">
-          <div class="trip-cards-pair">
-            <div class="trip-card" id="trip-card-a">
-              <div class="trip-card-head">
-                <span class="trip-badge">TRIP A</span>
-                <span class="trip-meta" id="trip-a-meta">00:19 • max 0 km/h</span>
-              </div>
-              <div class="trip-dist-row">
-                <strong id="trip-a-dist" class="trip-dist-value">18.4</strong>
-                <span class="trip-dist-unit">km</span>
-                <div class="trip-actions-row">
-                  <button id="btn-trip-a-reset" class="trip-mini-btn" title="รีเซ็ตระยะทาง Trip A">รีเซ็ต</button>
-                  <button id="btn-trip-a-save" class="trip-mini-btn primary" title="บันทึก Trip A ลงประวัติ">บันทึก</button>
-                </div>
-              </div>
-            </div>
-
-            <div class="trip-card" id="trip-card-b">
-              <div class="trip-card-head">
-                <span class="trip-badge secondary">TRIP B</span>
-                <span class="trip-meta" id="trip-b-meta">02:07 • max 108 km/h</span>
-              </div>
-              <div class="trip-dist-row">
-                <strong id="trip-b-dist" class="trip-dist-value">142.8</strong>
-                <span class="trip-dist-unit">km</span>
-                <div class="trip-actions-row">
-                  <button id="btn-trip-b-reset" class="trip-mini-btn" title="รีเซ็ตระยะทาง Trip B">รีเซ็ต</button>
-                  <button id="btn-trip-b-save" class="trip-mini-btn primary" title="บันทึก Trip B ลงประวัติ">บันทึก</button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <button id="btn-trip-history" class="trip-history-btn compact-bar" title="ดูประวัติ Trip A / Trip B ที่บันทึกไว้">
-            <span class="trip-hist-icon">🕘</span>
-            <span class="trip-hist-label">ประวัติ Trip A/B ที่บันทึกไว้</span>
-            <span id="trip-history-count" class="trip-hist-count">0</span>
+          <button type="button" id="btn-sync-now" class="veh-sync-pill" title="ซิงค์สถานะรถล่าสุด">
+            <span id="veh-sync-dot" class="status-dot offline"></span>
+            <span id="last-sync-text">โหมดจำลอง (Demo)</span>
+            <span class="sync-ico" aria-hidden="true">↻</span>
           </button>
-          <div class="right-sync-footer">
-            <span id="right-last-sync-text">อัปเดตข้อมูลรถล่าสุด: Demo</span>
-            <span id="hud-12v-chip" class="mini-12v-chip">12V: 12.6V • 14.2 kWh/100</span>
+        </div>
+
+        <!-- 2. Main 2-Pane Zero-Scroll Grid (48% Blueprint/TPMS | 52% Telemetry Stack) -->
+        <div class="vehicle-main-grid">
+          <!-- Left Pane (48%): True-Proportion SUV Blueprint + Enlarged 4-Wheel TPMS -->
+          <div class="blueprint-tpms-card">
+            <div class="blueprint-head-row">
+              <span class="blueprint-title">ผังโครงสร้างรถ &amp; ลมยาง TPMS</span>
+              <button type="button" id="btn-tpms-unit" class="tpms-unit-pill">PSI • สลับหน่วย</button>
+            </div>
+
+            <div class="blueprint-body-row">
+              <div class="tpms-col left">
+                <div class="tpms-pod" id="tpms-card-fl">
+                  <span class="tpms-pos">FL หน้าซ้าย</span>
+                  <div class="tpms-val-row">
+                    <strong id="tpms-fl-val">36.2</strong>
+                    <span class="tpms-unit">PSI</span>
+                  </div>
+                  <div class="tpms-temp-row">🌡 <span id="tpms-fl-temp">33°C</span></div>
+                </div>
+                <div class="tpms-pod" id="tpms-card-rl">
+                  <span class="tpms-pos">RL หลังซ้าย</span>
+                  <div class="tpms-val-row">
+                    <strong id="tpms-rl-val">36.5</strong>
+                    <span class="tpms-unit">PSI</span>
+                  </div>
+                  <div class="tpms-temp-row">🌡 <span id="tpms-rl-temp">32°C</span></div>
+                </div>
+              </div>
+
+              <div class="svg-car-wrap" title="ผังโครงสร้างตัวรถ AION V 602 Luxury">
+                <svg id="aion-topdown-svg" viewBox="0 0 220 450" class="topdown-svg">
+                  <!-- Front DRL light cones -->
+                  <polygon points="48,40 16,2 84,2 78,40" style="fill:rgba(103,212,240,0.16)" />
+                  <polygon points="172,40 142,2 204,2 136,40" style="fill:rgba(103,212,240,0.16)" opacity="0" />
+                  <polygon points="142,40 136,2 204,2 172,40" style="fill:rgba(103,212,240,0.16)" />
+
+                  <!-- Leader ticks to TPMS pods -->
+                  <line x1="0" y1="126" x2="18" y2="126" stroke="#67D4F0" stroke-opacity="0.45" stroke-width="2.5"/>
+                  <line x1="202" y1="126" x2="220" y2="126" stroke="#67D4F0" stroke-opacity="0.45" stroke-width="2.5"/>
+                  <line x1="0" y1="336" x2="18" y2="336" stroke="#67D4F0" stroke-opacity="0.45" stroke-width="2.5"/>
+                  <line x1="202" y1="336" x2="220" y2="336" stroke="#67D4F0" stroke-opacity="0.45" stroke-width="2.5"/>
+
+                  <!-- 4 Wheels (TPMS color coded) -->
+                  <rect id="svg-wheel-fl" x="14" y="96" width="24" height="60" rx="10" fill="#5EE094"/>
+                  <rect id="svg-wheel-fr" x="182" y="96" width="24" height="60" rx="10" fill="#5EE094"/>
+                  <rect id="svg-wheel-rl" x="14" y="306" width="24" height="60" rx="10" fill="#5EE094"/>
+                  <rect id="svg-wheel-rr" x="182" y="306" width="24" height="60" rx="10" fill="#5EE094"/>
+
+                  <!-- Side mirrors -->
+                  <rect x="8" y="136" width="24" height="17" rx="8" fill="#1D2834" stroke="#67D4F0" stroke-opacity="0.75" stroke-width="2"/>
+                  <rect x="188" y="136" width="24" height="17" rx="8" fill="#1D2834" stroke="#67D4F0" stroke-opacity="0.75" stroke-width="2"/>
+
+                  <!-- Main SUV Body -->
+                  <rect x="29" y="38" width="162" height="385" rx="48" fill="#1D2834" stroke="#67D4F0" stroke-opacity="0.78" stroke-width="3"/>
+
+                  <!-- Hood crease lines -->
+                  <line x1="62" y1="56" x2="68" y2="104" stroke="#283747" stroke-width="2" stroke-linecap="round"/>
+                  <line x1="158" y1="56" x2="152" y2="104" stroke="#283747" stroke-width="2" stroke-linecap="round"/>
+
+                  <!-- Tapered Windshield, Panoramic Roof & Rear Glass -->
+                  <polygon points="50,115 170,115 162,162 58,162" fill="#0D131A"/>
+                  <rect x="55" y="168" width="110" height="154" rx="14" fill="#0D131A"/>
+                  <polygon points="58,328 162,328 168,374 52,374" fill="#0D131A"/>
+
+                  <!-- Magazine Battery Pack live floor visual -->
+                  <rect id="svg-bat-track" x="65" y="179" width="90" height="130" rx="10" fill="rgba(94,224,148,0.20)"/>
+                  <rect id="svg-bat-fill" x="65" y="202" width="90" height="107" rx="10" fill="rgba(94,224,148,0.62)"/>
+                  <rect id="svg-bat-border" x="65" y="179" width="90" height="130" rx="10" fill="none" stroke="rgba(94,224,148,0.90)" stroke-width="2.5"/>
+                  <text id="svg-bat-kwh-text" x="110" y="248" text-anchor="middle" fill="#E6ECF2" font-size="12" font-family="Chakra Petch" font-weight="700" opacity="0">75.3 kWh</text>
+
+                  <!-- Door lock accent bars (interactive hitboxes) -->
+                  <g id="svg-door-fl" class="svg-hitbox" data-door="fl">
+                    <path d="M32 154 L36 154 L36 226 L32 226 Z" fill="#67D4F0" stroke="#67D4F0" stroke-width="2"/>
+                  </g>
+                  <g id="svg-door-fr" class="svg-hitbox" data-door="fr">
+                    <path d="M184 154 L188 154 L188 226 L184 226 Z" fill="#67D4F0" stroke="#67D4F0" stroke-width="2"/>
+                  </g>
+                  <g id="svg-door-rl" class="svg-hitbox" data-door="rl">
+                    <path d="M32 232 L36 232 L36 300 L32 300 Z" fill="#67D4F0" stroke="#67D4F0" stroke-width="2"/>
+                  </g>
+                  <g id="svg-door-rr" class="svg-hitbox" data-door="rr">
+                    <path d="M184 232 L188 232 L188 300 L184 300 Z" fill="#67D4F0" stroke="#67D4F0" stroke-width="2"/>
+                  </g>
+
+                  <!-- Charge port dot -->
+                  <g id="svg-charge-port" class="svg-hitbox">
+                    <circle cx="189" cy="94" r="6" fill="transparent" stroke="transparent" stroke-width="2"/>
+                  </g>
+
+                  <!-- Front DRL light bars -->
+                  <line x1="52" y1="43" x2="87" y2="43" stroke="#67D4F0" stroke-width="4" stroke-linecap="round"/>
+                  <line x1="133" y1="43" x2="168" y2="43" stroke="#67D4F0" stroke-width="4" stroke-linecap="round"/>
+
+                  <!-- Rear tail-light / trunk bar -->
+                  <g id="svg-trunk" class="svg-hitbox">
+                    <rect x="55" y="412" width="110" height="8" rx="4" fill="#FF8A80" stroke="#FF8A80" stroke-width="1"/>
+                  </g>
+                </svg>
+              </div>
+
+              <div class="tpms-col right">
+                <div class="tpms-pod align-end" id="tpms-card-fr">
+                  <span class="tpms-pos">FR หน้าขวา</span>
+                  <div class="tpms-val-row">
+                    <strong id="tpms-fr-val">36.0</strong>
+                    <span class="tpms-unit">PSI</span>
+                  </div>
+                  <div class="tpms-temp-row">🌡 <span id="tpms-fr-temp">33°C</span></div>
+                </div>
+                <div class="tpms-pod align-end" id="tpms-card-rr">
+                  <span class="tpms-pos">RR หลังขวา</span>
+                  <div class="tpms-val-row">
+                    <strong id="tpms-rr-val">35.8</strong>
+                    <span class="tpms-unit">PSI</span>
+                  </div>
+                  <div class="tpms-temp-row">🌡 <span id="tpms-rr-temp">32°C</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Right Pane (52%): 3-Tier Telemetry Stack (38% Battery+Speed | 24% 4-Metrics | 38% Trip A/B) -->
+          <div class="vehicle-right-stack">
+            <!-- Tier 1: Enlarged SoC Ring + Remaining Range | Live GPS Speed HUD -->
+            <div class="battery-speed-card">
+              <div class="bat-left-group">
+                <div class="soc-ring-wrap">
+                  <svg viewBox="0 0 82 82" class="soc-ring-svg">
+                    <circle cx="41" cy="41" r="34.5" fill="none" stroke="var(--md-track)" stroke-width="7"/>
+                    <circle id="bat-soc-arc" cx="41" cy="41" r="34.5" fill="none" stroke="#5EE094" stroke-width="7"
+                            stroke-linecap="round" stroke-dasharray="177.75 216.77" transform="rotate(-90 41 41)"/>
+                  </svg>
+                  <div class="soc-ring-center">
+                    <div class="soc-ring-pct-row"><strong id="bat-soc-val">82</strong><span>%</span></div>
+                    <small>SoC</small>
+                  </div>
+                </div>
+                <div class="bat-range-meta">
+                  <span class="bat-range-label">ระยะทางวิ่งคงเหลือ</span>
+                  <div class="bat-range-row">
+                    <strong id="bat-range-val">494</strong>
+                    <span>กม.</span>
+                  </div>
+                  <div class="bat-inline-stats">
+                    <span>🌡 <span id="bat-temp-val">31.2°C</span></span>
+                    <span>HV <span id="bat-volt-val">396V</span></span>
+                    <span>12V <span id="bat-12v-val">12.6V</span></span>
+                  </div>
+                  <span id="bat-wltp-val" class="sr-hidden"></span>
+                  <div id="bat-bar-fill" class="sr-hidden"></div>
+                  <span id="charging-pill" class="sr-hidden"></span>
+                </div>
+              </div>
+
+              <div class="gps-speed-pod">
+                <div class="gps-pod-head">
+                  <span>ความเร็ว GPS</span>
+                  <strong id="compass-badge">🧭 N</strong>
+                </div>
+                <div class="gps-pod-val">
+                  <strong id="speed-value">0</strong>
+                  <span>กม./ชม.</span>
+                </div>
+                <span id="battery-mode-label" class="gps-pod-mode">Demo</span>
+                <svg class="sr-hidden"><circle id="speedo-arc" r="1"/></svg>
+                <strong id="power-kw-val" class="sr-hidden">0.0</strong>
+                <span id="gps-status-sub" class="sr-hidden"></span>
+              </div>
+            </div>
+
+            <!-- Tier 2: 4 Enlarged Sub-Metric Cards -->
+            <div class="sub-metrics-row">
+              <div class="sub-metric-card">
+                <span class="sub-metric-label">ไมล์สะสม</span>
+                <div class="sub-metric-val-row"><strong id="hud-odometer">4,286</strong><small>กม.</small></div>
+              </div>
+              <div class="sub-metric-card">
+                <span class="sub-metric-label">สิ้นเปลือง</span>
+                <div class="sub-metric-val-row"><strong id="hud-consumption" class="accent">14.2</strong><small>kWh</small></div>
+              </div>
+              <div class="sub-metric-card">
+                <span class="sub-metric-label">ในรถ</span>
+                <div class="sub-metric-val-row"><strong id="hud-cabin-temp">24.5</strong><small>°C</small></div>
+              </div>
+              <div class="sub-metric-card">
+                <span class="sub-metric-label">ภายนอก</span>
+                <div class="sub-metric-val-row"><strong id="hud-outside-temp">32</strong><small>°C</small></div>
+              </div>
+            </div>
+
+            <!-- Tier 3: Enlarged Trip A / Trip B Cards -->
+            <div class="trip-pair-row">
+              <div class="trip-compact-card" id="trip-card-a">
+                <div class="trip-head-row">
+                  <span class="trip-label">TRIP A</span>
+                </div>
+                <div class="trip-mid-block">
+                  <div class="trip-dist-line"><strong id="trip-a-dist">18.4</strong><small>กม.</small></div>
+                  <div class="trip-meta-line" id="trip-a-meta">⏱ 00:19  •  Max 0 กม./ชม.</div>
+                </div>
+                <div class="trip-btn-row">
+                  <button type="button" id="btn-trip-a-reset" class="trip-act-btn">Reset</button>
+                  <button type="button" id="btn-trip-a-save" class="trip-act-btn primary">บันทึก</button>
+                </div>
+              </div>
+
+              <div class="trip-compact-card" id="trip-card-b">
+                <div class="trip-head-row">
+                  <span class="trip-label">TRIP B</span>
+                  <button type="button" id="btn-trip-history" class="trip-hist-chip" title="ดูประวัติ Trip A / Trip B ที่บันทึกไว้">
+                    🕘 ประวัติ (<span id="trip-history-count">0</span>)
+                  </button>
+                </div>
+                <div class="trip-mid-block">
+                  <div class="trip-dist-line"><strong id="trip-b-dist">142.8</strong><small>กม.</small></div>
+                  <div class="trip-meta-line" id="trip-b-meta">⏱ 02:07  •  Max 108 กม./ชม.</div>
+                </div>
+                <div class="trip-btn-row">
+                  <button type="button" id="btn-trip-b-reset" class="trip-act-btn">Reset</button>
+                  <button type="button" id="btn-trip-b-save" class="trip-act-btn primary">บันทึก</button>
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
@@ -492,7 +469,7 @@
     <section class="bottom-apps-dock" id="bottom-apps-dock" aria-label="แถบแอปด่วนเดี่ยวและคู่แอปแบ่ง 2 จอด้านล่าง">
       <div class="dock-zone-card dock-zone-single pinned-apps-block">
         <div class="dock-zone-header">
-          <span class="dock-zone-title">📱 แอปด่วนเดี่ยว</span>
+          <span class="dock-zone-title">📱 แอปด่วน</span>
           <span class="dock-zone-hint">กดค้างลบ • แตะ + เพิ่ม</span>
         </div>
         <div class="dock-zone-body">
@@ -511,7 +488,7 @@
       <div class="dock-zone-card dock-zone-split split-presets-block">
         <div class="dock-zone-header">
           <span class="dock-zone-title split-accent">◫ คู่แอปแบ่ง 2 จอ (Split)</span>
-          <button id="btn-quick-swap-split" class="split-quick-swap-btn" title="สลับฝั่งซ้าย-ขวาของคู่แอปล่าสุด">⇄ สลับล่าสุด</button>
+          <span class="dock-zone-hint">แตะเปิดคู่ • สลับฝั่ง/สัดส่วน</span>
         </div>
         <div class="dock-zone-body">
           <div id="split-combos-list" class="split-combos-grid dock-split-grid"></div>
@@ -1051,7 +1028,7 @@
         <div class="updater-ver-compare-grid">
           <div class="updater-ver-card">
             <span class="updater-ver-label">เวอร์ชันปัจจุบันในเครื่อง</span>
-            <strong id="updater-current-ver" class="updater-ver-num">v2.6.0</strong>
+            <strong id="updater-current-ver" class="updater-ver-num">v2.6.1</strong>
             <span id="updater-env-meta" class="updater-ver-sub">ตรวจสอบสภาพแวดล้อม...</span>
           </div>
           <div class="updater-ver-arrow" aria-hidden="true">→</div>
@@ -1169,6 +1146,6 @@
     <div id="cockpit-toast" class="cockpit-toast hidden"></div>
   </div>
 
-  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/app.js?v=2.6.1"></script>
 </body>
 </html>

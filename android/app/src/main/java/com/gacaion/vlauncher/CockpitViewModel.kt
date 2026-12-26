@@ -45,7 +45,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.6.0).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.6.1).
  */
 class CockpitController(
     private val activity: Activity,
@@ -1255,10 +1255,21 @@ class CockpitController(
         _vehicle.update {
             it.copy(
                 vin = activeVin.ifBlank { it.vin },
-                modelName = activeVehicle?.model?.takeIf { m -> m.isNotBlank() } ?: it.modelName,
+                modelName = formatAionModelDisplayName(activeVehicle?.model),
                 isCloudConnected = authed,
                 modeLabel = if (authed) "GAC Cloud" else "Demo"
             )
+        }
+    }
+
+    private fun formatAionModelDisplayName(rawModel: String?): String {
+        val clean = rawModel?.trim().orEmpty()
+        if (clean.isBlank()) return "AION V 602 Luxury"
+        val upper = clean.uppercase(Locale.US).replace("-", " ").replace(Regex("\\s+"), " ")
+        return when {
+            upper == "AION V" || upper == "GAC AION V" || upper == "AIONV" -> "AION V 602 Luxury"
+            upper.startsWith("602") -> "AION V $clean"
+            else -> clean
         }
     }
 
@@ -1447,7 +1458,7 @@ class CockpitController(
         _vehicle.update { cur ->
             cur.copy(
                 vin = vin,
-                modelName = picked?.model?.takeIf { it.isNotBlank() } ?: cur.modelName
+                modelName = formatAionModelDisplayName(picked?.model)
             )
         }
         fetchGacVehicleStatusNow()

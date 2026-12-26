@@ -87,7 +87,7 @@ data class SavedTripEntry(
 
 data class VehicleState(
     val vin: String = "LGWEE4A50R0088168",
-    val modelName: String = "GAC AION V",
+    val modelName: String = "AION V 602 Luxury",
     val socPct: Double = 82.0,
     val rangeKm: Int = 494,
     val isCharging: Boolean = false,
@@ -174,7 +174,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.6.0",
+    val currentVersion: String = "2.6.1",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",

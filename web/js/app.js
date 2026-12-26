@@ -325,9 +325,24 @@ document.getElementById('btn-theme-toggle').addEventListener('click', () => {
 // ==================== MEDIA WIDGET CONTROLLER (REAL ANDROID MEDIA + PC MOCK) ====================
 const MEDIA_SOURCES = ['SPOTIFY • AI BOX', 'YOUTUBE MUSIC', 'ADiGO BLUETOOTH'];
 const PLAYLIST = [
-  { title: 'Midnight City Cruise', artist: 'Synthwave EV Drive • ADiGO Spatial Audio', durSec: 228 },
-  { title: 'Bangkok Neon Expressway', artist: 'AION Lounge Beats • Lossless Hi-Res', durSec: 204 },
-  { title: 'Horizon Zero Emission', artist: 'Future Pop Collective • Dolby Atmos', durSec: 245 },
+  {
+    title: 'Midnight City Cruise',
+    artist: 'Synthwave EV Drive • ADiGO Spatial Audio',
+    durSec: 228,
+    artSvg: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23064A5C'/><stop offset='0.5' stop-color='%2310212E'/><stop offset='1' stop-color='%230A0F14'/></linearGradient><radialGradient id='r' cx='50%25' cy='45%25' r='45%25'><stop offset='0' stop-color='%2367D4F0' stop-opacity='0.55'/><stop offset='1' stop-color='%2367D4F0' stop-opacity='0'/></radialGradient></defs><rect width='600' height='600' fill='url(%23g)'/><circle cx='300' cy='270' r='220' fill='url(%23r)'/><circle cx='300' cy='270' r='112' fill='none' stroke='%2367D4F0' stroke-width='5' stroke-opacity='0.75'/><circle cx='300' cy='270' r='74' fill='none' stroke='%235EE094' stroke-width='3' stroke-opacity='0.55'/><text x='300' y='470' font-family='sans-serif' font-size='38' font-weight='800' fill='%23E6ECF2' text-anchor='middle' letter-spacing='6'>MIDNIGHT EV</text><text x='300' y='514' font-family='sans-serif' font-size='20' fill='%2367D4F0' text-anchor='middle' letter-spacing='4'>SPATIAL AUDIO</text></svg>",
+  },
+  {
+    title: 'Bangkok Neon Expressway',
+    artist: 'AION Lounge Beats • Lossless Hi-Res',
+    durSec: 204,
+    artSvg: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23103A24'/><stop offset='0.55' stop-color='%230D1B24'/><stop offset='1' stop-color='%230A0F14'/></linearGradient></defs><rect width='600' height='600' fill='url(%23g)'/><polygon points='300,110 470,400 130,400' fill='none' stroke='%235EE094' stroke-width='6' stroke-opacity='0.7'/><polygon points='300,165 425,380 175,380' fill='none' stroke='%2367D4F0' stroke-width='3' stroke-opacity='0.6'/><text x='300' y='476' font-family='sans-serif' font-size='36' font-weight='800' fill='%23E6ECF2' text-anchor='middle' letter-spacing='5'>NEON DRIVE</text><text x='300' y='518' font-family='sans-serif' font-size='20' fill='%235EE094' text-anchor='middle' letter-spacing='4'>LOSSLESS HI-RES</text></svg>",
+  },
+  {
+    title: 'Horizon Zero Emission',
+    artist: 'Future Pop Collective • Dolby Atmos',
+    durSec: 245,
+    artSvg: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 600'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%2327476A'/><stop offset='0.55' stop-color='%23121E2A'/><stop offset='1' stop-color='%230A0F14'/></linearGradient></defs><rect width='600' height='600' fill='url(%23g)'/><path d='M90 320 Q300 120 510 320' fill='none' stroke='%23A7C8F0' stroke-width='6'/><path d='M90 360 Q300 220 510 360' fill='none' stroke='%2367D4F0' stroke-width='4' stroke-opacity='0.65'/><text x='300' y='476' font-family='sans-serif' font-size='36' font-weight='800' fill='%23E6ECF2' text-anchor='middle' letter-spacing='5'>HORIZON EV</text><text x='300' y='518' font-family='sans-serif' font-size='20' fill='%23A7C8F0' text-anchor='middle' letter-spacing='4'>DOLBY ATMOS</text></svg>",
+  },
 ];
 
 let mediaState = {
@@ -399,11 +414,22 @@ function renderMedia() {
     const pct = Math.min(100, (mediaState.elapsedSec / track.durSec) * 100);
     document.getElementById('media-progress-fill').style.width = `${pct.toFixed(1)}%`;
 
-    if (artworkImg) artworkImg.classList.add('hidden');
-    if (eq) {
-      eq.classList.remove('hidden');
-      eq.classList.toggle('paused', !mediaState.playing);
+    if (artworkImg && track.artSvg) {
+      artworkImg.src = track.artSvg;
+      artworkImg.classList.remove('hidden');
+      if (eq) eq.classList.add('hidden');
+    } else if (artworkImg) {
+      artworkImg.classList.add('hidden');
+      if (eq) {
+        eq.classList.remove('hidden');
+        eq.classList.toggle('paused', !mediaState.playing);
+      }
     }
+
+    document.querySelectorAll('.media-src-tab').forEach((tab) => {
+      const idx = Number(tab.dataset.srcIdx);
+      tab.classList.toggle('active', idx === mediaState.sourceIdx);
+    });
 
     if (playSvg) {
       playSvg.innerHTML = mediaState.playing
@@ -471,7 +497,7 @@ document.getElementById('btn-media-prev').addEventListener('click', () => {
   renderMedia();
 });
 
-document.getElementById('btn-cycle-source').addEventListener('click', () => {
+document.getElementById('btn-cycle-source')?.addEventListener('click', () => {
   if (nativeMediaSnapshot && nativeMediaSnapshot.hasSession && nativeMediaSnapshot.packageName) {
     const pkg = nativeMediaSnapshot.packageName;
     const targetPkg = pkg.indexOf('spotify') >= 0
@@ -484,6 +510,16 @@ document.getElementById('btn-cycle-source').addEventListener('click', () => {
   mediaState.sourceIdx = (mediaState.sourceIdx + 1) % MEDIA_SOURCES.length;
   renderMedia();
   showToast(`สลับแหล่งเสียงเป็น ${MEDIA_SOURCES[mediaState.sourceIdx]}`);
+});
+
+document.querySelectorAll('.media-src-tab').forEach((tab) => {
+  tab.addEventListener('click', () => {
+    const idx = Number(tab.dataset.srcIdx) || 0;
+    mediaState.sourceIdx = idx;
+    mediaState.trackIdx = idx % PLAYLIST.length;
+    mediaState.elapsedSec = 89;
+    renderMedia();
+  });
 });
 
 renderMedia();
@@ -1100,7 +1136,7 @@ document.querySelectorAll('.ratio-btn').forEach((btn) => {
 document.getElementById('preset-ratio-slider').addEventListener('input', (e) => {
   updateRatioFormUI(Number(e.target.value));
 });
-document.getElementById('btn-quick-swap-split').addEventListener('click', () => {
+document.getElementById('btn-quick-swap-split')?.addEventListener('click', () => {
   const presets = androidBridge.loadSplitPresets();
   const targetId = androidBridge.lastActivePresetId || (presets[0] && presets[0].id);
   if (!targetId) return;
@@ -1290,172 +1326,188 @@ function renderVehicleTelemetry(state, conn) {
   dot.classList.toggle('offline', !conn.connected);
 
   const modeNames = {
-    demo: 'โหมดจำลอง AION V (Demo)',
-    gac_native: conn.connected ? 'เชื่อมต่อ GAC International แล้ว' : 'รอเชื่อมต่อ GAC Native',
-    gac_direct: conn.connected ? 'เชื่อมต่อ GAC Cloud แล้ว' : 'รอ Token GAC Cloud',
-    proxy_bridge: conn.connected ? 'เชื่อมต่อ Proxy Bridge แล้ว' : 'Proxy ขัดข้อง',
+    demo: 'GAC (Demo)',
+    gac_native: conn.connected ? 'GAC Cloud' : 'GAC (Demo)',
+    gac_direct: conn.connected ? 'GAC Cloud' : 'GAC (Demo)',
+    proxy_bridge: conn.connected ? 'GAC Cloud' : 'Proxy ขัดข้อง',
   };
-  document.getElementById('gac-mode-label').textContent = modeNames[conn.mode] || conn.mode;
-  document.getElementById('vehicle-plate').textContent = state.spec.vin.slice(-8);
+  const gacLabelEl = document.getElementById('gac-mode-label');
+  if (gacLabelEl) gacLabelEl.textContent = modeNames[conn.mode] || conn.mode;
+  const plateEl = document.getElementById('vehicle-plate');
+  if (plateEl) plateEl.textContent = state.spec.vin.slice(-8);
+  const vinShortEl = document.getElementById('vehicle-vin-short');
+  if (vinShortEl) vinShortEl.textContent = state.spec.vin.slice(-6);
 
-  const visual = gac.getResolvedVisual();
-  const isLightTheme = currentTheme === 'light';
-  // Official Logo, Model Title, Eyebrow & Source Chip
-  const logoEl = document.getElementById('official-model-logo');
-  if (logoEl) {
-    if (visual.model.logoImg) {
-      logoEl.classList.remove('hidden');
-      logoEl.setAttribute('src', visual.model.logoImg);
-      const trimSuffix = state.spec.modelName.replace(/^GAC\s+/i, '').replace(/^AION\s+V\s*/i, '').trim();
-      document.getElementById('car-model-title').textContent = trimSuffix || '602 Luxury';
-    } else {
-      logoEl.classList.add('hidden');
-      document.getElementById('car-model-title').textContent = state.spec.modelName;
-    }
-  }
+  // Normalized Model Display Name ("AION V 602 Luxury") matching Android APK
+  const rawModelName = (state.spec && state.spec.modelName ? state.spec.modelName : '').trim();
+  const normModelUpper = rawModelName.toUpperCase().replace(/-/g, ' ').replace(/\s+/g, ' ');
+  const displayModelName =
+    !rawModelName || normModelUpper === 'AION V' || normModelUpper === 'GAC AION V' || normModelUpper === 'AIONV'
+      ? 'AION V 602 Luxury'
+      : normModelUpper.startsWith('602')
+      ? `AION V ${rawModelName}`
+      : rawModelName;
+  const modelTitleEl = document.getElementById('car-model-title');
+  if (modelTitleEl) modelTitleEl.textContent = displayModelName;
 
   const eyebrowEl = document.getElementById('model-eyebrow');
-  if (eyebrowEl) eyebrowEl.textContent = state.spec.tagline || visual.model.tagline;
+  if (eyebrowEl) eyebrowEl.textContent = state.spec.tagline || '';
   const srcChip = document.getElementById('visual-source-chip');
   if (srcChip) srcChip.textContent = 'ผังโครงสร้างตัวรถ & ลมยาง TPMS 4 ล้อ';
 
   const svgKwh = document.getElementById('svg-bat-kwh-text');
   if (svgKwh) svgKwh.textContent = `${state.spec.batteryCapacityKwh.toFixed(1)} kWh`;
 
+  const syncDot = document.getElementById('veh-sync-dot');
+  if (syncDot) {
+    syncDot.classList.toggle('online', conn.connected);
+    syncDot.classList.toggle('offline', !conn.connected);
+  }
+  const batModeEl = document.getElementById('battery-mode-label');
+  if (batModeEl) {
+    batModeEl.textContent = state.isCharging
+      ? `⚡ ชาร์จ ${state.chargePowerKw.toFixed(1)} kW`
+      : conn.mode === 'demo'
+      ? 'Demo'
+      : 'GAC Cloud';
+    batModeEl.style.color = state.isCharging ? 'var(--md-success)' : '';
+  }
+
   if (conn.lastSync) {
     const t = conn.lastSync.toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
     const lsync = document.getElementById('last-sync-text');
-    if (lsync) lsync.textContent = `ซิงค์ ${t} (${conn.latencyMs}ms)`;
+    if (lsync) lsync.textContent = conn.mode === 'demo' ? 'โหมดจำลอง (Demo)' : `อัปเดต ${t}`;
     const rsync = document.getElementById('right-last-sync-text');
     if (rsync) rsync.textContent = `อัปเดตข้อมูลรถล่าสุด: ${t} • ${conn.mode === 'demo' ? 'Demo' : 'GAC Cloud'}`;
   }
-  const chip12v = document.getElementById('hud-12v-chip');
-  if (chip12v) {
-    const v12 = typeof state.auxVoltage === 'number' ? state.auxVoltage.toFixed(1) : '12.6';
-    chip12v.textContent = `12V: ${v12}V • 14.2 kWh/100`;
-  }
 
-  // Right-column Odometer + Cabin / Outside temperature strip
+  // 4 Sub-Metrics (clean numbers beside unit <small> tags)
   const odoEl = document.getElementById('hud-odometer');
-  if (odoEl) odoEl.textContent = `${state.odometerKm.toLocaleString()} กม.`;
+  if (odoEl) odoEl.textContent = state.odometerKm.toLocaleString();
   const consEl = document.getElementById('hud-consumption');
-  if (consEl) consEl.textContent = `${Number(state.consumptionKwh100 || 14.2).toFixed(1)} kWh/100กม.`;
-  document.getElementById('hud-cabin-temp').textContent = `${state.hvac.cabinTempC.toFixed(1)}°C`;
+  if (consEl) consEl.textContent = Number(state.consumptionKwh100 || 14.2).toFixed(1);
+  const cabEl = document.getElementById('hud-cabin-temp');
+  if (cabEl) cabEl.textContent = state.hvac.cabinTempC.toFixed(1);
   const outsideEl = document.getElementById('hud-outside-temp');
   if (outsideEl) {
     if (state.hvac && typeof state.hvac.outsideTempC === 'number') {
-      outsideEl.textContent = `${state.hvac.outsideTempC.toFixed(1)}°C`;
+      outsideEl.textContent = `${Math.round(state.hvac.outsideTempC)}`;
     } else if (typeof latestOutsideTempC === 'number') {
-      outsideEl.textContent = `${latestOutsideTempC}°C`;
+      outsideEl.textContent = `${Math.round(latestOutsideTempC)}`;
     }
   }
 
-  // Battery & Charging
-  document.getElementById('bat-soc-val').textContent = Math.round(state.soc);
-  document.getElementById('bat-range-val').textContent = state.rangeKm;
-  document.getElementById('bat-wltp-val').textContent = `(~${state.rangeWltpKm} km WLTP)`;
-  document.getElementById('bat-bar-fill').style.width = `${state.soc}%`;
-  document.getElementById('bat-temp-val').textContent = `${state.batteryTempC.toFixed(1)}°C`;
-  document.getElementById('bat-volt-val').textContent = `${state.hvVoltage.toFixed(1)} V`;
-
-  const chargePill = document.getElementById('charging-pill');
-  if (chargePill) {
-    if (state.isCharging) {
-      chargePill.classList.remove('hidden');
-      chargePill.textContent = `⚡ กำลังชาร์จ DC ${state.chargePowerKw.toFixed(1)} kW • อีก ${state.chargeRemainMin} นาทีเต็ม`;
-    } else {
-      chargePill.classList.add('hidden');
-    }
+  // Battery Circular SoC Ring & Inline Stats
+  const socRounded = Math.round(state.soc);
+  const socEl = document.getElementById('bat-soc-val');
+  if (socEl) socEl.textContent = socRounded;
+  const socArc = document.getElementById('bat-soc-arc');
+  if (socArc) {
+    const circ = 216.77;
+    const clamped = Math.max(0, Math.min(100, Number(state.soc) || 0));
+    const dash = (clamped / 100) * circ;
+    socArc.setAttribute('stroke-dasharray', `${dash.toFixed(2)} ${circ}`);
+    socArc.setAttribute('stroke', clamped < 20 ? '#FF8A80' : clamped < 35 ? '#FFB74D' : '#5EE094');
+  }
+  const rangeEl = document.getElementById('bat-range-val');
+  if (rangeEl) rangeEl.textContent = state.rangeKm;
+  const batTempEl = document.getElementById('bat-temp-val');
+  if (batTempEl) batTempEl.textContent = `${state.batteryTempC.toFixed(1)}°C`;
+  const batVoltEl = document.getElementById('bat-volt-val');
+  if (batVoltEl) batVoltEl.textContent = `${Math.round(state.hvVoltage)}V`;
+  const bat12vEl = document.getElementById('bat-12v-val');
+  if (bat12vEl) {
+    const v12 = typeof state.auxVoltage === 'number' ? state.auxVoltage.toFixed(1) : '12.6';
+    bat12vEl.textContent = `${v12}V`;
   }
 
-  const floorGlow = document.getElementById('charging-floor-glow');
-  if (floorGlow) floorGlow.classList.toggle('hidden', !state.isCharging);
-  const hazardEl = document.getElementById('hazard-glow-overlay');
-  if (hazardEl) hazardEl.classList.toggle('hidden', !state.hazardOn);
+  // Live Magazine Battery Floor Pack inside SVG SUV
+  const svgBatFill = document.getElementById('svg-bat-fill');
+  const svgBatBorder = document.getElementById('svg-bat-border');
+  const svgBatTrack = document.getElementById('svg-bat-track');
+  if (svgBatFill) {
+    const maxH = 130;
+    const topY = 179;
+    const frac = Math.max(0.05, Math.min(1, (Number(state.soc) || 0) / 100));
+    const fillH = maxH * frac;
+    const batHex = state.soc < 20 ? '255,138,128' : state.soc < 35 ? '255,183,77' : '94,224,148';
+    svgBatFill.setAttribute('y', (topY + (maxH - fillH)).toFixed(1));
+    svgBatFill.setAttribute('height', fillH.toFixed(1));
+    svgBatFill.setAttribute('fill', `rgba(${batHex},0.62)`);
+    if (svgBatTrack) svgBatTrack.setAttribute('fill', `rgba(${batHex},0.20)`);
+    if (svgBatBorder) svgBatBorder.setAttribute('stroke', `rgba(${batHex},0.90)`);
+  }
 
-  // Status Chips
+  // Status Chips (match Compose concise chips)
   const anyDoorOpen = state.doors.fl || state.doors.fr || state.doors.rl || state.doors.rr;
-  const lockDot = document.getElementById('badge-lock-dot');
-  lockDot.classList.toggle('unlocked', !state.isLocked || anyDoorOpen);
-  document.getElementById('badge-lock-text').textContent = anyDoorOpen
-    ? 'มีประตูเปิดอยู่!'
-    : state.isLocked
-    ? 'ประตูล็อกทั้งหมด'
-    : 'ปลดล็อกรถแล้ว';
+  const lockBtn = document.getElementById('badge-lock-status');
+  if (lockBtn) lockBtn.classList.toggle('warn', anyDoorOpen || !state.isLocked);
+  const lockText = document.getElementById('badge-lock-text');
+  if (lockText) {
+    lockText.textContent = anyDoorOpen ? '🔓 ประตูเปิด' : state.isLocked ? '🔒 ล็อก' : '🔓 ปลดล็อก';
+  }
 
-  document.getElementById('badge-ac-text').textContent = state.hvac.acOn
-    ? `แอร์เปิด ${state.hvac.targetTempC.toFixed(1)}°C`
-    : 'แอร์ปิดอยู่';
+  const acBtn = document.getElementById('badge-ac-status');
+  if (acBtn) acBtn.classList.toggle('hidden', !state.hvac.acOn);
+  const acText = document.getElementById('badge-ac-text');
+  if (acText) acText.textContent = state.hvac.acOn ? '❄️ แอร์เปิด' : 'แอร์ปิด';
 
-  const fridgeTextEl = document.getElementById('badge-fridge-text');
-  if (fridgeTextEl && state.fridge) {
-    if (!state.fridge.on) {
-      fridgeTextEl.textContent = 'ตู้เย็น ปิดอยู่';
-    } else {
-      const frLabel = state.fridge.mode === 'WARM' ? 'อุ่นร้อน' : state.fridge.mode === 'FREEZE' ? 'แช่แข็ง' : 'แช่เย็น';
-      fridgeTextEl.textContent = `ตู้เย็น ${frLabel} ${Math.round(state.fridge.tempC)}°C`;
+  const trunkBtn = document.getElementById('badge-trunk-status');
+  if (trunkBtn) trunkBtn.classList.toggle('hidden', !state.doors.trunk);
+  const chargeBtn = document.getElementById('badge-chargeport-status');
+  if (chargeBtn) chargeBtn.classList.toggle('hidden', !(state.isCharging || state.doors.chargePort));
+  const chargeText = document.getElementById('badge-charge-text');
+  if (chargeText) {
+    chargeText.textContent = state.isCharging
+      ? `⚡ ชาร์จ ${state.chargePowerKw.toFixed(1)} kW`
+      : '🔌 เสียบสาย';
+  }
+
+  // SVG Door Accent Bars, Trunk Bar & Charge Port Dot
+  const isLightTheme = currentTheme === 'light';
+  const doorColorLocked = isLightTheme ? '#00677E' : '#67D4F0';
+  const doorColorOpen = isLightTheme ? '#9C5400' : '#FFB74D';
+  const doorColorUnlocked = isLightTheme ? '#6C7B85' : '#7D8C9B';
+  for (const pos of ['fl', 'fr', 'rl', 'rr']) {
+    const pEl = document.querySelector(`#svg-door-${pos} path`);
+    if (pEl) {
+      const open = state.doors[pos];
+      const col = open ? doorColorOpen : state.isLocked ? doorColorLocked : doorColorUnlocked;
+      pEl.setAttribute('fill', col);
+      pEl.setAttribute('stroke', col);
     }
   }
-
-  document.getElementById('badge-charge-text').textContent = state.isCharging
-    ? `กำลังชาร์จ ${state.chargePowerKw.toFixed(0)} kW`
-    : state.doors.chargePort
-    ? 'ฝาชาร์จเปิด'
-    : 'พอร์ตชาร์จปิด';
-
-  document.getElementById('badge-trunk-text').textContent = state.doors.trunk
-    ? 'ฝาท้ายเปิดอยู่'
-    : 'ฝาท้ายปิดสนิท';
-
-  // SVG Chassis Interactive States
-  const doorIds = [
-    ['fl', 'svg-door-fl', -16, 45, 142],
-    ['fr', 'svg-door-fr', 16, 195, 142],
-    ['rl', 'svg-door-rl', -16, 45, 238],
-    ['rr', 'svg-door-rr', 16, 195, 238],
-  ];
-  const svgClosedFill = isLightTheme ? '#D3E6EE' : '#252B2F';
-  const svgLockedStroke = isLightTheme ? '#00677E' : '#7AD0E8';
-  const svgUnlockedStroke = isLightTheme ? '#5A676D' : '#899296';
-  const svgOpenFill = isLightTheme ? '#FFE4BD' : '#533B00';
-  const svgOpenStroke = isLightTheme ? '#B25E00' : '#FFB95C';
-  const svgChargeIdleFill = isLightTheme ? '#CFE0E8' : '#1B2024';
-  const svgSuccessFill = isLightTheme ? '#186A3B' : '#6EDB97';
-
-  for (const [key, elId, angle, cx, cy] of doorIds) {
-    const gEl = document.getElementById(elId);
-    const pathEl = gEl.querySelector('path');
-    const isOpen = state.doors[key];
-    gEl.setAttribute('transform', isOpen ? `rotate(${angle} ${cx} ${cy})` : '');
-    pathEl.setAttribute('stroke', isOpen ? svgOpenStroke : state.isLocked ? svgLockedStroke : svgUnlockedStroke);
-    pathEl.setAttribute('fill', isOpen ? svgOpenFill : svgClosedFill);
+  const trunkRect = document.querySelector('#svg-trunk rect');
+  if (trunkRect) {
+    const tCol = state.doors.trunk ? doorColorOpen : isLightTheme ? '#B3261E' : '#FF8A80';
+    trunkRect.setAttribute('fill', tCol);
+    trunkRect.setAttribute('stroke', tCol);
+  }
+  const cpCircle = document.querySelector('#svg-charge-port circle');
+  if (cpCircle) {
+    const showCp = state.isCharging || state.doors.chargePort;
+    cpCircle.setAttribute('fill', showCp ? (state.isCharging ? '#5EE094' : '#FFB74D') : 'transparent');
   }
 
-  const trunkRect = document.querySelector('#svg-trunk rect');
-  trunkRect.setAttribute('stroke', state.doors.trunk ? svgOpenStroke : svgLockedStroke);
-  trunkRect.setAttribute('fill', state.doors.trunk ? svgOpenFill : svgClosedFill);
-
-  const cpCircle = document.querySelector('#svg-charge-port circle');
-  cpCircle.setAttribute('fill', state.isCharging ? svgSuccessFill : state.doors.chargePort ? svgOpenStroke : svgChargeIdleFill);
-
-  // TPMS 4 Wheels (Inside Chassis & TPMS Tab)
+  // TPMS 4 Wheels (pressure + temp + wheel bar coloring)
   const unit = state.tpmsUnit;
   document.querySelectorAll('.tpms-unit').forEach((u) => (u.textContent = unit));
 
-  let anyLowTire = false;
   for (const pos of ['fl', 'fr', 'rl', 'rr']) {
     const tire = state.tpms[pos];
     const formatted = gac.formatPressure(tire.psi);
-    document.getElementById(`tpms-${pos}-val`).textContent = formatted;
-    document.getElementById(`tpms-${pos}-temp`).textContent = `${tire.tempC}°C`;
-
-    const low = tire.psi < 31.0;
-    if (low) anyLowTire = true;
-    document.getElementById(`tpms-card-${pos}`).classList.toggle('warn', low);
+    const valEl = document.getElementById(`tpms-${pos}-val`);
+    const tempEl = document.getElementById(`tpms-${pos}-temp`);
+    const cardEl = document.getElementById(`tpms-card-${pos}`);
+    const wheelEl = document.getElementById(`svg-wheel-${pos}`);
+    if (valEl) valEl.textContent = formatted;
+    if (tempEl) tempEl.textContent = `${tire.tempC}°C`;
+    const alert = tire.psi < 31.0 || tire.tempC >= 60;
+    if (cardEl) cardEl.classList.toggle('warn', alert);
+    if (wheelEl) wheelEl.setAttribute('fill', alert ? '#FFB74D' : '#5EE094');
   }
-  document.getElementById('btn-tpms-unit').textContent = anyLowTire
-    ? `⚠ ลมยางอ่อน • ${unit} (แตะเปลี่ยน)`
-    : `หน่วยวัด: ${unit} (แตะเพื่อเปลี่ยน)`;
+  const tpmsBtn = document.getElementById('btn-tpms-unit');
+  if (tpmsBtn) tpmsBtn.textContent = `${unit} • สลับหน่วย`;
 }
 
 const persistedVehicleColor = androidBridge.loadVehicleColor();
@@ -1543,9 +1595,9 @@ function renderTripUI() {
   const histCountEl = document.getElementById('trip-history-count');
 
   if (aDistEl) aDistEl.textContent = Number(a.distanceKm || 0).toFixed(1);
-  if (aMetaEl) aMetaEl.textContent = `${formatDriveTime(a.driveSec)} • max ${Math.round(a.maxSpeedKmh || 0)} km/h`;
+  if (aMetaEl) aMetaEl.textContent = `⏱ ${formatDriveTime(a.driveSec)}  •  Max ${Math.round(a.maxSpeedKmh || 0)} กม./ชม.`;
   if (bDistEl) bDistEl.textContent = Number(b.distanceKm || 0).toFixed(1);
-  if (bMetaEl) bMetaEl.textContent = `${formatDriveTime(b.driveSec)} • max ${Math.round(b.maxSpeedKmh || 0)} km/h`;
+  if (bMetaEl) bMetaEl.textContent = `⏱ ${formatDriveTime(b.driveSec)}  •  Max ${Math.round(b.maxSpeedKmh || 0)} กม./ชม.`;
   if (histCountEl) histCountEl.textContent = String(hist.length);
 
   const statDist = document.getElementById('trip-dist-val');
@@ -1650,17 +1702,22 @@ renderTripUI();
 
 function headingToCompass(deg) {
   const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
-  const idx = Math.round(((deg % 360) / 45)) % 8;
-  return `🧭 ${dirs[idx]} ${Math.round(deg)}°`;
+  const norm = ((deg % 360) + 360) % 360;
+  const idx = Math.round(norm / 45) % 8;
+  return `🧭 ${dirs[idx]}`;
 }
 
 function updateSpeedometerUI(kmh, heading = 0, powerKw = 0) {
   const clamped = Math.max(0, Math.min(MAX_GAUGE_SPEED, kmh));
   const arcLen = (clamped / MAX_GAUGE_SPEED) * ARC_MAX_LEN;
-  document.getElementById('speedo-arc').setAttribute('stroke-dasharray', `${arcLen.toFixed(1)} 302`);
-  document.getElementById('speed-value').textContent = Math.round(kmh);
-  document.getElementById('compass-badge').textContent = headingToCompass(heading);
-  document.getElementById('power-kw-val').textContent = powerKw.toFixed(1);
+  const arcEl = document.getElementById('speedo-arc');
+  if (arcEl) arcEl.setAttribute('stroke-dasharray', `${arcLen.toFixed(1)} 302`);
+  const speedEl = document.getElementById('speed-value');
+  if (speedEl) speedEl.textContent = Math.round(kmh);
+  const compEl = document.getElementById('compass-badge');
+  if (compEl) compEl.textContent = headingToCompass(heading);
+  const kwEl = document.getElementById('power-kw-val');
+  if (kwEl) kwEl.textContent = powerKw.toFixed(1);
 
   if (kmh > speedState.maxSpeedKmh) {
     speedState.maxSpeedKmh = Math.round(kmh);
@@ -2246,13 +2303,16 @@ function renderPermissionsUI() {
   const totalCount = AI_BOX_PERMISSION_STEPS.length;
   const allDone = grantedCount === totalCount;
 
-  // Update Topbar Pill
+  // Update Topbar Pill (1:1 Compose WI X/9 pill)
   const topPill = document.getElementById('btn-permissions-menu');
   const topPillText = document.getElementById('perm-pill-text');
-  topPill.classList.toggle('pending', !allDone);
-  topPillText.textContent = allDone
-    ? `สิทธิ์ AI Box ครบ ${grantedCount}/${totalCount}`
-    : `สิทธิ์ AI Box ${grantedCount}/${totalCount}`;
+  const permDot = document.getElementById('perm-dot');
+  if (topPill) topPill.classList.toggle('pending', !allDone);
+  if (permDot) {
+    permDot.classList.toggle('online', allDone);
+    permDot.classList.toggle('offline', !allDone);
+  }
+  if (topPillText) topPillText.textContent = `WI ${grantedCount}/${totalCount}`;
 
   // Update Modal Header Counter
   const counterChip = document.getElementById('perm-wizard-counter');
