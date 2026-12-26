@@ -138,11 +138,32 @@ fun CockpitScreen(controller: CockpitController) {
                                 onClick = { controller.openDialog(ActiveDialog.NETWORK_SWITCHER) }
                             )
 
+                            val gacDot = when (vehicle.gacSessionState) {
+                                "connected" -> p.success
+                                "auth_expired" -> p.error
+                                else -> p.warning
+                            }
+                            val gacText = when (vehicle.gacSessionState) {
+                                "connected" -> "GAC Cloud"
+                                "offline" -> "GAC (รอเน็ต)"
+                                "auth_expired" -> "GAC ยืนยันใหม่!"
+                                else -> "GAC (Demo)"
+                            }
+                            val gacBg = when (vehicle.gacSessionState) {
+                                "auth_expired" -> p.errorContainer
+                                "offline" -> p.warningContainer
+                                else -> p.primaryContainer
+                            }
+                            val gacFg = when (vehicle.gacSessionState) {
+                                "auth_expired" -> p.error
+                                "offline" -> p.warning
+                                else -> p.onPrimaryContainer
+                            }
                             TopStatusPill(
-                                dotColor = if (vehicle.isCloudConnected) p.success else p.warning,
-                                text = if (vehicle.isCloudConnected) "GAC Cloud" else "GAC (Demo)",
-                                bg = p.primaryContainer,
-                                fg = p.onPrimaryContainer,
+                                dotColor = gacDot,
+                                text = gacText,
+                                bg = gacBg,
+                                fg = gacFg,
                                 onClick = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
                             )
 
@@ -206,6 +227,36 @@ fun CockpitScreen(controller: CockpitController) {
                                         "พรุ่งนี้ ${weather.tomorrowMinC}–${weather.tomorrowMaxC}°C",
                                         fontSize = 11.sp,
                                         color = p.textSecondary,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
+                                }
+                            }
+
+                            // System Tools: Quick Home, App Recovery & Backup/Restore
+                            Row(
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(p.surfaceHigh)
+                                    .border(1.dp, p.outline, RoundedCornerShape(99.dp))
+                                    .clickable { controller.openDialog(ActiveDialog.SYSTEM_TOOLS) }
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.Build,
+                                    contentDescription = "เครื่องมือกู้คืนและสำรองข้อมูล",
+                                    tint = p.primary,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                if (!isCompactWidth) {
+                                    Text(
+                                        "เครื่องมือ",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = p.textPrimary,
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -291,7 +342,8 @@ fun CockpitScreen(controller: CockpitController) {
                             onResetTrip = controller::resetTrip,
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
-                            onSyncNow = controller::fetchGacVehicleStatusNow
+                            onSyncNow = controller::fetchGacVehicleStatusNow,
+                            onOpenGacLogin = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
                         )
                     }
                 } else {
@@ -326,7 +378,8 @@ fun CockpitScreen(controller: CockpitController) {
                             onResetTrip = controller::resetTrip,
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
-                            onSyncNow = controller::fetchGacVehicleStatusNow
+                            onSyncNow = controller::fetchGacVehicleStatusNow,
+                            onOpenGacLogin = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
                         )
                     }
                 }

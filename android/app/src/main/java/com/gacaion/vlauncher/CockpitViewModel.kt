@@ -3,10 +3,14 @@ package com.gacaion.vlauncher
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.ActivityOptions
 import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.BroadcastReceiver
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -23,11 +27,14 @@ import android.location.LocationManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
+import java.io.File
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import com.gacaion.vlauncher.model.*
@@ -45,7 +52,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.6.2).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.7.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -128,6 +135,15 @@ class CockpitController(
     private val _appActionTarget = MutableStateFlow<InstalledAppInfo?>(null)
     val appActionTarget: StateFlow<InstalledAppInfo?> = _appActionTarget.asStateFlow()
 
+    private val _syncSettings = MutableStateFlow(loadSyncSettings())
+    val syncSettings: StateFlow<SyncSettingsState> = _syncSettings.asStateFlow()
+
+    private val _recentPackages = MutableStateFlow<List<String>>(emptyList())
+    val recentPackages: StateFlow<List<String>> = _recentPackages.asStateFlow()
+
+    private val _backupStatus = MutableStateFlow("")
+    val backupStatus: StateFlow<String> = _backupStatus.asStateFlow()
+
     private var lastGpsLocation: Location? = null
     private var locationListener: LocationListener? = null
     private var toastJob: Job? = null
@@ -135,6 +151,8 @@ class CockpitController(
     private var autoCheckJob: Job? = null
     private var mockCaptchaTargetX: Int = 148
     private var lastSplitLeftPct: Int = 60
+    private var wasNetworkOnline: Boolean = true
+    private var lastAutoRefreshMs: Long = 0L
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -163,6 +181,10 @@ class CockpitController(
         refreshMediaSnapshot()
         refreshUpdaterStatus()
         startLocationUpdatesIfAllowed()
+        val now = System.currentTimeMillis()
+        if (_syncSettings.value.autoRefreshOnReconnect && _network.value.online && now - lastAutoRefreshMs >= 20_000L) {
+            triggerAutoRefresh("ฟื้นจากพักเครื่อง")
+        }
     }
 
     fun destroy() {
@@ -463,12 +485,72 @@ class CockpitController(
             val intent = activity.packageManager.getLaunchIntentForPackage(packageName)
             if (intent != null) {
                 intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                recordRecentPackage(packageName)
                 activity.startActivity(intent)
             } else {
                 showToast("ไม่พบแอป $packageName บนกล่อง AI Box")
             }
         } catch (e: Exception) {
             showToast("เปิดแอปไม่สำเร็จ: ${e.message}")
+        }
+    }
+
+    private fun recordRecentPackage(pkg: String) {
+        if (pkg.isBlank() || pkg == activity.packageName) return
+        _recentPackages.update { cur -> (listOf(pkg) + cur.filterNot { it == pkg }).take(6) }
+    }
+
+    fun returnToLauncherHome() {
+        closeDialogs()
+        try {
+            SplitScreenAccessibilityService.instance?.performHomeAction()
+            val homeIntent = Intent(activity, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            }
+            activity.startActivity(homeIntent)
+        } catch (_: Exception) {}
+        showToast("กลับหน้าโฮม AION V Launcher แล้ว")
+    }
+
+    fun restartApp(packageName: String) {
+        if (packageName.isBlank() || packageName == activity.packageName) return
+        val label = _installedApps.value.firstOrNull { it.packageName == packageName }?.label ?: packageName
+        try {
+            val am = activity.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            am?.killBackgroundProcesses(packageName)
+        } catch (_: Exception) {}
+        try {
+            val intent = activity.packageManager.getLaunchIntentForPackage(packageName)
+            if (intent != null) {
+                intent.addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                        Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
+                )
+                recordRecentPackage(packageName)
+                activity.startActivity(intent)
+                showToast("รีสตาร์ทแอป $label แล้ว")
+            } else {
+                openForceStopAppInfo(packageName)
+            }
+        } catch (_: Exception) {
+            openForceStopAppInfo(packageName)
+        }
+    }
+
+    fun openForceStopAppInfo(packageName: String) {
+        if (packageName.isBlank() || packageName == activity.packageName) return
+        try {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            ).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            activity.startActivity(intent)
+            showToast("เปิดหน้า App Info แล้ว — แตะ 'บังคับหยุด (Force Stop)' เพื่อปิดแอปค้าง")
+        } catch (_: Exception) {
+            showToast("ไม่สามารถเปิดหน้าตั้งค่าแอปนี้ได้")
         }
     }
 
@@ -663,6 +745,8 @@ class CockpitController(
                 Intent.FLAG_ACTIVITY_MULTIPLE_TASK
         )
 
+        recordRecentPackage(preset.leftPkg)
+        recordRecentPackage(preset.rightPkg)
         val helper = SplitScreenAccessibilityService.instance
         startWithBounds(leftIntent, leftRect)
         if (helper != null) {
@@ -996,11 +1080,45 @@ class CockpitController(
         showToast("ล้างประวัติ Trip A/B ทั้งหมดแล้ว")
     }
 
-    // ==================== Network Monitor & Switcher ====================
+    // ==================== Network Monitor, Auto-Refresh & Cellular Data-Saver ====================
+
+    private fun loadSyncSettings(): SyncSettingsState {
+        return SyncSettingsState(
+            autoRefreshOnReconnect = prefs.getBoolean("auto_refresh_reconnect", true),
+            cellularPollIntervalSec = prefs.getInt("cellular_poll_sec", 90)
+        )
+    }
+
+    fun setAutoRefreshOnReconnect(enabled: Boolean) {
+        prefs.edit().putBoolean("auto_refresh_reconnect", enabled).apply()
+        _syncSettings.update { it.copy(autoRefreshOnReconnect = enabled) }
+        showToast(if (enabled) "เปิดรีเฟรชอัตโนมัติหลังต่อเน็ตแล้ว" else "ปิดรีเฟรชอัตโนมัติแล้ว")
+    }
+
+    fun setCellularPollIntervalSec(sec: Int) {
+        val allowed = if (sec in listOf(0, 30, 90, 180)) sec else 90
+        prefs.edit().putInt("cellular_poll_sec", allowed).apply()
+        _syncSettings.update { it.copy(cellularPollIntervalSec = allowed) }
+        val label = if (allowed == 0) "กดซิงค์เอง" else if (allowed >= 60) "ทุก ${allowed / 60} นาที" else "ทุก $allowed วิ"
+        showToast("ตั้งค่าซิงค์บน Cellular: $label")
+    }
+
+    private fun triggerAutoRefresh(reason: String) {
+        val now = System.currentTimeMillis()
+        if (now - lastAutoRefreshMs < 10_000L) return
+        lastAutoRefreshMs = now
+        val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+        _syncSettings.update { it.copy(lastAutoRefreshNote = "$reason • $stamp") }
+        fetchWeatherAsync(_gps.value.lat, _gps.value.lng, if (_gps.value.hasGps) "พิกัดรถ" else "กรุงเทพฯ")
+        if (gacClient.isAuthenticated()) {
+            fetchGacVehicleStatusNow(silent = true)
+        }
+    }
 
     fun refreshNetworkFromJson(jsonStr: String) {
         try {
             val o = JSONObject(jsonStr)
+            val nowOnline = o.optBoolean("online", false) && o.optString("transport", "none") != "none"
             _network.update {
                 it.copy(
                     online = o.optBoolean("online", false),
@@ -1020,6 +1138,10 @@ class CockpitController(
                     androidRelease = o.optString("androidRelease", "")
                 )
             }
+            if (!wasNetworkOnline && nowOnline && _syncSettings.value.autoRefreshOnReconnect) {
+                triggerAutoRefresh("ต่อเน็ตสำเร็จ")
+            }
+            wasNetworkOnline = nowOnline
         } catch (_: Exception) {}
     }
 
@@ -1257,7 +1379,8 @@ class CockpitController(
                 vin = activeVin.ifBlank { it.vin },
                 modelName = formatAionModelDisplayName(activeVehicle?.model),
                 isCloudConnected = authed,
-                modeLabel = if (authed) "GAC Cloud" else "Demo"
+                modeLabel = if (authed) "GAC Cloud" else "Demo",
+                gacSessionState = if (authed) "connected" else "demo"
             )
         }
     }
@@ -1483,11 +1606,20 @@ class CockpitController(
         showToast("ออกจากระบบ GAC Cloud แล้ว")
     }
 
-    fun fetchGacVehicleStatusNow() {
+    fun fetchGacVehicleStatusNow(silent: Boolean = false) {
         if (!gacClient.isAuthenticated()) {
             val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-            _vehicle.update { it.copy(lastSyncText = "Demo • $stamp", isCloudConnected = false, modeLabel = "Demo") }
-            showToast("กำลังใช้งานโหมดจำลอง (Demo) — แตะ GAC เพื่อล็อกอินรถจริง")
+            _vehicle.update { cur ->
+                val expired = cur.gacSessionState == "auth_expired"
+                cur.copy(
+                    lastSyncText = if (expired) "กรุณายืนยันบัญชีใหม่" else "Demo • $stamp",
+                    isCloudConnected = false,
+                    modeLabel = if (expired) "หมดอายุ" else "Demo"
+                )
+            }
+            if (!silent) {
+                showToast("กำลังใช้งานโหมดจำลอง (Demo) — แตะ GAC เพื่อล็อกอินรถจริง")
+            }
             return
         }
         scope.launch(Dispatchers.IO) {
@@ -1537,22 +1669,31 @@ class CockpitController(
                         rr = parseTire("rr", cur.rr),
                         lastSyncText = "อัปเดต $stamp",
                         isCloudConnected = true,
-                        modeLabel = "GAC Cloud"
+                        modeLabel = "GAC Cloud",
+                        gacSessionState = "connected"
                     )
                 }
             } else {
+                val stillAuthed = gacClient.isAuthenticated()
+                val authExpired = res.optBoolean("authExpired", false) || !stillAuthed
                 _vehicle.update { cur ->
-                    val stillAuthed = gacClient.isAuthenticated()
                     val text = when {
-                        res.optBoolean("authExpired", false) || !stillAuthed -> "กรุณาล็อกอินใหม่ • $stamp"
+                        authExpired -> "กรุณาล็อกอินใหม่ • $stamp"
                         res.optBoolean("rateLimited", false) -> "จำกัดความถี่ • รอ ${res.optLong("retryAfterSec", 60)}วิ"
                         else -> "รอกล่องต่อเน็ต • $stamp"
                     }
                     cur.copy(
                         lastSyncText = text,
-                        isCloudConnected = stillAuthed,
-                        modeLabel = if (stillAuthed) "GAC Cloud" else "Demo"
+                        isCloudConnected = !authExpired,
+                        modeLabel = when {
+                            authExpired -> "หมดอายุ"
+                            else -> "รอเน็ต"
+                        },
+                        gacSessionState = if (authExpired) "auth_expired" else "offline"
                     )
+                }
+                if (authExpired && !silent) {
+                    showToast("เซสชัน GAC Cloud หมดอายุ — แตะปุ่มยืนยันบัญชีใหม่เพื่อเข้าสู่ระบบ")
                 }
             }
         }
@@ -1561,14 +1702,257 @@ class CockpitController(
     private fun startGacPollingLoop() {
         scope.launch {
             while (isActive) {
-                if (gacClient.isAuthenticated()) {
-                    fetchGacVehicleStatusNow()
-                } else {
-                    val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-                    _vehicle.update { it.copy(lastSyncText = "Demo • $stamp") }
+                val isCellular = _network.value.transport == "cellular"
+                val cellInterval = _syncSettings.value.cellularPollIntervalSec
+                val shouldPoll = !isCellular || cellInterval > 0
+                if (shouldPoll) {
+                    if (gacClient.isAuthenticated()) {
+                        fetchGacVehicleStatusNow(silent = true)
+                    } else if (_vehicle.value.gacSessionState != "auth_expired") {
+                        val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+                        _vehicle.update { it.copy(lastSyncText = "Demo • $stamp") }
+                    }
                 }
-                delay(30_000L)
+                val nextDelayMs = when {
+                    isCellular && cellInterval == 0 -> 15_000L
+                    isCellular -> cellInterval * 1000L
+                    else -> 30_000L
+                }
+                delay(nextDelayMs)
             }
+        }
+    }
+
+    // ==================== Backup & Restore (Quick Apps, Split Presets, Trips, Sync Settings) ====================
+
+    fun buildBackupJson(): String {
+        val root = JSONObject()
+        root.put("schemaVersion", 1)
+        root.put("appVersion", gitUpdater.getCurrentVersionName())
+        root.put("exportedAt", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()))
+        root.put("darkTheme", _darkTheme.value)
+        root.put("dockVisible", _dockVisible.value)
+
+        val quickArr = JSONArray()
+        _quickAppSlots.value.take(8).forEach { quickArr.put(it) }
+        root.put("quickAppSlots", quickArr)
+
+        val splitArr = JSONArray()
+        _splitPresets.value.forEach { sp ->
+            splitArr.put(JSONObject().apply {
+                put("id", sp.id)
+                put("label", sp.label)
+                put("leftPkg", sp.leftPkg)
+                put("rightPkg", sp.rightPkg)
+                put("leftName", sp.leftName)
+                put("rightName", sp.rightName)
+                put("leftPercent", sp.leftPercent)
+            })
+        }
+        root.put("splitPresets", splitArr)
+
+        fun encodeTrip(t: TripSlot) = JSONObject().apply {
+            put("distanceKm", t.distanceKm)
+            put("durationSec", t.durationSec)
+            put("maxSpeedKmh", t.maxSpeedKmh)
+        }
+        root.put("tripA", encodeTrip(_tripA.value))
+        root.put("tripB", encodeTrip(_tripB.value))
+
+        val histArr = JSONArray()
+        _tripHistory.value.take(50).forEach { e ->
+            histArr.put(JSONObject().apply {
+                put("id", e.id)
+                put("slotName", e.slotName)
+                put("distanceKm", e.distanceKm)
+                put("durationSec", e.durationSec)
+                put("consumptionKwh100", e.consumptionKwh100)
+                put("savedAt", e.savedAt)
+            })
+        }
+        root.put("tripHistory", histArr)
+
+        root.put("syncSettings", JSONObject().apply {
+            put("autoRefreshOnReconnect", _syncSettings.value.autoRefreshOnReconnect)
+            put("cellularPollIntervalSec", _syncSettings.value.cellularPollIntervalSec)
+        })
+        return root.toString(2)
+    }
+
+    fun exportBackupToDevice() {
+        scope.launch(Dispatchers.IO) {
+            val fileName = "AION_V_Launcher_Backup.json"
+            val json = buildBackupJson()
+            var savedLabel = ""
+            try {
+                // 1. Always save inside app-scoped external Documents (no permission needed)
+                val docsDir = activity.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS) ?: activity.filesDir
+                if (!docsDir.exists()) docsDir.mkdirs()
+                File(docsDir, fileName).writeText(json, Charsets.UTF_8)
+                savedLabel = "Documents/$fileName"
+
+                // 2. Best-effort copy to public Downloads so user can find it easily after reinstall
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                        put(MediaStore.Downloads.MIME_TYPE, "application/json")
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    }
+                    val resolver = activity.contentResolver
+                    val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    if (uri != null) {
+                        resolver.openOutputStream(uri)?.use { it.write(json.toByteArray(Charsets.UTF_8)) }
+                        savedLabel = "Downloads/$fileName"
+                    }
+                }
+            } catch (_: Exception) {}
+
+            mainHandler.post {
+                try {
+                    val cb = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                    cb?.setPrimaryClip(ClipData.newPlainText("AION_V_Backup", json))
+                } catch (_: Exception) {}
+                val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+                val msg = if (savedLabel.isNotBlank()) "สำรองข้อมูลสำเร็จ: $savedLabel + Clipboard ($stamp)" else "คัดลอกไฟล์สำรองลง Clipboard แล้ว ($stamp)"
+                _backupStatus.value = msg
+                showToast(msg)
+            }
+        }
+    }
+
+    fun importBackupFromDevice() {
+        scope.launch(Dispatchers.IO) {
+            val fileName = "AION_V_Launcher_Backup.json"
+            var raw: String? = null
+            var sourceLabel = ""
+            val candidates = listOfNotNull(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)?.let { File(it, fileName) },
+                activity.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)?.let { File(it, fileName) },
+                File(activity.filesDir, fileName)
+            )
+            for (f in candidates) {
+                try {
+                    if (f.exists() && f.canRead()) {
+                        raw = f.readText(Charsets.UTF_8)
+                        sourceLabel = f.name
+                        break
+                    }
+                } catch (_: Exception) {}
+            }
+            mainHandler.post {
+                if (!raw.isNullOrBlank()) {
+                    importBackupJson(raw, sourceLabel)
+                } else {
+                    _backupStatus.value = "ไม่พบไฟล์ $fileName — กรุณากดส่งออกก่อน หรือใช้ปุ่มนำเข้าจาก Clipboard"
+                    showToast("ไม่พบไฟล์สำรองในเครื่อง ลองนำเข้าจาก Clipboard แทน")
+                }
+            }
+        }
+    }
+
+    fun importBackupFromClipboard() {
+        try {
+            val cb = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val text = cb?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
+            if (text.isNullOrBlank()) {
+                showToast("Clipboard ว่างเปล่า กรุณาคัดลอกข้อมูลสำรอง JSON ก่อน")
+                return
+            }
+            importBackupJson(text, "Clipboard")
+        } catch (_: Exception) {
+            showToast("อ่านข้อมูลจาก Clipboard ไม่สำเร็จ")
+        }
+    }
+
+    fun importBackupJson(rawJson: String, sourceLabel: String = "JSON"): Boolean {
+        return try {
+            val root = JSONObject(rawJson)
+            root.optJSONArray("quickAppSlots")?.let { arr ->
+                val list = MutableList(8) { "" }
+                for (i in 0 until minOf(8, arr.length())) {
+                    list[i] = arr.optString(i, "")
+                }
+                _quickAppSlots.value = list
+                saveQuickAppSlots(list)
+            }
+            root.optJSONArray("splitPresets")?.let { arr ->
+                val out = mutableListOf<SplitPresetItem>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    out.add(
+                        SplitPresetItem(
+                            id = o.optString("id", "preset_$i"),
+                            label = o.optString("label", "Split ${i + 1}"),
+                            leftPkg = o.optString("leftPkg", "com.google.android.apps.maps"),
+                            rightPkg = o.optString("rightPkg", "com.spotify.music"),
+                            leftName = o.optString("leftName", "Left"),
+                            rightName = o.optString("rightName", "Right"),
+                            leftPercent = o.optInt("leftPercent", 50).let {
+                                when { it >= 55 -> 60; it <= 45 -> 40; else -> 50 }
+                            }
+                        )
+                    )
+                }
+                if (out.isNotEmpty()) {
+                    _splitPresets.value = out
+                    saveSplitPresets(out)
+                }
+            }
+            root.optJSONObject("tripA")?.let { o ->
+                _tripA.value = TripSlot(o.optDouble("distanceKm", 0.0), o.optLong("durationSec", 0L), o.optInt("maxSpeedKmh", 0))
+            }
+            root.optJSONObject("tripB")?.let { o ->
+                _tripB.value = TripSlot(o.optDouble("distanceKm", 0.0), o.optLong("durationSec", 0L), o.optInt("maxSpeedKmh", 0))
+            }
+            persistTripSlots()
+
+            root.optJSONArray("tripHistory")?.let { arr ->
+                val out = mutableListOf<SavedTripEntry>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    out.add(
+                        SavedTripEntry(
+                            id = o.optString("id", "t_$i"),
+                            slotName = o.optString("slotName", "Trip A"),
+                            distanceKm = o.optDouble("distanceKm", 0.0),
+                            durationSec = o.optLong("durationSec", 0L),
+                            consumptionKwh100 = o.optDouble("consumptionKwh100", 14.2),
+                            savedAt = o.optString("savedAt", "")
+                        )
+                    )
+                }
+                _tripHistory.value = out
+                saveTripHistory(out)
+            }
+            root.optJSONObject("syncSettings")?.let { o ->
+                val ar = o.optBoolean("autoRefreshOnReconnect", true)
+                val cp = o.optInt("cellularPollIntervalSec", 90)
+                prefs.edit()
+                    .putBoolean("auto_refresh_reconnect", ar)
+                    .putInt("cellular_poll_sec", cp)
+                    .apply()
+                _syncSettings.value = SyncSettingsState(ar, cp, "กู้คืนแล้ว")
+            }
+            if (root.has("dockVisible")) {
+                val dv = root.optBoolean("dockVisible", true)
+                _dockVisible.value = dv
+                prefs.edit().putBoolean("bottom_dock_visible", dv).apply()
+            }
+            if (root.has("darkTheme")) {
+                val dt = root.optBoolean("darkTheme", true)
+                _darkTheme.value = dt
+                prefs.edit().putString("theme_mode", if (dt) "dark" else "light").apply()
+            }
+            val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
+            val msg = "กู้คืนค่าตั้งค่าจาก $sourceLabel สำเร็จแล้ว ($stamp)"
+            _backupStatus.value = msg
+            showToast(msg)
+            true
+        } catch (e: Exception) {
+            val msg = "ไฟล์สำรองไม่ถูกต้อง: ${e.message}"
+            _backupStatus.value = msg
+            showToast(msg)
+            false
         }
     }
 

@@ -56,24 +56,34 @@ fun CockpitDialogsHost(controller: CockpitController) {
         ActiveDialog.GAC_LOGIN -> GacSnapCaptchaLoginDialog(controller)
         ActiveDialog.SETUP_WIZARD -> SetupWizardDialog(controller)
         ActiveDialog.GIT_UPDATER -> GitUpdaterDialog(controller)
+        ActiveDialog.SYSTEM_TOOLS -> SystemToolsDialog(controller)
         ActiveDialog.NONE -> Unit
     }
 
     if (appActionTarget != null) {
+        val target = appActionTarget!!
         AppActionDialog(
-            app = appActionTarget!!,
+            app = target,
             onDismiss = { controller.setAppActionTarget(null) },
             onOpen = {
-                controller.launchApp(appActionTarget!!.packageName)
+                controller.launchApp(target.packageName)
                 controller.setAppActionTarget(null)
                 controller.closeDialogs()
             },
             onAddToQuick = {
-                controller.assignQuickAppToSlot(appActionTarget!!.packageName)
+                controller.assignQuickAppToSlot(target.packageName)
+                controller.setAppActionTarget(null)
+            },
+            onRestart = {
+                controller.restartApp(target.packageName)
+                controller.setAppActionTarget(null)
+            },
+            onForceStop = {
+                controller.openForceStopAppInfo(target.packageName)
                 controller.setAppActionTarget(null)
             },
             onUninstall = {
-                controller.uninstallApp(appActionTarget!!.packageName)
+                controller.uninstallApp(target.packageName)
                 controller.setAppActionTarget(null)
             }
         )
@@ -220,6 +230,8 @@ private fun AppActionDialog(
     onDismiss: () -> Unit,
     onOpen: () -> Unit,
     onAddToQuick: () -> Unit,
+    onRestart: () -> Unit,
+    onForceStop: () -> Unit,
     onUninstall: () -> Unit
 ) {
     val p = LocalCockpitPalette.current
@@ -230,8 +242,8 @@ private fun AppActionDialog(
             border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
         ) {
             Column(
-                modifier = Modifier.padding(18.dp).widthIn(min = 320.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                modifier = Modifier.padding(18.dp).widthIn(min = 340.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (app.icon != null) {
@@ -247,6 +259,14 @@ private fun AppActionDialog(
                 }
                 FilledTonalButton(onClick = onAddToQuick, modifier = Modifier.fillMaxWidth()) {
                     Text("＋ เพิ่มในแอปด่วน (Quick Apps)")
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = onRestart, modifier = Modifier.weight(1f)) {
+                        Text("🔄 รีสตาร์ท", maxLines = 1, softWrap = false)
+                    }
+                    OutlinedButton(onClick = onForceStop, modifier = Modifier.weight(1f)) {
+                        Text("⛔ บังคับหยุด", maxLines = 1, softWrap = false)
+                    }
                 }
                 OutlinedButton(
                     onClick = onUninstall,
@@ -534,49 +554,224 @@ private fun TripHistoryDialog(controller: CockpitController) {
     }
 }
 
-// ==================== 6. NETWORK STATUS & SWITCHER ====================
+// ==================== 6. NETWORK STATUS, AUTO-REFRESH & CELLULAR DATA-SAVER ====================
 @Composable
 private fun NetworkSwitcherDialog(controller: CockpitController) {
     val p = LocalCockpitPalette.current
     val net by controller.network.collectAsState()
+    val sync by controller.syncSettings.collectAsState()
 
     CockpitDialogShell(
         title = "สถานะเครือข่าย & สลับการเชื่อมต่อ",
-        subtitle = "สลับเส้นทางข้อมูลของ Launcher ระหว่าง Wi-Fi กับ 4G/5G (Android 10+ เปิดหน้าตั้งค่าระบบเมื่อจำเป็น)",
-        widthFraction = 0.72f,
+        subtitle = "สลับเส้นทางข้อมูล Wi-Fi / 4G-5G และตั้งค่า Auto-Refresh + ประหยัดดาต้า Cellular",
+        widthFraction = 0.76f,
+        maxHeightDp = 640,
         onDismiss = controller::closeDialogs
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            InfoBox(Modifier.weight(1f), "ชนิดการเชื่อมต่อ", net.transport.uppercase(), p)
-            InfoBox(Modifier.weight(1f), "ชื่อเครือข่าย / ซิม", net.networkName.ifBlank { if (net.online) "เชื่อมต่อแล้ว" else "ออฟไลน์" }, p)
-            InfoBox(Modifier.weight(1f), "สัญญาณ", if (net.signalLevel >= 0) "${net.signalLevel}/4" else "—", p)
-            InfoBox(Modifier.weight(1f), "เส้นทางข้อมูล", net.boundTransport.uppercase(), p)
-        }
-        if (net.switchMessage.isNotBlank()) {
-            Text(net.switchMessage, fontSize = 11.5.sp, color = p.primary)
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            listOf("auto" to "อัตโนมัติ", "wifi" to "Wi-Fi", "cellular" to "Cellular 4G/5G").forEach { (mode, label) ->
-                val active = net.preferredMode == mode
-                Button(
-                    onClick = { controller.requestNetworkMode(mode) },
-                    modifier = Modifier.weight(1f),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (active) p.primary else p.surfaceHigh,
-                        contentColor = if (active) p.onPrimary else p.textPrimary
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                InfoBox(Modifier.weight(1f), "ชนิดการเชื่อมต่อ", net.transport.uppercase(), p)
+                InfoBox(Modifier.weight(1f), "ชื่อเครือข่าย / ซิม", net.networkName.ifBlank { if (net.online) "เชื่อมต่อแล้ว" else "ออฟไลน์" }, p)
+                InfoBox(Modifier.weight(1f), "สัญญาณ", if (net.signalLevel >= 0) "${net.signalLevel}/4" else "—", p)
+                InfoBox(Modifier.weight(1f), "เส้นทางข้อมูล", net.boundTransport.uppercase(), p)
+            }
+            if (net.switchMessage.isNotBlank()) {
+                Text(net.switchMessage, fontSize = 11.5.sp, color = p.primary)
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                listOf("auto" to "อัตโนมัติ", "wifi" to "Wi-Fi", "cellular" to "Cellular 4G/5G").forEach { (mode, label) ->
+                    val active = net.preferredMode == mode
+                    Button(
+                        onClick = { controller.requestNetworkMode(mode) },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (active) p.primary else p.surfaceHigh,
+                            contentColor = if (active) p.onPrimary else p.textPrimary
+                        )
+                    ) { Text(label) }
+                }
+            }
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilledTonalButton(onClick = { controller.openNetworkSettings("WIFI_PANEL") }, modifier = Modifier.weight(1f)) {
+                    Text("ตั้งค่า Wi-Fi")
+                }
+                FilledTonalButton(onClick = { controller.openNetworkSettings("MOBILE_DATA") }, modifier = Modifier.weight(1f)) {
+                    Text("ตั้งค่าซิม / Data")
+                }
+                FilledTonalButton(onClick = { controller.openNetworkSettings("INTERNET_PANEL") }, modifier = Modifier.weight(1f)) {
+                    Text("แผงอินเทอร์เน็ต")
+                }
+            }
+
+            HorizontalDivider(color = p.outline)
+
+            // Auto-Refresh on Reconnect / Resume & Cellular Data-Saver
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(p.surfaceHigh)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("รีเฟรชข้อมูลรถ & อากาศอัตโนมัติหลังต่อเน็ต", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                        Text(
+                            if (sync.lastAutoRefreshNote.isNotBlank()) "ล่าสุด: ${sync.lastAutoRefreshNote}"
+                            else "ทริกเกอร์ซิงค์อัตโนมัติเมื่อเน็ตกลับมาหรือฟื้นจากพักเครื่อง",
+                            fontSize = 10.5.sp,
+                            color = p.textSecondary
+                        )
+                    }
+                    Switch(
+                        checked = sync.autoRefreshOnReconnect,
+                        onCheckedChange = controller::setAutoRefreshOnReconnect
                     )
-                ) { Text(label) }
+                }
+
+                Text("โหมดประหยัดดาต้า Cellular (ความถี่ซิงค์ GAC เมื่อใช้ซิม 4G/5G):", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(30 to "30 วิ", 90 to "90 วิ (แนะนำ)", 180 to "3 นาที", 0 to "กดซิงค์เอง").forEach { (sec, label) ->
+                        val active = sync.cellularPollIntervalSec == sec
+                        FilterChip(
+                            selected = active,
+                            onClick = { controller.setCellularPollIntervalSec(sec) },
+                            label = { Text(label, maxLines = 1, softWrap = false, fontSize = 11.sp) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            FilledTonalButton(onClick = { controller.openNetworkSettings("WIFI_PANEL") }, modifier = Modifier.weight(1f)) {
-                Text("ตั้งค่า Wi-Fi")
+    }
+}
+
+// ==================== 10. SYSTEM TOOLS: HOME/APP RECOVERY & BACKUP/RESTORE ====================
+@Composable
+private fun SystemToolsDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val apps by controller.installedApps.collectAsState()
+    val recent by controller.recentPackages.collectAsState()
+    val quickSlots by controller.quickAppSlots.collectAsState()
+    val backupStatus by controller.backupStatus.collectAsState()
+
+    val candidatePkgs = remember(recent, quickSlots) {
+        (recent + quickSlots.filter { it.isNotBlank() }).distinct().take(6)
+    }
+
+    CockpitDialogShell(
+        title = "เครื่องมือ: กู้คืนหน้าโฮม • แอปค้าง • สำรองข้อมูล",
+        subtitle = "กู้คืนหน้าหลัก AION V, รีสตาร์ท/บังคับหยุดแอปที่ค้าง และ Export/Import ค่าตั้งค่า JSON",
+        widthFraction = 0.80f,
+        maxHeightDp = 640,
+        onDismiss = controller::closeDialogs
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Section 1: Home & App Recovery
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(p.surfaceHigh)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("1) กู้คืนหน้าโฮม & จัดการแอปค้าง", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                    Button(onClick = { controller.returnToLauncherHome() }) {
+                        Text("🏠 กลับหน้าโฮมทันที", maxLines = 1, softWrap = false)
+                    }
+                }
+                Text(
+                    "หมายเหตุ Android: แอปทั่วไปไม่สามารถบังคับหยุด (Force Stop) แอปอื่นแบบเงียบได้ ปุ่ม 'รีสตาร์ท' จะเรียก killBackgroundProcesses และเปิดแอปใหม่ ส่วน 'บังคับหยุด' จะพาไปหน้า App Info ของระบบ",
+                    fontSize = 10.5.sp,
+                    color = p.textMuted
+                )
+
+                if (candidatePkgs.isEmpty()) {
+                    Text("ยังไม่มีรายการแอปที่เปิดล่าสุด", fontSize = 12.sp, color = p.textSecondary)
+                } else {
+                    candidatePkgs.forEach { pkg ->
+                        val info = apps.firstOrNull { it.packageName == pkg }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(p.surfaceLowest)
+                                .border(1.dp, p.outline.copy(alpha = 0.6f), RoundedCornerShape(11.dp))
+                                .padding(horizontal = 10.dp, vertical = 7.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            if (info?.icon != null) {
+                                Image(info.icon, info.label, modifier = Modifier.size(30.dp).clip(RoundedCornerShape(7.dp)))
+                            } else {
+                                Icon(Icons.Rounded.Apps, null, tint = p.primary, modifier = Modifier.size(28.dp))
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(info?.label ?: pkg.substringAfterLast('.'), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(pkg, fontSize = 9.5.sp, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            FilledTonalButton(
+                                onClick = { controller.restartApp(pkg) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) { Text("🔄 เปิดใหม่", fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                            OutlinedButton(
+                                onClick = { controller.openForceStopAppInfo(pkg) },
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                            ) { Text("⛔ Force Stop", fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                        }
+                    }
+                }
             }
-            FilledTonalButton(onClick = { controller.openNetworkSettings("MOBILE_DATA") }, modifier = Modifier.weight(1f)) {
-                Text("ตั้งค่าซิม / Data")
-            }
-            FilledTonalButton(onClick = { controller.openNetworkSettings("INTERNET_PANEL") }, modifier = Modifier.weight(1f)) {
-                Text("แผงอินเทอร์เน็ต")
+
+            // Section 2: Backup & Restore
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(p.surfaceHigh)
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text("2) สำรองและกู้คืนค่าตั้งค่า (Backup & Restore)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                Text(
+                    "รวม Quick Apps, Split-Screen Presets, Trip A/B, ประวัติทริป, การตั้งค่าซิงค์ และธีม (ไม่รวม Token รหัสผ่าน GAC เพื่อความปลอดภัย)",
+                    fontSize = 10.5.sp,
+                    color = p.textSecondary
+                )
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = { controller.exportBackupToDevice() },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("📤 ส่งออก (Export JSON)", maxLines = 1, softWrap = false) }
+                    FilledTonalButton(
+                        onClick = { controller.importBackupFromDevice() },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("📥 กู้คืนจากไฟล์", maxLines = 1, softWrap = false) }
+                    OutlinedButton(
+                        onClick = { controller.importBackupFromClipboard() },
+                        modifier = Modifier.weight(1f)
+                    ) { Text("📋 จาก Clipboard", maxLines = 1, softWrap = false) }
+                }
+                if (backupStatus.isNotBlank()) {
+                    Text(backupStatus, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = p.primary)
+                }
             }
         }
     }

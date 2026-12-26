@@ -1320,19 +1320,34 @@ document.getElementById('btn-sync-now').addEventListener('click', async () => {
 
 // ==================== CUSTOM VEHICLE CUTOUT (NO COLOR SWITCHING) ====================
 function renderVehicleTelemetry(state, conn) {
-  // Connection bar
-  const dot = document.getElementById('gac-dot');
-  dot.classList.toggle('online', conn.connected);
-  dot.classList.toggle('offline', !conn.connected);
+  // Connection bar — distinct 4-state GAC session indicator (connected / offline / auth_expired / demo)
+  const gacState = conn.authExpired
+    ? 'auth_expired'
+    : conn.mode === 'demo'
+    ? 'demo'
+    : conn.connected
+    ? 'connected'
+    : 'offline';
+  const gacPillEl = document.getElementById('btn-gac-settings');
+  if (gacPillEl) {
+    gacPillEl.classList.toggle('expired', gacState === 'auth_expired');
+    gacPillEl.classList.toggle('net-wait', gacState === 'offline');
+  }
+  const reauthBtn = document.getElementById('btn-gac-reauth');
+  if (reauthBtn) reauthBtn.classList.toggle('hidden', gacState !== 'auth_expired');
 
-  const modeNames = {
+  const dot = document.getElementById('gac-dot');
+  dot.classList.toggle('online', gacState === 'connected');
+  dot.classList.toggle('offline', gacState !== 'connected');
+
+  const gacLabels = {
     demo: 'GAC (Demo)',
-    gac_native: conn.connected ? 'GAC Cloud' : 'GAC (Demo)',
-    gac_direct: conn.connected ? 'GAC Cloud' : 'GAC (Demo)',
-    proxy_bridge: conn.connected ? 'GAC Cloud' : 'Proxy ขัดข้อง',
+    connected: 'GAC Cloud',
+    offline: 'GAC (รอเน็ต)',
+    auth_expired: 'GAC ยืนยันใหม่!',
   };
   const gacLabelEl = document.getElementById('gac-mode-label');
-  if (gacLabelEl) gacLabelEl.textContent = modeNames[conn.mode] || conn.mode;
+  if (gacLabelEl) gacLabelEl.textContent = gacLabels[gacState] || 'GAC (Demo)';
   const plateEl = document.getElementById('vehicle-plate');
   if (plateEl) plateEl.textContent = state.spec.vin.slice(-8);
   const vinShortEl = document.getElementById('vehicle-vin-short');
@@ -3084,3 +3099,196 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
   const res = androidBridge.launchMapsFullscreen({ query: hw.work, startNavigation: true });
   if (res && res.message) showToast(res.message);
 });
+
+// ==================== v2.7.0 AUTO-REFRESH, CELLULAR DATA-SAVER, RECOVERY & BACKUP/RESTORE ====================
+(function initV270Tools() {
+  const SYNC_KEY = 'aion_v_sync_settings_v1';
+  const loadSyncCfg = () => {
+    try {
+      const raw = localStorage.getItem(SYNC_KEY);
+      if (raw) return { autoRefreshOnReconnect: true, cellularPollIntervalSec: 90, ...JSON.parse(raw) };
+    } catch (_) {}
+    return { autoRefreshOnReconnect: true, cellularPollIntervalSec: 90 };
+  };
+  let syncCfg = loadSyncCfg();
+  const saveSyncCfg = () => {
+    try { localStorage.setItem(SYNC_KEY, JSON.stringify(syncCfg)); } catch (_) {}
+  };
+
+  const chkAuto = document.getElementById('chk-auto-refresh-reconnect');
+  const noteEl = document.getElementById('auto-refresh-last-note');
+  const syncPollChips = () => {
+    document.querySelectorAll('.cellular-poll-chip').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.sec) === syncCfg.cellularPollIntervalSec);
+    });
+  };
+  if (chkAuto) {
+    chkAuto.checked = Boolean(syncCfg.autoRefreshOnReconnect);
+    chkAuto.addEventListener('change', () => {
+      syncCfg.autoRefreshOnReconnect = Boolean(chkAuto.checked);
+      saveSyncCfg();
+      showToast(syncCfg.autoRefreshOnReconnect ? 'เปิดรีเฟรชอัตโนมัติหลังต่อเน็ตแล้ว' : 'ปิดรีเฟรชอัตโนมัติแล้ว');
+    });
+  }
+  document.querySelectorAll('.cellular-poll-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      syncCfg.cellularPollIntervalSec = Number(btn.dataset.sec);
+      saveSyncCfg();
+      syncPollChips();
+      const lbl = btn.textContent.trim();
+      showToast(`ตั้งค่าซิงค์บน Cellular: ${lbl}`);
+    });
+  });
+  syncPollChips();
+
+  let lastAutoMs = 0;
+  const triggerWebAutoRefresh = async (reason) => {
+    if (!syncCfg.autoRefreshOnReconnect) return;
+    const now = Date.now();
+    if (now - lastAutoMs < 10000) return;
+    lastAutoMs = now;
+    const t = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+    if (noteEl) noteEl.textContent = `ล่าสุด: ${reason} • ${t}`;
+    refreshWeather();
+    if (gac.conn && gac.conn.mode !== 'demo') {
+      await gac.fetchVehicleStatus();
+    }
+  };
+  window.addEventListener('online', () => triggerWebAutoRefresh('ต่อเน็ตสำเร็จ'));
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && navigator.onLine) {
+      triggerWebAutoRefresh('ฟื้นจากพักเครื่อง');
+    }
+  });
+
+  // GAC Re-Auth Shortcut in Vehicle Header
+  document.getElementById('btn-gac-reauth')?.addEventListener('click', () => {
+    document.getElementById('gac-settings-modal')?.classList.remove('hidden');
+  });
+
+  // App Action Sheet: Restart / Force-Stop
+  document.getElementById('btn-action-restart-app')?.addEventListener('click', () => {
+    if (!activeActionSheetApp) return;
+    androidBridge.restartApp(activeActionSheetApp, showToast);
+    document.getElementById('app-action-sheet-modal')?.classList.add('hidden');
+  });
+  document.getElementById('btn-action-forcestop-app')?.addEventListener('click', () => {
+    if (!activeActionSheetApp) return;
+    androidBridge.forceStopApp(activeActionSheetApp, showToast);
+    document.getElementById('app-action-sheet-modal')?.classList.add('hidden');
+  });
+
+  // System Tools Modal (Quick Home Recovery + App Recovery + Backup/Restore)
+  const toolsModal = document.getElementById('system-tools-modal');
+  const recoveryListEl = document.getElementById('recovery-apps-list');
+  const backupStatusEl = document.getElementById('backup-status-text');
+
+  const renderRecoveryApps = () => {
+    if (!recoveryListEl) return;
+    const quick = androidBridge.loadQuickApps().filter(Boolean);
+    const allApps = androidBridge.loadInstalledApps();
+    const items = [];
+    const seen = new Set();
+    quick.forEach((pkg) => {
+      if (seen.has(pkg)) return;
+      seen.add(pkg);
+      const found = allApps.find((a) => a.packageName === pkg) || androidBridge.getAppByPackage(pkg);
+      if (found) items.push(found);
+    });
+    recoveryListEl.innerHTML = '';
+    items.slice(0, 6).forEach((app) => {
+      const row = document.createElement('div');
+      row.className = 'recovery-app-row';
+      row.innerHTML = `
+        <div class="combo-mini-icon">${renderMiniAppIcon(app)}</div>
+        <div class="recovery-app-meta">
+          <strong>${app.name}</strong>
+          <span>${app.packageName}</span>
+        </div>
+        <button type="button" class="mini-ghost-btn rec-restart">🔄 เปิดใหม่</button>
+        <button type="button" class="mini-ghost-btn rec-stop">⛔ Force Stop</button>
+      `;
+      row.querySelector('.rec-restart').addEventListener('click', () => androidBridge.restartApp(app, showToast));
+      row.querySelector('.rec-stop').addEventListener('click', () => androidBridge.forceStopApp(app, showToast));
+      recoveryListEl.appendChild(row);
+    });
+  };
+
+  document.getElementById('btn-system-tools')?.addEventListener('click', () => {
+    renderRecoveryApps();
+    toolsModal?.classList.remove('hidden');
+  });
+  document.getElementById('btn-close-system-tools')?.addEventListener('click', () => {
+    toolsModal?.classList.add('hidden');
+  });
+  document.getElementById('btn-recover-home')?.addEventListener('click', () => {
+    document.querySelectorAll('.modal-backdrop').forEach((m) => m.classList.add('hidden'));
+    androidBridge.returnToLauncherHome(showToast);
+  });
+
+  // Backup Export (JSON file download)
+  document.getElementById('btn-backup-export')?.addEventListener('click', () => {
+    const payload = {
+      schemaVersion: 1,
+      appVersion: APP_VERSION,
+      exportedAt: new Date().toISOString(),
+      quickAppSlots: androidBridge.loadQuickApps(),
+      splitPresets: androidBridge.loadSplitPresets(),
+      tripData: androidBridge.loadTripData(),
+      syncSettings: syncCfg,
+      darkTheme: currentTheme === 'dark',
+    };
+    const json = JSON.stringify(payload, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'AION_V_Launcher_Backup.json';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    const msg = 'ส่งออกไฟล์ AION_V_Launcher_Backup.json สำเร็จแล้ว';
+    if (backupStatusEl) backupStatusEl.textContent = msg;
+    showToast(msg);
+  });
+
+  // Backup Import (FileReader)
+  const fileInput = document.getElementById('input-backup-file');
+  document.getElementById('btn-backup-import')?.addEventListener('click', () => {
+    fileInput?.click();
+  });
+  fileInput?.addEventListener('change', (ev) => {
+    const file = ev.target.files && ev.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const data = JSON.parse(String(reader.result || '{}'));
+        if (Array.isArray(data.quickAppSlots)) androidBridge.saveQuickApps(data.quickAppSlots);
+        if (Array.isArray(data.splitPresets)) androidBridge.saveSplitPresets(data.splitPresets);
+        if (data.tripData && typeof data.tripData === 'object') {
+          tripData = data.tripData;
+          androidBridge.saveTripData(tripData);
+          renderTripUI();
+        }
+        if (data.syncSettings && typeof data.syncSettings === 'object') {
+          syncCfg = { ...syncCfg, ...data.syncSettings };
+          saveSyncCfg();
+          if (chkAuto) chkAuto.checked = Boolean(syncCfg.autoRefreshOnReconnect);
+          syncPollChips();
+        }
+        renderAppsAndSplitPresets();
+        const msg = `กู้คืนค่าตั้งค่าจาก "${file.name}" สำเร็จแล้ว`;
+        if (backupStatusEl) backupStatusEl.textContent = msg;
+        showToast(msg);
+      } catch (err) {
+        const msg = `ไฟล์สำรองไม่ถูกต้อง: ${err.message}`;
+        if (backupStatusEl) backupStatusEl.textContent = msg;
+        showToast(msg);
+      }
+      fileInput.value = '';
+    };
+    reader.readAsText(file);
+  });
+})();

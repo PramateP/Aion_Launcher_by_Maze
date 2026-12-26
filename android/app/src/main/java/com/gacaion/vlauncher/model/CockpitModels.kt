@@ -112,7 +112,14 @@ data class VehicleState(
     val rr: TireData = TireData(35.8, 32),
     val lastSyncText: String = "โหมดจำลอง (Demo)",
     val isCloudConnected: Boolean = false,
-    val modeLabel: String = "Demo"
+    val modeLabel: String = "Demo",
+    val gacSessionState: String = "demo" // "demo" | "connected" | "offline" | "auth_expired"
+)
+
+data class SyncSettingsState(
+    val autoRefreshOnReconnect: Boolean = true,
+    val cellularPollIntervalSec: Int = 90, // 30, 90, 180, 0 (manual)
+    val lastAutoRefreshNote: String = ""
 )
 
 data class NetworkUiState(
@@ -174,7 +181,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.6.2",
+    val currentVersion: String = "2.7.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
@@ -210,5 +217,6 @@ enum class ActiveDialog {
     NETWORK_SWITCHER,
     GAC_LOGIN,
     SETUP_WIZARD,
-    GIT_UPDATER
+    GIT_UPDATER,
+    SYSTEM_TOOLS
 }

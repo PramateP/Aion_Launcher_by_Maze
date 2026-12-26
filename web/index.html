@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>AION V Cockpit Launcher — Material Design 3</title>
-  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.6.2" />
-  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.6.2" />
+  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.7.0" />
+  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.7.0" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,7 +31,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/cockpit.css?v=2.6.2" />
+  <link rel="stylesheet" href="css/cockpit.css?v=2.7.0" />
   <script>
     (function () {
       window.__AION_BOOT_ERRORS__ = [];
@@ -88,7 +88,7 @@
 
         <button id="btn-app-updater" type="button" class="top-status-pill version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
           <span class="status-dot primary-dot"></span>
-          <span id="app-version-tag">v2.6.2</span>
+          <span id="app-version-tag">v2.7.0</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
@@ -104,6 +104,11 @@
 
         <button id="btn-floating-assist-toggle" class="hidden" aria-hidden="true">
           <span id="floating-assist-label">ทางลัด</span>
+        </button>
+
+        <button id="btn-system-tools" type="button" class="dock-toggle-pill" title="กู้คืนหน้าโฮม • รีสตาร์ท/บังคับหยุดแอปค้าง • สำรองและกู้คืนค่าตั้งค่า">
+          <span aria-hidden="true">🛠</span>
+          <span>เครื่องมือ</span>
         </button>
 
         <button id="btn-toggle-dock" type="button" class="dock-toggle-pill" title="ซ่อนหรือแสดงแถบทางลัดด้านล่าง">
@@ -231,6 +236,7 @@
             <button type="button" class="veh-status-chip hidden" id="badge-trunk-status">
               <span id="badge-trunk-text">🚙 ฝาท้ายเปิด</span>
             </button>
+            <button type="button" class="veh-status-chip danger hidden" id="btn-gac-reauth">🔑 ยืนยันบัญชีใหม่</button>
           </div>
           <button type="button" id="btn-sync-now" class="veh-sync-pill" title="ซิงค์สถานะรถล่าสุด">
             <span id="veh-sync-dot" class="status-dot offline"></span>
@@ -851,6 +857,26 @@
           </div>
         </div>
 
+        <div class="net-autosync-card">
+          <div class="net-autosync-head">
+            <div>
+              <strong>รีเฟรชข้อมูลรถ &amp; อากาศอัตโนมัติหลังต่อเน็ต</strong>
+              <span id="auto-refresh-last-note">ทริกเกอร์ซิงค์อัตโนมัติเมื่อเน็ตกลับมาหรือฟื้นจากพักเครื่อง</span>
+            </div>
+            <label class="perm-mute-toggle">
+              <input type="checkbox" id="chk-auto-refresh-reconnect" checked />
+              <span>เปิดใช้</span>
+            </label>
+          </div>
+          <div class="cellular-poll-label">โหมดประหยัดดาต้า Cellular (ความถี่ซิงค์ GAC เมื่อใช้ซิม 4G/5G):</div>
+          <div class="cellular-poll-row">
+            <button type="button" class="cellular-poll-chip" data-sec="30">30 วิ</button>
+            <button type="button" class="cellular-poll-chip active" data-sec="90">90 วิ (แนะนำ)</button>
+            <button type="button" class="cellular-poll-chip" data-sec="180">3 นาที</button>
+            <button type="button" class="cellular-poll-chip" data-sec="0">กดซิงค์เอง</button>
+          </div>
+        </div>
+
         <div id="net-env-note" class="net-env-note">
           Android 10+ ไม่อนุญาตให้แอปเปิด-ปิดสวิตช์ Wi-Fi หรือ Mobile Data ของทั้งเครื่องโดยตรง แอปจะสลับเส้นทางข้อมูลเฉพาะของ Launcher และเปิดหน้าตั้งค่าระบบให้เมื่อจำเป็น
         </div>
@@ -981,6 +1007,8 @@
         <div class="action-sheet-btns">
           <button id="btn-action-open-app" class="secondary-action-btn">▶ เปิดใช้งานแอปนี้</button>
           <button id="btn-action-add-quick" class="primary-action-btn">➕ เพิ่มในหน้าแอปด่วน (Quick Apps)</button>
+          <button id="btn-action-restart-app" class="secondary-action-btn">🔄 รีสตาร์ทแอปที่ค้าง</button>
+          <button id="btn-action-forcestop-app" class="secondary-action-btn">⛔ บังคับหยุด (App Info)</button>
           <button id="btn-action-uninstall" class="secondary-action-btn danger-action-btn">🗑️ ถอนการติดตั้งแอปนี้ (Uninstall)</button>
         </div>
       </div>
@@ -1030,7 +1058,7 @@
         <div class="updater-ver-compare-grid">
           <div class="updater-ver-card">
             <span class="updater-ver-label">เวอร์ชันปัจจุบันในเครื่อง</span>
-            <strong id="updater-current-ver" class="updater-ver-num">v2.6.2</strong>
+            <strong id="updater-current-ver" class="updater-ver-num">v2.7.0</strong>
             <span id="updater-env-meta" class="updater-ver-sub">ตรวจสอบสภาพแวดล้อม...</span>
           </div>
           <div class="updater-ver-arrow" aria-hidden="true">→</div>
@@ -1119,6 +1147,41 @@
       </div>
     </div>
 
+    <!-- ==================== SYSTEM TOOLS: HOME/APP RECOVERY & BACKUP/RESTORE MODAL ==================== -->
+    <div id="system-tools-modal" class="modal-backdrop hidden">
+      <div class="modal-window updater-modal-window">
+        <div class="modal-header">
+          <div>
+            <h2>เครื่องมือ: กู้คืนหน้าโฮม • แอปค้าง • สำรองข้อมูล</h2>
+            <p class="modal-sub">กู้คืนหน้าหลัก AION V, รีสตาร์ท/บังคับหยุดแอปที่ค้าง และ Export/Import ค่าตั้งค่า JSON</p>
+          </div>
+          <button id="btn-close-system-tools" type="button" class="close-modal-btn">✕ ปิด</button>
+        </div>
+
+        <div class="tools-section-card">
+          <div class="tools-section-head">
+            <strong>1) กู้คืนหน้าโฮม &amp; จัดการแอปค้าง</strong>
+            <button id="btn-recover-home" type="button" class="primary-action-btn">🏠 กลับหน้าโฮมทันที</button>
+          </div>
+          <span class="tools-note">หมายเหตุ Android: ปุ่ม "เปิดใหม่" ใช้ killBackgroundProcesses + เปิดแอปใหม่ ส่วน "Force Stop" จะพาไปหน้า App Info ของระบบ (บน PC Preview ทำงานแบบ Mock)</span>
+          <div id="recovery-apps-list" class="recovery-apps-list"></div>
+        </div>
+
+        <div class="tools-section-card">
+          <div class="tools-section-head">
+            <strong>2) สำรองและกู้คืนค่าตั้งค่า (Backup &amp; Restore)</strong>
+          </div>
+          <span class="tools-note">รวม Quick Apps, Split-Screen Presets, Trip A/B, ประวัติทริป, การตั้งค่าซิงค์ และธีม (ไม่รวม Token รหัสผ่าน GAC)</span>
+          <div class="backup-actions-row">
+            <button id="btn-backup-export" type="button" class="primary-action-btn">📤 ส่งออกค่าตั้งค่า (Export JSON)</button>
+            <button id="btn-backup-import" type="button" class="secondary-action-btn">📥 นำเข้าไฟล์สำรอง (Import JSON)</button>
+            <input id="input-backup-file" type="file" accept=".json,application/json" class="sr-hidden" />
+          </div>
+          <div id="backup-status-text" class="backup-status-text"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- ==================== HOME / WORK LOCATION SETUP MODAL ==================== -->
     <div id="home-work-modal" class="modal-backdrop hidden">
       <div class="modal-window action-sheet-window">
@@ -1148,6 +1211,6 @@
     <div id="cockpit-toast" class="cockpit-toast hidden"></div>
   </div>
 
-  <script type="module" src="js/app.js?v=2.6.2"></script>
+  <script type="module" src="js/app.js?v=2.7.0"></script>
 </body>
 </html>

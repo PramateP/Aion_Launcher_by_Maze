@@ -1103,7 +1103,7 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '2.6.2';
+    return '2.7.0';
   }
 
   // ==================== Git App Updater (OTA Check, Download & FileProvider Install) ====================
@@ -1948,6 +1948,50 @@ export class AndroidBoxBridge {
       } catch (_) {}
     }
     return false;
+  }
+
+  returnToLauncherHome(onFeedback) {
+    if (this.isNativeApk && typeof window.AionAndroid.goHome === 'function') {
+      try {
+        window.AionAndroid.goHome();
+      } catch (_) {}
+    }
+    if (typeof onFeedback === 'function') {
+      onFeedback(this.isNativeApk ? 'กลับหน้าโฮม AION V Launcher แล้ว' : 'โหมดพรีวิว PC: กลับหน้าโฮม AION V Launcher แล้ว');
+    }
+    return true;
+  }
+
+  restartApp(app, onFeedback) {
+    const pkg = typeof app === 'string' ? app : app?.packageName || '';
+    const name = typeof app === 'string' ? pkg : app?.name || pkg;
+    if (this.isNativeApk && typeof window.AionAndroid.restartApp === 'function') {
+      try {
+        window.AionAndroid.restartApp(pkg);
+      } catch (_) {}
+    }
+    if (typeof onFeedback === 'function') {
+      onFeedback(this.isNativeApk ? `กำลังรีสตาร์ท ${name}...` : `โหมดจำลอง PC: สั่งรีสตาร์ท "${name}" (${pkg}) แล้ว`);
+    }
+    return true;
+  }
+
+  forceStopApp(app, onFeedback) {
+    const pkg = typeof app === 'string' ? app : app?.packageName || '';
+    const name = typeof app === 'string' ? pkg : app?.name || pkg;
+    if (this.isNativeApk && typeof window.AionAndroid.openAppInfo === 'function') {
+      try {
+        window.AionAndroid.openAppInfo(pkg);
+      } catch (_) {}
+    }
+    if (typeof onFeedback === 'function') {
+      onFeedback(
+        this.isNativeApk
+          ? `เปิดหน้า App Info ของ ${name} แล้ว — แตะ Force Stop เพื่อปิดแอปค้าง`
+          : `โหมดจำลอง PC: เปิดหน้า App Info สำหรับบังคับหยุด "${name}" (${pkg})`
+      );
+    }
+    return true;
   }
 
   // ==================== Trip A / Trip B & Archive Persistence ====================

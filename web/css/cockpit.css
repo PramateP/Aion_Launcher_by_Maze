@@ -6513,3 +6513,155 @@ button, input, select {
   border-color: color-mix(in srgb, var(--md-primary) 50%, transparent) !important;
   background: linear-gradient(90deg, color-mix(in srgb, var(--md-primary-container) 18%, var(--md-surface)), color-mix(in srgb, var(--md-primary-container) 7%, var(--md-surface))) !important;
 }
+
+/* ==================== v2.7.0 AUTO-REFRESH, CELLULAR DATA-SAVER, RECOVERY & BACKUP/RESTORE ==================== */
+.top-status-pill.gac-status-pill.expired {
+  background: var(--md-error-container) !important;
+  color: var(--md-error) !important;
+}
+
+.top-status-pill.gac-status-pill.expired .status-dot {
+  background: var(--md-error) !important;
+}
+
+.top-status-pill.gac-status-pill.net-wait {
+  background: var(--md-warning-container) !important;
+  color: var(--md-warning) !important;
+}
+
+.veh-status-chip.danger {
+  background: var(--md-error-container);
+  color: var(--md-error);
+  font-weight: 700;
+}
+
+.net-autosync-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--md-surface-high);
+  border: 1px solid var(--md-outline-variant);
+}
+
+.net-autosync-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.net-autosync-head strong {
+  display: block;
+  font-size: 0.84rem;
+  color: var(--md-on-surface);
+}
+
+.net-autosync-head span {
+  font-size: 0.72rem;
+  color: var(--md-on-surface-variant);
+}
+
+.cellular-poll-label {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+}
+
+.cellular-poll-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.cellular-poll-chip {
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+  color: var(--md-on-surface-variant);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cellular-poll-chip.active {
+  background: var(--md-primary-container);
+  border-color: var(--md-primary);
+  color: var(--md-on-primary-container);
+  font-weight: 700;
+}
+
+.tools-section-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 14px;
+  background: var(--md-surface-high);
+  border: 1px solid var(--md-outline-variant);
+}
+
+.tools-section-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tools-note {
+  font-size: 0.72rem;
+  color: var(--md-outline);
+}
+
+.recovery-apps-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.recovery-app-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: var(--md-surface-lowest);
+  border: 1px solid var(--md-outline-variant);
+}
+
+.recovery-app-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.recovery-app-meta strong {
+  font-size: 0.78rem;
+  color: var(--md-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.recovery-app-meta span {
+  font-size: 0.65rem;
+  color: var(--md-outline);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.backup-actions-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.backup-status-text {
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--md-primary);
+}

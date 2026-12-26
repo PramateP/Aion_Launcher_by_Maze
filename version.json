@@ -1,7 +1,7 @@
 {
-  "versionName": "2.6.2",
-  "versionCode": 21,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.6.2.apk",
+  "versionName": "2.7.0",
+  "versionCode": 22,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.7.0.apk",
   "publishedAt": "2026-12-27",
-  "releaseNotes": "- เปลี่ยน App Icon ใหม่เป็น Adaptive Icon + ชุด Mipmap ครบ 5 ความละเอียด (mdpi–xxxhdpi) พร้อม safe inset 66/108 ไม่โดนครอปขอบบน Android AI Box\n- เพิ่มสคริปต์ tools/generate-android-icons.ps1 และอัปเดต favicon / PWA icon (web/assets/icon-512.png)"
+  "releaseNotes": "- Auto-Refresh หลังต่อเน็ต/ฟื้นจากพักเครื่อง (เปิด-ปิดได้) และโหมดประหยัดดาต้า Cellular (ปรับความถี่ซิงค์ GAC 30 วิ / 90 วิ / 3 นาที / กดเอง)\n- ปุ่มกู้คืนหน้าโฮม & จัดการแอปค้าง (รีสตาร์ทผ่าน killBackgroundProcesses และลัดเปิด App Info เพื่อ Force Stop) ทั้งในเมนูเครื่องมือและกดค้างใน App Drawer\n- แยกสถานะเซสชัน GAC Cloud ชัดเจน 4 แบบ (Connected / รอเน็ต / ยืนยันบัญชีใหม่ / Demo) พร้อมปุ่มลัดเปิดหน้า Login ทันทีเมื่อหมดอายุ\n- สำรองและกู้คืนค่าตั้งค่า Backup & Restore (Export / Import JSON และ Clipboard สำหรับ Quick Apps, Split Presets, Trip A/B, ประวัติทริป และตั้งค่าซิงค์)"
 }

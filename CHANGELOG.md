@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.7.0] - 2026-12-27
+
+### Added (Auto-Refresh & Cellular Data-Saver, Home/App Recovery, GAC Session States & Backup/Restore)
+- **Auto-Refresh หลังต่อเน็ต & โหมดประหยัดดาต้า Cellular (`CockpitViewModel.kt`, `CockpitModels.kt`, `CockpitDialogs.kt`, `web/`)**:
+  - ทริกเกอร์ซิงค์ข้อมูลรถ (GAC Cloud) และสภาพอากาศอัตโนมัติเมื่อเครือข่ายกลับมาเชื่อมต่อหรือฟื้นจากพักเครื่อง (debounce `10–20` วินาที, เปิด/ปิดได้)
+  - เพิ่มตัวเลือกปรับความถี่การซิงค์ GAC เมื่ออยู่บนเครือข่าย Cellular (`30 วิ`, `90 วิ (แนะนำ)`, `3 นาที`, `กดซิงค์เอง`) ในหน้าต่างเครือข่าย
+- **ปุ่มกู้คืนหน้าโฮม & จัดการแอปค้าง (`AndroidManifest.xml`, `CockpitViewModel.kt`, `CockpitDialogs.kt`, `web/`)**:
+  - เพิ่มสิทธิ์ `KILL_BACKGROUND_PROCESSES` และหน้าต่าง **`🛠 เครื่องมือ`** (`ActiveDialog.SYSTEM_TOOLS` / `#system-tools-modal`) พร้อมปุ่ม **`🏠 กลับหน้าโฮมทันที`**
+  - เพิ่มปุ่ม **`🔄 รีสตาร์ท`** (`killBackgroundProcesses` + เปิดแอปใหม่ด้วย `FLAG_ACTIVITY_CLEAR_TASK`) และ **`⛔ Force Stop`** (เปิดหน้า App Info ของระบบ) ทั้งในเมนูเครื่องมือและเมนูเมื่อกดค้างแอปใน App Drawer
+- **สถานะเซสชัน GAC Cloud ชัดเจน 4 แบบ (`CockpitScreen.kt`, `RightVehicleColumn.kt`, `CockpitViewModel.kt`, `web/`)**:
+  - แยกชัดระหว่าง **`GAC Cloud` (เชื่อมต่อสำเร็จ)**, **`GAC (รอเน็ต)` (ไม่มีเน็ต/ชั่วคราว)**, **`GAC ยืนยันใหม่!` (เซสชันหมดอายุ — สีแดงพร้อมปุ่มลัด `🔑 ยืนยันบัญชีใหม่`)** และ **`GAC (Demo)`**
+- **สำรองและกู้คืนค่าตั้งค่า (`Backup & Restore`) (`CockpitViewModel.kt`, `CockpitDialogs.kt`, `web/`)**:
+  - ส่งออก (`Export`) และนำเข้า (`Import`) ไฟล์ `AION_V_Launcher_Backup.json` (บันทึกใน `Documents`/`Downloads` + Clipboard บน Android และดาวน์โหลด/อัปโหลดไฟล์บน Web) ครอบคลุม **Quick Apps, Split-Screen Presets, Trip A/B, ประวัติทริป, การตั้งค่าซิงค์ และธีม** (ไม่รวม Token รหัสผ่าน GAC)
+
+---
+
 ## [2.6.2] - 2026-12-27
 
 ### Changed & Added (New AION Launcher Adaptive App Icon & Multi-Density Mipmap Set)

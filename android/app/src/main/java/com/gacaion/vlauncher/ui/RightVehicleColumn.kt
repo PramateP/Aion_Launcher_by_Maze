@@ -59,7 +59,8 @@ fun RightVehicleColumn(
     onResetTrip: (String) -> Unit,
     onSaveTrip: (String) -> Unit,
     onOpenTripHistory: () -> Unit,
-    onSyncNow: () -> Unit
+    onSyncNow: () -> Unit,
+    onOpenGacLogin: () -> Unit
 ) {
     val p = LocalCockpitPalette.current
 
@@ -83,7 +84,8 @@ fun RightVehicleColumn(
                     VehicleHeaderStrip(
                         vehicle = vehicle,
                         p = p,
-                        onSyncNow = onSyncNow
+                        onSyncNow = onSyncNow,
+                        onOpenGacLogin = onOpenGacLogin
                     )
 
                     // Main 2-Pane Zero-Scroll Grid
@@ -154,7 +156,8 @@ fun RightVehicleColumn(
                     VehicleHeaderStrip(
                         vehicle = vehicle,
                         p = p,
-                        onSyncNow = onSyncNow
+                        onSyncNow = onSyncNow,
+                        onOpenGacLogin = onOpenGacLogin
                     )
                     ChassisTpmsBlueprintCard(
                         modifier = Modifier
@@ -201,7 +204,8 @@ fun RightVehicleColumn(
 private fun VehicleHeaderStrip(
     vehicle: VehicleState,
     p: CockpitPalette,
-    onSyncNow: () -> Unit
+    onSyncNow: () -> Unit,
+    onOpenGacLogin: () -> Unit
 ) {
     Row(
         modifier = Modifier
@@ -258,6 +262,23 @@ private fun VehicleHeaderStrip(
             } else if (vehicle.pluggedIn) {
                 StatusChip("🔌 เสียบสาย", warn = false, p = p)
             }
+            if (vehicle.gacSessionState == "auth_expired") {
+                Text(
+                    text = "🔑 ยืนยันบัญชีใหม่",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = p.error,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(p.errorContainer)
+                        .clickable { onOpenGacLogin() }
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                )
+            } else if (vehicle.gacSessionState == "offline") {
+                StatusChip("📡 รอเน็ต", warn = true, p = p)
+            }
         }
 
         // Cloud Sync Pill (GPS Speed moved prominently inside BatteryPackCard)
@@ -276,7 +297,13 @@ private fun VehicleHeaderStrip(
                 modifier = Modifier
                     .size(7.dp)
                     .clip(CircleShape)
-                    .background(if (vehicle.isCloudConnected) p.success else p.warning)
+                    .background(
+                        when (vehicle.gacSessionState) {
+                            "connected" -> p.success
+                            "auth_expired" -> p.error
+                            else -> p.warning
+                        }
+                    )
             )
             Text(
                 vehicle.lastSyncText,
