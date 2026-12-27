@@ -1400,10 +1400,15 @@ function renderVehicleTelemetry(state, conn) {
   }
   const batModeEl = document.getElementById('battery-mode-label');
   if (batModeEl) {
+    const socNum = Number(state.soc) || 0;
     batModeEl.textContent = state.isCharging
-      ? `⚡ ${state.chargePowerKw.toFixed(1)} kW`
-      : 'SoC';
-    batModeEl.style.color = state.isCharging ? 'var(--md-success)' : '';
+      ? `⚡ ชาร์จ ${state.chargePowerKw.toFixed(1)} kW`
+      : socNum >= 35
+      ? '🟢 พร้อมวิ่ง'
+      : socNum >= 20
+      ? '🟡 ควรชาร์จ'
+      : '🔴 แบตต่ำ!';
+    batModeEl.style.color = state.isCharging || socNum >= 35 ? 'var(--md-success)' : socNum >= 20 ? 'var(--md-warning)' : 'var(--md-error)';
   }
 
   if (conn.lastSync) {
@@ -1414,20 +1419,32 @@ function renderVehicleTelemetry(state, conn) {
     if (rsync) rsync.textContent = `อัปเดตข้อมูลรถล่าสุด: ${t} • ${conn.mode === 'demo' ? 'Demo' : 'GAC Cloud'}`;
   }
 
-  // 4 Sub-Metrics (clean numbers beside unit <small> tags)
+  // 4 Sub-Metrics (clean numbers + user-friendly Thai hints)
+  const consNum = Number(state.consumptionKwh100 || 14.2);
+  const kmPerUnit = 100 / Math.max(1, consNum);
   const odoEl = document.getElementById('hud-odometer');
   if (odoEl) odoEl.textContent = state.odometerKm.toLocaleString();
   const consEl = document.getElementById('hud-consumption');
-  if (consEl) consEl.textContent = Number(state.consumptionKwh100 || 14.2).toFixed(1);
+  if (consEl) consEl.textContent = consNum.toFixed(1);
+  const consHintEl = document.getElementById('hud-cons-hint');
+  if (consHintEl) consHintEl.textContent = `${getEfficiencyBadgeInfo(consNum).text} • ~${kmPerUnit.toFixed(1)} กม./หน่วย`;
   const cabEl = document.getElementById('hud-cabin-temp');
   if (cabEl) cabEl.textContent = state.hvac.cabinTempC.toFixed(1);
+  const cabHintEl = document.getElementById('hud-cabin-hint');
+  if (cabHintEl) cabHintEl.textContent = getCabinFeelText(state.hvac.cabinTempC);
   const outsideEl = document.getElementById('hud-outside-temp');
-  if (outsideEl) {
-    if (state.hvac && typeof state.hvac.outsideTempC === 'number') {
-      outsideEl.textContent = `${Math.round(state.hvac.outsideTempC)}`;
-    } else if (typeof latestOutsideTempC === 'number') {
-      outsideEl.textContent = `${Math.round(latestOutsideTempC)}`;
-    }
+  const outsideVal =
+    state.hvac && typeof state.hvac.outsideTempC === 'number'
+      ? state.hvac.outsideTempC
+      : typeof latestOutsideTempC === 'number'
+      ? latestOutsideTempC
+      : null;
+  if (outsideEl && outsideVal !== null) {
+    outsideEl.textContent = `${Math.round(outsideVal)}`;
+  }
+  const outsideHintEl = document.getElementById('hud-outside-hint');
+  if (outsideHintEl && outsideVal !== null) {
+    outsideHintEl.textContent = getOutsideFeelText(outsideVal);
   }
 
   // Battery Circular SoC Ring & Inline Stats
@@ -1477,19 +1494,19 @@ function renderVehicleTelemetry(state, conn) {
     if (svgBatBorder) svgBatBorder.setAttribute('stroke', `rgba(${batHex},0.90)`);
   }
 
-  // Status Chips (match Compose concise chips)
+  // Status Chips (friendly Thai labels)
   const anyDoorOpen = state.doors.fl || state.doors.fr || state.doors.rl || state.doors.rr;
   const lockBtn = document.getElementById('badge-lock-status');
   if (lockBtn) lockBtn.classList.toggle('warn', anyDoorOpen || !state.isLocked);
   const lockText = document.getElementById('badge-lock-text');
   if (lockText) {
-    lockText.textContent = anyDoorOpen ? '🔓 ประตูเปิด' : state.isLocked ? '🔒 ล็อก' : '🔓 ปลดล็อก';
+    lockText.textContent = anyDoorOpen ? '🚪 ประตูเปิด!' : state.isLocked ? '🔒 รถล็อกอยู่' : '🔓 ยังไม่ล็อก';
   }
 
   const acBtn = document.getElementById('badge-ac-status');
   if (acBtn) acBtn.classList.toggle('hidden', !state.hvac.acOn);
   const acText = document.getElementById('badge-ac-text');
-  if (acText) acText.textContent = state.hvac.acOn ? '❄️ แอร์เปิด' : 'แอร์ปิด';
+  if (acText) acText.textContent = state.hvac.acOn ? '❄️ แอร์เย็น' : 'แอร์ปิด';
 
   const trunkBtn = document.getElementById('badge-trunk-status');
   if (trunkBtn) trunkBtn.classList.toggle('hidden', !state.doors.trunk);
@@ -1498,8 +1515,8 @@ function renderVehicleTelemetry(state, conn) {
   const chargeText = document.getElementById('badge-charge-text');
   if (chargeText) {
     chargeText.textContent = state.isCharging
-      ? `⚡ ชาร์จ ${state.chargePowerKw.toFixed(1)} kW`
-      : '🔌 เสียบสาย';
+      ? `⚡ กำลังชาร์จ ${state.chargePowerKw.toFixed(1)} kW`
+      : '🔌 เสียบสายชาร์จ';
   }
 
   // SVG Door Accent Bars, Trunk Bar & Charge Port Dot
@@ -1536,17 +1553,24 @@ function renderVehicleTelemetry(state, conn) {
     const tire = state.tpms[pos];
     const formatted = gac.formatPressure(tire.psi);
     const valEl = document.getElementById(`tpms-${pos}-val`);
+    const healthEl = document.getElementById(`tpms-${pos}-health`);
     const tempEl = document.getElementById(`tpms-${pos}-temp`);
     const cardEl = document.getElementById(`tpms-card-${pos}`);
     const wheelEl = document.getElementById(`svg-wheel-${pos}`);
     if (valEl) valEl.textContent = formatted;
     if (tempEl) tempEl.textContent = `${tire.tempC}°C`;
-    const alert = tire.psi < 31.0 || tire.tempC >= 60;
+    const healthText = getTireHealthText(tire.psi, tire.tempC);
+    if (healthEl) healthEl.textContent = healthText;
+    const alert = tire.psi < 31.0 || tire.psi > 42.0 || tire.tempC >= 60;
     if (cardEl) cardEl.classList.toggle('warn', alert);
     if (wheelEl) wheelEl.setAttribute('fill', alert ? '#FFB74D' : '#5EE094');
   }
   const tpmsBtn = document.getElementById('btn-tpms-unit');
-  if (tpmsBtn) tpmsBtn.textContent = `${unit} • สลับหน่วย`;
+  if (tpmsBtn) tpmsBtn.textContent = `🔄 หน่วย: ${unit}`;
+
+  if (typeof reconcileWebTripWithSoc === 'function' && conn && conn.mode !== 'demo') {
+    reconcileWebTripWithSoc(Number(state.soc), Boolean(state.isCharging));
+  }
 }
 
 const persistedVehicleColor = androidBridge.loadVehicleColor();
@@ -1599,15 +1623,93 @@ function persistTripData(force = false) {
   androidBridge.saveTripData(tripData);
 }
 
+const AION_V_BATTERY_KWH = 75.3;
+
+function getEfficiencyBadgeInfo(kwh100) {
+  if (!kwh100 || kwh100 <= 0) return { text: '🌱 เริ่มทริป', cls: 'idle' };
+  if (kwh100 <= 14.5) return { text: '🌿 ประหยัด', cls: '' };
+  if (kwh100 <= 18.0) return { text: '👍 ปกติ', cls: 'normal' };
+  return { text: '🔥 กินไฟสูง', cls: 'high' };
+}
+
+function getCabinFeelText(tempC) {
+  if (tempC <= 23.0) return '🧊 เย็นฉ่ำ';
+  if (tempC <= 26.0) return '😊 เย็นสบาย';
+  return '🌤️ อุ่น';
+}
+
+function getOutsideFeelText(tempC) {
+  if (tempC >= 34.0) return '🔥 อากาศร้อน';
+  if (tempC >= 29.0) return '☀️ อบอุ่น';
+  return '🍃 เย็นสบาย';
+}
+
+function getTireHealthText(psi, tempC) {
+  if (tempC >= 60) return '🔥 ยางร้อน!';
+  if (psi < 31.0) return '⚠️ ลมอ่อน!';
+  if (psi > 42.0) return '⚠️ ลมแข็ง';
+  return '✅ ปกติ';
+}
+
+function getSlotEnergyMetrics(slot) {
+  const dist = Number(slot?.distanceKm || 0);
+  const kwh = Number(slot?.usedEnergyKwh || 0) > 0.001
+    ? Number(slot.usedEnergyKwh)
+    : (dist * 14.2) / 100;
+  const soc = Number(slot?.usedSocPct || 0) > 0.001
+    ? Number(slot.usedSocPct)
+    : (kwh / AION_V_BATTERY_KWH) * 100;
+  const kwh100 = dist >= 0.1 && kwh > 0.001 ? Math.min(60, Math.max(5, (kwh / dist) * 100)) : 0;
+  const kmPerKwh = dist >= 0.1 && kwh > 0.005 ? Math.min(20, Math.max(1, dist / kwh)) : 0;
+  return { dist, kwh, soc, kwh100, kmPerKwh };
+}
+
+function reconcileWebTripWithSoc(newSoc, isCharging) {
+  if (!Number.isFinite(newSoc) || newSoc <= 0 || !tripData) return;
+  let changed = false;
+  ['tripA', 'tripB'].forEach((k) => {
+    const slot = tripData[k];
+    if (!slot) return;
+    const prev = Number(slot.lastObservedSocPct);
+    if (!Number.isFinite(prev) || prev < 0) {
+      slot.lastObservedSocPct = newSoc;
+      changed = true;
+    } else if (!isCharging && newSoc < prev) {
+      const drop = prev - newSoc;
+      if (drop >= 0.1 && drop <= 25.0) {
+        const extraKwh = (drop / 100) * AION_V_BATTERY_KWH;
+        const cur = getSlotEnergyMetrics(slot);
+        slot.usedSocPct = Number((cur.soc + drop).toFixed(2));
+        slot.usedEnergyKwh = Number((cur.kwh + extraKwh).toFixed(2));
+      }
+      slot.lastObservedSocPct = newSoc;
+      changed = true;
+    } else if (newSoc > prev) {
+      slot.lastObservedSocPct = newSoc;
+      changed = true;
+    }
+  });
+  if (changed) {
+    persistTripData(false);
+    renderTripUI();
+  }
+}
+
 function accumulateTripSample(deltaKm, currentKmh, deltaSec, forceSave = false) {
   const safeKm = Math.max(0, Number(deltaKm) || 0);
   const safeKmh = Math.max(0, Math.round(Number(currentKmh) || 0));
   const safeSec = Math.max(0, Number(deltaSec) || 0);
+  const rate = Math.min(45, Math.max(5, Number(gac?.state?.consumptionKwh100) || 14.2));
+  const deltaKwh = safeKm * (rate / 100);
+  const deltaSoc = (deltaKwh / AION_V_BATTERY_KWH) * 100;
 
   ['tripA', 'tripB'].forEach((slotKey) => {
     const slot = tripData[slotKey];
     if (!slot) return;
-    slot.distanceKm = Number((Number(slot.distanceKm || 0) + safeKm).toFixed(2));
+    const cur = getSlotEnergyMetrics(slot);
+    slot.distanceKm = Number((cur.dist + safeKm).toFixed(2));
+    slot.usedEnergyKwh = Number((cur.kwh + deltaKwh).toFixed(3));
+    slot.usedSocPct = Number((cur.soc + deltaSoc).toFixed(3));
     if (safeKmh > (Number(slot.maxSpeedKmh) || 0)) {
       slot.maxSpeedKmh = safeKmh;
     }
@@ -1627,16 +1729,32 @@ function renderTripUI() {
   const b = tripData.tripB || { distanceKm: 0, maxSpeedKmh: 0, driveSec: 0 };
   const hist = Array.isArray(tripData.history) ? tripData.history : [];
 
-  const aDistEl = document.getElementById('trip-a-dist');
-  const aMetaEl = document.getElementById('trip-a-meta');
-  const bDistEl = document.getElementById('trip-b-dist');
-  const bMetaEl = document.getElementById('trip-b-meta');
-  const histCountEl = document.getElementById('trip-history-count');
+  const applyTripCard = (prefix, slot) => {
+    const m = getSlotEnergyMetrics(slot);
+    const badge = getEfficiencyBadgeInfo(m.kwh100);
+    const distEl = document.getElementById(`${prefix}-dist`);
+    const metaEl = document.getElementById(`${prefix}-meta`);
+    const energyEl = document.getElementById(`${prefix}-energy`);
+    const rateEl = document.getElementById(`${prefix}-rate`);
+    const badgeEl = document.getElementById(`${prefix}-eff-badge`);
+    if (distEl) distEl.textContent = m.dist.toFixed(1);
+    if (metaEl) metaEl.textContent = `⏱ ${formatDriveTime(slot.driveSec)} • 🚀 ${Math.round(slot.maxSpeedKmh || 0)}`;
+    if (energyEl) energyEl.textContent = `🔋 ใช้แบต ${m.soc.toFixed(1)}%  •  ⚡ ${m.kwh.toFixed(1)} kWh`;
+    if (rateEl) {
+      rateEl.textContent = m.dist >= 0.1
+        ? `📊 กินไฟ ${m.kmPerKwh.toFixed(1)} กม./kWh (${m.kwh100.toFixed(1)} kWh/100)`
+        : '🌱 พร้อมคำนวณการใช้ไฟเมื่อรถเริ่มวิ่ง';
+    }
+    if (badgeEl) {
+      badgeEl.textContent = badge.text;
+      badgeEl.className = `trip-eff-chip${badge.cls ? ' ' + badge.cls : ''}`;
+    }
+  };
 
-  if (aDistEl) aDistEl.textContent = Number(a.distanceKm || 0).toFixed(1);
-  if (aMetaEl) aMetaEl.textContent = `⏱ ${formatDriveTime(a.driveSec)}  •  Max ${Math.round(a.maxSpeedKmh || 0)} กม./ชม.`;
-  if (bDistEl) bDistEl.textContent = Number(b.distanceKm || 0).toFixed(1);
-  if (bMetaEl) bMetaEl.textContent = `⏱ ${formatDriveTime(b.driveSec)}  •  Max ${Math.round(b.maxSpeedKmh || 0)} กม./ชม.`;
+  applyTripCard('trip-a', a);
+  applyTripCard('trip-b', b);
+
+  const histCountEl = document.getElementById('trip-history-count');
   if (histCountEl) histCountEl.textContent = String(hist.length);
 
   const statDist = document.getElementById('trip-dist-val');
@@ -1650,6 +1768,9 @@ function resetTripSlot(slotKey, label) {
     distanceKm: 0,
     maxSpeedKmh: 0,
     driveSec: 0,
+    usedSocPct: 0,
+    usedEnergyKwh: 0,
+    lastObservedSocPct: Number(gac?.state?.soc ?? -1),
     startedAt: new Date().toISOString(),
   };
   if (slotKey === 'tripA') {
@@ -1658,18 +1779,22 @@ function resetTripSlot(slotKey, label) {
   }
   persistTripData(true);
   renderTripUI();
-  showToast(`รีเซ็ตระยะทาง ${label} เป็น 0.0 km แล้ว`);
+  showToast(`รีเซ็ต${label} เป็น 0.0 กม. / 0.0% แล้ว`);
 }
 
 function saveTripSlotToArchive(slotKey, label) {
   const slot = tripData[slotKey] || { distanceKm: 0, maxSpeedKmh: 0, driveSec: 0 };
+  const m = getSlotEnergyMetrics(slot);
   if (!Array.isArray(tripData.history)) tripData.history = [];
   const entry = {
     id: `hist_${Date.now()}_${slotKey}`,
     label,
-    distanceKm: Number(Number(slot.distanceKm || 0).toFixed(1)),
+    distanceKm: Number(m.dist.toFixed(1)),
     maxSpeedKmh: Math.round(slot.maxSpeedKmh || 0),
     driveSec: Math.round(slot.driveSec || 0),
+    usedSocPct: Number(m.soc.toFixed(1)),
+    usedEnergyKwh: Number(m.kwh.toFixed(1)),
+    consumptionKwh100: Number((m.kwh100 || gac?.state?.consumptionKwh100 || 14.2).toFixed(1)),
     savedAt: new Date().toISOString(),
   };
   tripData.history.unshift(entry);
@@ -1678,7 +1803,7 @@ function saveTripSlotToArchive(slotKey, label) {
   }
   persistTripData(true);
   renderTripUI();
-  showToast(`บันทึก ${label} (${entry.distanceKm.toFixed(1)} km) ลงประวัติถาวรแล้ว`);
+  showToast(`บันทึก${label} (${entry.distanceKm.toFixed(1)} กม. • ⚡ ${entry.usedEnergyKwh.toFixed(1)} kWh / ${entry.usedSocPct.toFixed(1)}%) แล้ว`);
 }
 
 function renderTripHistoryModal() {
@@ -1687,7 +1812,7 @@ function renderTripHistoryModal() {
   const hist = Array.isArray(tripData.history) ? tripData.history : [];
   if (hist.length === 0) {
     listEl.innerHTML =
-      '<div class="trip-history-empty">ยังไม่มีประวัติทริปที่บันทึก — กดปุ่ม "บันทึก" บนการ์ด Trip A หรือ Trip B เพื่อเก็บสถิติระยะทาง</div>';
+      '<div class="trip-history-empty">ยังไม่มีประวัติทริปที่บันทึก — กดปุ่ม "💾 บันทึก" บนการ์ดทริป A หรือทริป B เพื่อเก็บสถิติระยะทางและการใช้ไฟ</div>';
     return;
   }
 
@@ -1701,13 +1826,19 @@ function renderTripHistoryModal() {
         hour: '2-digit',
         minute: '2-digit',
       });
+      const dist = Number(item.distanceKm || 0);
+      const cons = Number(item.consumptionKwh100 || 14.2);
+      const kwh = Number(item.usedEnergyKwh || (dist * cons) / 100);
+      const soc = Number(item.usedSocPct || (kwh / AION_V_BATTERY_KWH) * 100);
+      const kmPerKwh = kwh > 0.005 ? dist / kwh : 0;
+      const badge = getEfficiencyBadgeInfo(cons);
       return `
         <div class="trip-history-row">
           <div class="trip-history-main">
-            <span class="trip-badge-tag">${item.label || 'Trip'}</span>
+            <span class="trip-badge-tag">🛣️ ${item.label || 'ทริป'}</span>
             <div>
-              <strong>${Number(item.distanceKm || 0).toFixed(1)} km</strong>
-              <span>เวลาขับขี่ ${formatDriveTime(item.driveSec)} • ความเร็วสูงสุด ${Math.round(item.maxSpeedKmh || 0)} km/h</span>
+              <strong>${dist.toFixed(1)} กม. (${badge.text})</strong>
+              <span>🔋 ใช้แบต ${soc.toFixed(1)}% (⚡ ${kwh.toFixed(1)} kWh) • 📊 กินไฟ ${kmPerKwh.toFixed(1)} กม./kWh • ⏱ ${formatDriveTime(item.driveSec)}</span>
             </div>
           </div>
           <span class="trip-history-date">${dateStr}</span>
@@ -1717,10 +1848,10 @@ function renderTripHistoryModal() {
     .join('');
 }
 
-document.getElementById('btn-trip-a-reset').addEventListener('click', () => resetTripSlot('tripA', 'Trip A'));
-document.getElementById('btn-trip-a-save').addEventListener('click', () => saveTripSlotToArchive('tripA', 'Trip A'));
-document.getElementById('btn-trip-b-reset').addEventListener('click', () => resetTripSlot('tripB', 'Trip B'));
-document.getElementById('btn-trip-b-save').addEventListener('click', () => saveTripSlotToArchive('tripB', 'Trip B'));
+document.getElementById('btn-trip-a-reset').addEventListener('click', () => resetTripSlot('tripA', 'ทริป A'));
+document.getElementById('btn-trip-a-save').addEventListener('click', () => saveTripSlotToArchive('tripA', 'ทริป A'));
+document.getElementById('btn-trip-b-reset').addEventListener('click', () => resetTripSlot('tripB', 'ทริป B'));
+document.getElementById('btn-trip-b-save').addEventListener('click', () => saveTripSlotToArchive('tripB', 'ทริป B'));
 
 document.getElementById('btn-trip-history').addEventListener('click', () => {
   renderTripHistoryModal();
@@ -1740,10 +1871,10 @@ document.getElementById('btn-clear-trip-history').addEventListener('click', () =
 renderTripUI();
 
 function headingToCompass(deg) {
-  const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+  const dirs = ['เหนือ N', 'ตอ.เหนือ NE', 'ตะวันออก E', 'ตอ.ใต้ SE', 'ใต้ S', 'ตต.ใต้ SW', 'ตะวันตก W', 'ตต.เหนือ NW'];
   const norm = ((deg % 360) + 360) % 360;
   const idx = Math.round(norm / 45) % 8;
-  return `🧭 ${dirs[idx]}`;
+  return `🧭 ทิศ${dirs[idx]}`;
 }
 
 function updateSpeedometerUI(kmh, heading = 0, powerKw = 0) {

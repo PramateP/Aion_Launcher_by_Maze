@@ -283,15 +283,15 @@ fun GacVehicleSplitScreen(
                                 )
                                 StatusChip(
                                     label = when {
-                                        vehicle.anyDoorOpen -> "🔓 เปิด"
-                                        vehicle.isLocked -> "🔒 ล็อก"
-                                        else -> "🔓 ปลดล็อก"
+                                        vehicle.anyDoorOpen -> "🚪 เปิด!"
+                                        vehicle.isLocked -> "🔒 ล็อกอยู่"
+                                        else -> "🔓 ไม่ล็อก"
                                     },
                                     warn = vehicle.anyDoorOpen || !vehicle.isLocked,
                                     p = p
                                 )
                                 if (vehicle.acOn) {
-                                    StatusChip("❄️ แอร์", warn = false, p = p)
+                                    StatusChip("❄️ แอร์เย็น", warn = false, p = p)
                                 }
                                 if (vehicle.isCharging) {
                                     StatusChip("⚡ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)} kW", warn = false, p = p)
@@ -338,7 +338,7 @@ fun GacVehicleSplitScreen(
 
                         // Row 2: Compact Twin Gauges (SoC Ring + Analog-Digital Speedometer)
                         SplitTwinGaugesRow(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(170.dp) else Modifier.fillMaxWidth().weight(0.35f),
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(166.dp) else Modifier.fillMaxWidth().weight(0.34f),
                             vehicle = vehicle,
                             speedKmh = gps.speedKmh,
                             headingDeg = gps.headingDeg,
@@ -347,7 +347,7 @@ fun GacVehicleSplitScreen(
 
                         // Row 3: Compact Structural Blueprint + 4-Wheel TPMS
                         SplitBlueprintTpmsCard(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(185.dp) else Modifier.fillMaxWidth().weight(0.37f),
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(180.dp) else Modifier.fillMaxWidth().weight(0.35f),
                             vehicle = vehicle,
                             p = p,
                             onCycleTpmsUnit = controller::cycleTpmsUnit
@@ -355,14 +355,14 @@ fun GacVehicleSplitScreen(
 
                         // Row 4: 4 Sub-Metrics Strip
                         FourSubMetricsRow(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(56.dp) else Modifier.fillMaxWidth().weight(0.12f),
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(60.dp) else Modifier.fillMaxWidth().weight(0.12f),
                             vehicle = vehicle,
                             p = p
                         )
 
                         // Row 5: Compact Trip A / Trip B Row
                         SplitTripPairRow(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(84.dp) else Modifier.fillMaxWidth().weight(0.16f),
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(104.dp) else Modifier.fillMaxWidth().weight(0.19f),
                             tripA = tripA,
                             tripB = tripB,
                             tripHistoryCount = tripHistory.size,
@@ -436,12 +436,21 @@ private fun SplitTwinGaugesRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("แบตเตอรี่", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = p.textMuted, maxLines = 1)
+                Text("🔋 แบตเตอรี่", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = p.textMuted, maxLines = 1)
                 Text(
-                    if (vehicle.isCharging) "⚡ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)}kW" else "SoC",
-                    fontSize = 10.sp,
+                    when {
+                        vehicle.isCharging -> "⚡ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)}kW"
+                        vehicle.socPct >= 35.0 -> "🟢 พร้อมวิ่ง"
+                        vehicle.socPct >= 20.0 -> "🟡 ควรชาร์จ"
+                        else -> "🔴 แบตต่ำ!"
+                    },
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (vehicle.isCharging) p.success else p.primary,
+                    color = when {
+                        vehicle.isCharging || vehicle.socPct >= 35.0 -> p.success
+                        vehicle.socPct >= 20.0 -> p.warning
+                        else -> p.error
+                    },
                     style = SplitTabNum,
                     maxLines = 1
                 )
@@ -498,12 +507,13 @@ private fun SplitTwinGaugesRow(
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("${vehicle.rangeKm}", fontSize = 19.sp, lineHeight = 20.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, style = SplitTabNum)
-                    Text("กม.", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, modifier = Modifier.padding(bottom = 1.dp))
+                    Text("วิ่งได้", fontSize = 10.sp, color = p.textSecondary, modifier = Modifier.padding(bottom = 1.dp))
+                    Text("${vehicle.rangeKm}", fontSize = 18.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, style = SplitTabNum)
+                    Text("กม.", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, modifier = Modifier.padding(bottom = 1.dp))
                 }
                 Text(
-                    "🌡${String.format(Locale.US, "%.0f", vehicle.batteryTempC)}° • HV${String.format(Locale.US, "%.0f", vehicle.hvVoltage)}V • 12V ${String.format(Locale.US, "%.1f", vehicle.aux12v)}",
-                    fontSize = 9.sp,
+                    "🌡️${String.format(Locale.US, "%.0f", vehicle.batteryTempC)}° • ⚡${String.format(Locale.US, "%.0f", vehicle.hvVoltage)}V • 🔋${String.format(Locale.US, "%.1f", vehicle.aux12v)}V",
+                    fontSize = 8.8.sp,
                     color = p.textSecondary,
                     style = SplitTabNum,
                     maxLines = 1,
@@ -528,8 +538,8 @@ private fun SplitTwinGaugesRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("ความเร็ว GPS", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = p.textMuted, maxLines = 1)
-                Text("🧭 ${headingShort(headingDeg)}", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = p.primary, maxLines = 1)
+                Text("🚀 ความเร็วรถ", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = p.textMuted, maxLines = 1)
+                Text("🧭 ${headingFriendlyThai(headingDeg)}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = p.primary, maxLines = 1)
             }
             AnalogDigitalSpeedometerGauge(
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -561,9 +571,9 @@ private fun SplitBlueprintTpmsCard(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("ผังโครงสร้างรถ & TPMS", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1)
+            Text("🚗 ตัวรถ & ลมยาง 4 ล้อ", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1)
             Text(
-                "${vehicle.tpmsUnit} • สลับ",
+                "🔄 ${vehicle.tpmsUnit}",
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.primary,
@@ -582,8 +592,8 @@ private fun SplitBlueprintTpmsCard(
                 modifier = Modifier.weight(1f).fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically)
             ) {
-                SplitTpmsPod("FL หน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
-                SplitTpmsPod("RL หลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
+                SplitTpmsPod("🛞 หน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
+                SplitTpmsPod("🛞 หลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
             }
             Box(
                 modifier = Modifier.weight(0.95f).fillMaxHeight(),
@@ -600,8 +610,8 @@ private fun SplitBlueprintTpmsCard(
                 verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.End
             ) {
-                SplitTpmsPod("FR หน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)
-                SplitTpmsPod("RR หลังขวา", vehicle.rr, vehicle.tpmsUnit, p, alignEnd = true)
+                SplitTpmsPod("🛞 หน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)
+                SplitTpmsPod("🛞 หลังขวา", vehicle.rr, vehicle.tpmsUnit, p, alignEnd = true)
             }
         }
     }
@@ -615,9 +625,8 @@ private fun SplitTpmsPod(
     p: CockpitPalette,
     alignEnd: Boolean
 ) {
-    val isLow = tire.psi < 31.0
-    val isHot = tire.tempC >= 60
-    val accent = if (isLow || isHot) p.warning else p.primary
+    val isAlert = tire.psi < 31.0 || tire.psi > 42.0 || tire.tempC >= 60
+    val accent = if (isAlert) p.warning else p.primary
     val formatted = when (unit) {
         "BAR" -> String.format(Locale.US, "%.2f", tire.psi / 14.5038)
         "kPa" -> (tire.psi * 6.89476).roundToInt().toString()
@@ -627,8 +636,8 @@ private fun SplitTpmsPod(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(if (isLow || isHot) p.warningContainer.copy(alpha = 0.55f) else p.surfaceHigh)
-            .border(1.dp, if (isLow || isHot) p.warning else p.outline.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+            .background(if (isAlert) p.warningContainer.copy(alpha = 0.55f) else p.surfaceHigh)
+            .border(1.dp, if (isAlert) p.warning else p.outline.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
             .padding(horizontal = 8.dp, vertical = 6.dp),
         horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start
     ) {
@@ -637,7 +646,7 @@ private fun SplitTpmsPod(
             Text(formatted, fontSize = 18.sp, lineHeight = 19.sp, fontWeight = FontWeight.ExtraBold, color = accent, style = SplitTabNum, maxLines = 1)
             Text(unit, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = p.textSecondary, modifier = Modifier.padding(bottom = 1.dp))
         }
-        Text("🌡 ${tire.tempC}°C", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = if (isHot) p.warning else p.textSecondary, style = SplitTabNum, maxLines = 1)
+        Text("${tireHealthText(tire)} • 🌡️${tire.tempC}°C", fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = if (isAlert) p.warning else p.textSecondary, style = SplitTabNum, maxLines = 1)
     }
 }
 
@@ -653,8 +662,8 @@ private fun SplitTripPairRow(
     onOpenTripHistory: () -> Unit
 ) {
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        SplitTripCard(Modifier.weight(1f).fillMaxHeight(), "TRIP A", tripA, null, p, { onResetTrip("A") }, { onSaveTrip("A") }, null)
-        SplitTripCard(Modifier.weight(1f).fillMaxHeight(), "TRIP B", tripB, tripHistoryCount, p, { onResetTrip("B") }, { onSaveTrip("B") }, onOpenTripHistory)
+        SplitTripCard(Modifier.weight(1f).fillMaxHeight(), "🛣️ ทริป A", tripA, null, p, { onResetTrip("A") }, { onSaveTrip("A") }, null)
+        SplitTripCard(Modifier.weight(1f).fillMaxHeight(), "🧭 ทริป B", tripB, tripHistoryCount, p, { onResetTrip("B") }, { onSaveTrip("B") }, onOpenTripHistory)
     }
 }
 
@@ -674,15 +683,15 @@ private fun SplitTripCard(
             .clip(RoundedCornerShape(12.dp))
             .background(p.surfaceHigh)
             .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 9.dp, vertical = 6.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalArrangement = Arrangement.SpaceBetween
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, maxLines = 1)
+            Text(label, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, maxLines = 1)
             if (historyCount != null && onOpenHistory != null) {
                 Text(
                     "🕘 $historyCount",
-                    fontSize = 10.sp,
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = p.primary,
                     style = SplitTabNum,
@@ -690,45 +699,68 @@ private fun SplitTripCard(
                         .clip(RoundedCornerShape(6.dp))
                         .background(p.surface)
                         .clickable { onOpenHistory() }
-                        .padding(horizontal = 6.dp, vertical = 1.dp)
+                        .padding(horizontal = 5.dp, vertical = 1.dp)
                 )
             } else {
                 Text(
                     "⏱ ${formatDurationCompact(trip.durationSec)}",
-                    fontSize = 9.5.sp,
+                    fontSize = 9.sp,
                     color = p.textSecondary,
                     style = SplitTabNum,
                     maxLines = 1
                 )
             }
         }
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(String.format(Locale.US, "%.1f", trip.distanceKm), fontSize = 19.sp, lineHeight = 20.sp, fontWeight = FontWeight.ExtraBold, color = p.textPrimary, style = SplitTabNum, maxLines = 1)
-            Text("กม.", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, modifier = Modifier.padding(bottom = 1.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(String.format(Locale.US, "%.1f", trip.distanceKm), fontSize = 17.sp, lineHeight = 18.sp, fontWeight = FontWeight.ExtraBold, color = p.textPrimary, style = SplitTabNum, maxLines = 1)
+                Text("กม.", fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, modifier = Modifier.padding(bottom = 1.dp))
+            }
+            Text(
+                efficiencyBadgeText(trip.tripKwhPer100Km),
+                fontSize = 9.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (trip.tripKwhPer100Km <= 14.5) p.success else if (trip.tripKwhPer100Km <= 18.0) p.primary else p.warning,
+                maxLines = 1
+            )
         }
+        Text(
+            "🔋 ${String.format(Locale.US, "%.1f", trip.effectiveSocPct)}% • ⚡ ${String.format(Locale.US, "%.1f", trip.effectiveEnergyKwh)} kWh" +
+                if (trip.distanceKm >= 0.1) " • ${String.format(Locale.US, "%.1f", trip.tripKmPerKwh)} กม./kWh" else "",
+            fontSize = 9.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = p.primary,
+            style = SplitTabNum,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(26.dp)
+                    .height(24.dp)
                     .clip(RoundedCornerShape(7.dp))
                     .background(p.surface)
                     .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(7.dp))
                     .clickable { onReset() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("Reset", fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, maxLines = 1)
+                Text("🔄 เริ่มใหม่", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, maxLines = 1)
             }
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(26.dp)
+                    .height(24.dp)
                     .clip(RoundedCornerShape(7.dp))
                     .background(p.primary)
                     .clickable { onSave() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("บันทึก", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = p.onPrimary, maxLines = 1)
+                Text("💾 บันทึก", fontSize = 10.sp, fontWeight = FontWeight.Bold, color = p.onPrimary, maxLines = 1)
             }
         }
     }

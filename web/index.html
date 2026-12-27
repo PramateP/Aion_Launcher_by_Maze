@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>AION V Cockpit Launcher — Material Design 3</title>
-  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.8.1" />
-  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.8.1" />
+  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.9.0" />
+  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.9.0" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,7 +31,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/cockpit.css?v=2.8.1" />
+  <link rel="stylesheet" href="css/cockpit.css?v=2.9.0" />
   <script>
     (function () {
       window.__AION_BOOT_ERRORS__ = [];
@@ -88,7 +88,7 @@
 
         <button id="btn-app-updater" type="button" class="top-status-pill version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
           <span class="status-dot primary-dot"></span>
-          <span id="app-version-tag">v2.8.1</span>
+          <span id="app-version-tag">v2.9.0</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
@@ -252,26 +252,26 @@
         <!-- 1. Header Strip (36px — aligned on exact same plane as Media source bar) -->
         <div class="vehicle-header-strip">
           <div class="veh-head-left">
-            <img id="official-model-logo" src="assets/gac-aion-v-602-luxury-logo.png?v=2.8.1" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" title="GAC AION V 602 LUXURY" />
+            <img id="official-model-logo" src="assets/gac-aion-v-602-luxury-logo.png?v=2.9.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" title="GAC AION V 602 LUXURY" />
             <div id="model-eyebrow" class="sr-hidden">MAGAZINE BATTERY 2.0 • 75.3 kWh</div>
             <span id="visual-source-chip" class="sr-hidden">ผังโครงสร้างตัวรถ &amp; ลมยาง TPMS 4 ล้อ</span>
             <h1 id="car-model-title" class="sr-hidden">AION V 602 Luxury</h1>
             <span id="vehicle-vin-short" class="veh-vin-chip">088168</span>
             <button type="button" class="veh-status-chip" id="badge-lock-status">
               <span class="sr-hidden" id="badge-lock-dot"></span>
-              <span id="badge-lock-text">🔒 ล็อก</span>
+              <span id="badge-lock-text">🔒 รถล็อกอยู่</span>
             </button>
             <button type="button" class="veh-status-chip" id="badge-ac-status">
-              <span id="badge-ac-text">❄️ แอร์เปิด</span>
+              <span id="badge-ac-text">❄️ แอร์เย็น</span>
             </button>
             <button type="button" class="veh-status-chip hidden" id="badge-fridge-status">
               <span id="badge-fridge-text">🧊 ตู้เย็น</span>
             </button>
             <button type="button" class="veh-status-chip hidden" id="badge-chargeport-status">
-              <span id="badge-charge-text">⚡ ชาร์จ</span>
+              <span id="badge-charge-text">⚡ กำลังชาร์จ</span>
             </button>
             <button type="button" class="veh-status-chip hidden" id="badge-trunk-status">
-              <span id="badge-trunk-text">🚙 ฝาท้ายเปิด</span>
+              <span id="badge-trunk-text">🧳 ฝาท้ายเปิด!</span>
             </button>
             <button type="button" class="veh-status-chip danger hidden" id="btn-gac-reauth">🔑 ยืนยันบัญชีใหม่</button>
           </div>
@@ -288,27 +288,27 @@
           <div class="vehicle-center-col">
             <div class="blueprint-tpms-card">
               <div class="blueprint-head-row">
-                <span class="blueprint-title">ผังโครงสร้างรถ &amp; ลมยาง TPMS</span>
-                <button type="button" id="btn-tpms-unit" class="tpms-unit-pill">PSI • สลับหน่วย</button>
+                <span class="blueprint-title">🚗 สถานะตัวรถ &amp; ลมยาง 4 ล้อ</span>
+                <button type="button" id="btn-tpms-unit" class="tpms-unit-pill">🔄 หน่วย: PSI</button>
               </div>
 
               <div class="blueprint-body-row">
                 <div class="tpms-col left">
                   <div class="tpms-pod" id="tpms-card-fl">
-                    <span class="tpms-pos">FL หน้าซ้าย</span>
+                    <span class="tpms-pos">🛞 ล้อหน้าซ้าย</span>
                     <div class="tpms-val-row">
                       <strong id="tpms-fl-val">36.2</strong>
                       <span class="tpms-unit">PSI</span>
                     </div>
-                    <div class="tpms-temp-row">🌡 <span id="tpms-fl-temp">33°C</span></div>
+                    <div class="tpms-temp-row"><span id="tpms-fl-health">✅ ปกติ</span> • 🌡️ <span id="tpms-fl-temp">33°C</span></div>
                   </div>
                   <div class="tpms-pod" id="tpms-card-rl">
-                    <span class="tpms-pos">RL หลังซ้าย</span>
+                    <span class="tpms-pos">🛞 ล้อหลังซ้าย</span>
                     <div class="tpms-val-row">
                       <strong id="tpms-rl-val">36.5</strong>
                       <span class="tpms-unit">PSI</span>
                     </div>
-                    <div class="tpms-temp-row">🌡 <span id="tpms-rl-temp">32°C</span></div>
+                    <div class="tpms-temp-row"><span id="tpms-rl-health">✅ ปกติ</span> • 🌡️ <span id="tpms-rl-temp">32°C</span></div>
                   </div>
                 </div>
 
@@ -385,20 +385,20 @@
 
                 <div class="tpms-col right">
                   <div class="tpms-pod align-end" id="tpms-card-fr">
-                    <span class="tpms-pos">FR หน้าขวา</span>
+                    <span class="tpms-pos">🛞 ล้อหน้าขวา</span>
                     <div class="tpms-val-row">
                       <strong id="tpms-fr-val">36.0</strong>
                       <span class="tpms-unit">PSI</span>
                     </div>
-                    <div class="tpms-temp-row">🌡 <span id="tpms-fr-temp">33°C</span></div>
+                    <div class="tpms-temp-row"><span id="tpms-fr-health">✅ ปกติ</span> • 🌡️ <span id="tpms-fr-temp">33°C</span></div>
                   </div>
                   <div class="tpms-pod align-end" id="tpms-card-rr">
-                    <span class="tpms-pos">RR หลังขวา</span>
+                    <span class="tpms-pos">🛞 ล้อหลังขวา</span>
                     <div class="tpms-val-row">
                       <strong id="tpms-rr-val">35.8</strong>
                       <span class="tpms-unit">PSI</span>
                     </div>
-                    <div class="tpms-temp-row">🌡 <span id="tpms-rr-temp">32°C</span></div>
+                    <div class="tpms-temp-row"><span id="tpms-rr-health">✅ ปกติ</span> • 🌡️ <span id="tpms-rr-temp">32°C</span></div>
                   </div>
                 </div>
               </div>
@@ -407,33 +407,37 @@
             <!-- 4 Sub-Metric Cards moved beneath Blueprint in Center Column -->
             <div class="sub-metrics-row">
               <div class="sub-metric-card">
-                <span class="sub-metric-label">ไมล์สะสม</span>
+                <span class="sub-metric-label">🛣️ ไมล์สะสม</span>
                 <div class="sub-metric-val-row"><strong id="hud-odometer">4,286</strong><small>กม.</small></div>
+                <span class="sub-metric-hint" id="hud-odo-hint">วิ่งรวมทั้งหมด</span>
               </div>
               <div class="sub-metric-card">
-                <span class="sub-metric-label">สิ้นเปลือง</span>
+                <span class="sub-metric-label">⚡ อัตรากินไฟ</span>
                 <div class="sub-metric-val-row"><strong id="hud-consumption" class="accent">14.2</strong><small>kWh</small></div>
+                <span class="sub-metric-hint accent" id="hud-cons-hint">🌿 ประหยัด • ~7.0 กม./หน่วย</span>
               </div>
               <div class="sub-metric-card">
-                <span class="sub-metric-label">ในรถ</span>
+                <span class="sub-metric-label">❄️ อุณหภูมิในรถ</span>
                 <div class="sub-metric-val-row"><strong id="hud-cabin-temp">24.5</strong><small>°C</small></div>
+                <span class="sub-metric-hint" id="hud-cabin-hint">😊 เย็นสบาย</span>
               </div>
               <div class="sub-metric-card">
-                <span class="sub-metric-label">ภายนอก</span>
+                <span class="sub-metric-label">🌤️ อากาศนอกรถ</span>
                 <div class="sub-metric-val-row"><strong id="hud-outside-temp">32</strong><small>°C</small></div>
+                <span class="sub-metric-hint" id="hud-outside-hint">☀️ อบอุ่น</span>
               </div>
             </div>
           </div>
 
-          <!-- Right Driver Pane (51%): Twin Cockpit Instrument Cluster (62%) + Trip A/B (38%) -->
+          <!-- Right Driver Pane (51%): Twin Cockpit Instrument Cluster (58%) + Trip A/B (42%) -->
           <div class="vehicle-right-stack">
             <!-- Tier 1: Enlarged SoC Ring Pod (48%) | Analog Needle + Digital Speedometer Pod (52%) -->
             <div class="twin-gauges-card">
               <!-- Left Pod: Enlarged SoC Ring + Remaining Range + Battery Telemetry -->
               <div class="soc-gauge-pod">
                 <div class="gauge-pod-head">
-                  <span>แบตเตอรี่ &amp; ระยะทาง</span>
-                  <strong class="soc-head-badge" id="battery-mode-label">SoC</strong>
+                  <span>🔋 แบตเตอรี่รถ</span>
+                  <strong class="soc-head-badge" id="battery-mode-label">🟢 พร้อมวิ่ง</strong>
                 </div>
 
                 <div class="soc-ring-wrap soc-ring-lg">
@@ -460,19 +464,20 @@
                   </svg>
                   <div class="soc-ring-center">
                     <div class="soc-ring-pct-row soc-pct-lg"><strong id="bat-soc-val">82</strong><span>%</span></div>
-                    <small>SoC</small>
+                    <small>แบตคงเหลือ</small>
                   </div>
                 </div>
 
                 <div class="soc-pod-footer">
                   <div class="bat-range-row bat-range-lg">
+                    <span class="bat-range-prefix">🛣️ วิ่งได้อีก</span>
                     <strong id="bat-range-val">494</strong>
                     <span>กม.</span>
                   </div>
                   <div class="bat-inline-stats bat-stats-center">
-                    <span>🌡 <span id="bat-temp-val">31.2°C</span></span>
-                    <span>• HV <span id="bat-volt-val">396V</span></span>
-                    <span>• 12V <span id="bat-12v-val">12.6V</span></span>
+                    <span>🌡️ แบต <span id="bat-temp-val">31.2°C</span></span>
+                    <span>• ⚡ ไฟหลัก <span id="bat-volt-val">396V</span></span>
+                    <span>• 🔋 แบตเล็ก <span id="bat-12v-val">12.6V</span></span>
                   </div>
                   <span id="bat-wltp-val" class="sr-hidden"></span>
                   <div id="bat-bar-fill" class="sr-hidden"></div>
@@ -483,8 +488,8 @@
               <!-- Right Pod: Analog Needle + Small Scale Numbers + Digital Speedometer -->
               <div class="speed-dial-pod">
                 <div class="gauge-pod-head">
-                  <span>ความเร็ว GPS</span>
-                  <strong id="compass-badge">🧭 N</strong>
+                  <span>🚀 ความเร็วรถ</span>
+                  <strong id="compass-badge">🧭 ทิศเหนือ N</strong>
                 </div>
 
                 <div class="analog-speedo-wrap">
@@ -558,36 +563,48 @@
               </div>
             </div>
 
-            <!-- Tier 2: Enlarged Trip A / Trip B Cards -->
+            <!-- Tier 2: Enlarged Trip A / Trip B Cards with Electricity & Efficiency Calculator -->
             <div class="trip-pair-row">
               <div class="trip-compact-card" id="trip-card-a">
                 <div class="trip-head-row">
-                  <span class="trip-label">TRIP A</span>
+                  <span class="trip-label">🛣️ ทริป A</span>
+                  <span class="trip-eff-chip" id="trip-a-eff-badge">🌿 ประหยัด</span>
                 </div>
-                <div class="trip-mid-block">
+                <div class="trip-dist-time-row">
                   <div class="trip-dist-line"><strong id="trip-a-dist">18.4</strong><small>กม.</small></div>
-                  <div class="trip-meta-line" id="trip-a-meta">⏱ 00:19  •  Max 0 กม./ชม.</div>
+                  <div class="trip-meta-line" id="trip-a-meta">⏱ 00:19 • 🚀 64</div>
+                </div>
+                <div class="trip-energy-box">
+                  <div class="trip-energy-main" id="trip-a-energy">🔋 ใช้แบต 3.5%  •  ⚡ 2.6 kWh</div>
+                  <div class="trip-energy-rate" id="trip-a-rate">📊 กินไฟ 7.0 กม./kWh (14.2 kWh/100)</div>
                 </div>
                 <div class="trip-btn-row">
-                  <button type="button" id="btn-trip-a-reset" class="trip-act-btn">Reset</button>
-                  <button type="button" id="btn-trip-a-save" class="trip-act-btn primary">บันทึก</button>
+                  <button type="button" id="btn-trip-a-reset" class="trip-act-btn">🔄 เริ่มใหม่</button>
+                  <button type="button" id="btn-trip-a-save" class="trip-act-btn primary">💾 บันทึก</button>
                 </div>
               </div>
 
               <div class="trip-compact-card" id="trip-card-b">
                 <div class="trip-head-row">
-                  <span class="trip-label">TRIP B</span>
-                  <button type="button" id="btn-trip-history" class="trip-hist-chip" title="ดูประวัติ Trip A / Trip B ที่บันทึกไว้">
-                    🕘 ประวัติ (<span id="trip-history-count">0</span>)
-                  </button>
+                  <span class="trip-label">🧭 ทริป B</span>
+                  <div class="trip-head-right">
+                    <span class="trip-eff-chip" id="trip-b-eff-badge">🌿 ประหยัด</span>
+                    <button type="button" id="btn-trip-history" class="trip-hist-chip" title="ดูประวัติทริป A / ทริป B ที่บันทึกไว้">
+                      🕘 (<span id="trip-history-count">0</span>)
+                    </button>
+                  </div>
                 </div>
-                <div class="trip-mid-block">
+                <div class="trip-dist-time-row">
                   <div class="trip-dist-line"><strong id="trip-b-dist">142.8</strong><small>กม.</small></div>
-                  <div class="trip-meta-line" id="trip-b-meta">⏱ 02:07  •  Max 108 กม./ชม.</div>
+                  <div class="trip-meta-line" id="trip-b-meta">⏱ 02:07 • 🚀 108</div>
+                </div>
+                <div class="trip-energy-box">
+                  <div class="trip-energy-main" id="trip-b-energy">🔋 ใช้แบต 26.9%  •  ⚡ 20.3 kWh</div>
+                  <div class="trip-energy-rate" id="trip-b-rate">📊 กินไฟ 7.0 กม./kWh (14.2 kWh/100)</div>
                 </div>
                 <div class="trip-btn-row">
-                  <button type="button" id="btn-trip-b-reset" class="trip-act-btn">Reset</button>
-                  <button type="button" id="btn-trip-b-save" class="trip-act-btn primary">บันทึก</button>
+                  <button type="button" id="btn-trip-b-reset" class="trip-act-btn">🔄 เริ่มใหม่</button>
+                  <button type="button" id="btn-trip-b-save" class="trip-act-btn primary">💾 บันทึก</button>
                 </div>
               </div>
             </div>
@@ -1181,7 +1198,7 @@
         <div class="updater-ver-compare-grid">
           <div class="updater-ver-card">
             <span class="updater-ver-label">เวอร์ชันปัจจุบันในเครื่อง</span>
-            <strong id="updater-current-ver" class="updater-ver-num">v2.8.1</strong>
+            <strong id="updater-current-ver" class="updater-ver-num">v2.9.0</strong>
             <span id="updater-env-meta" class="updater-ver-sub">ตรวจสอบสภาพแวดล้อม...</span>
           </div>
           <div class="updater-ver-arrow" aria-hidden="true">→</div>
@@ -1384,6 +1401,6 @@
     <div id="cockpit-toast" class="cockpit-toast hidden"></div>
   </div>
 
-  <script type="module" src="js/app.js?v=2.8.1"></script>
+  <script type="module" src="js/app.js?v=2.9.0"></script>
 </body>
 </html>

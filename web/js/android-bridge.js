@@ -16,7 +16,7 @@ export const SELF_LAUNCHER_APP = {
   pinned: false,
   installed: true,
   resizable: true,
-  iconUrl: 'assets/icon-512.png?v=2.8.1',
+  iconUrl: 'assets/icon-512.png?v=2.9.0',
   iconSvg: `<svg viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="5.5" fill="#17202B" stroke="#67D4F0" stroke-width="1.5"/><path d="M12 5.2L4.8 15.2h3.9L12 10.6l3.3 4.6h3.9L12 5.2z" fill="#E6ECF2"/><polygon points="12,12.7 15,15.7 12,18.7 9,15.7" fill="#67D4F0"/></svg>`,
 };
 
@@ -1164,7 +1164,7 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '2.8.1';
+    return '2.9.0';
   }
 
   // ==================== Git App Updater (OTA Check, Download & FileProvider Install) ====================
@@ -2061,16 +2061,28 @@ export class AndroidBoxBridge {
     const LS_KEY = 'aion_v_trip_data_v1';
     const nowIso = new Date().toISOString();
     const defaults = {
-      tripA: { distanceKm: 18.4, maxSpeedKmh: 0, driveSec: 1140, startedAt: nowIso },
-      tripB: { distanceKm: 142.8, maxSpeedKmh: 108, driveSec: 7620, startedAt: nowIso },
+      tripA: { distanceKm: 18.4, maxSpeedKmh: 64, driveSec: 1140, usedEnergyKwh: 2.61, usedSocPct: 3.47, lastObservedSocPct: -1, startedAt: nowIso },
+      tripB: { distanceKm: 142.8, maxSpeedKmh: 108, driveSec: 7620, usedEnergyKwh: 20.28, usedSocPct: 26.93, lastObservedSocPct: -1, startedAt: nowIso },
       history: [],
+    };
+
+    const normalizeSlot = (slot, fallback) => {
+      const merged = { ...fallback, ...(slot || {}) };
+      const dist = Number(merged.distanceKm) || 0;
+      if ((merged.usedEnergyKwh === undefined || merged.usedEnergyKwh === null) && dist > 0) {
+        merged.usedEnergyKwh = Number(((dist * 14.2) / 100).toFixed(2));
+      }
+      if ((merged.usedSocPct === undefined || merged.usedSocPct === null) && dist > 0) {
+        merged.usedSocPct = Number(((Number(merged.usedEnergyKwh || 0) / 75.3) * 100).toFixed(2));
+      }
+      return merged;
     };
 
     const mergeWithDefaults = (obj) => {
       if (!obj || typeof obj !== 'object') return defaults;
       return {
-        tripA: { ...defaults.tripA, ...(obj.tripA || {}) },
-        tripB: { ...defaults.tripB, ...(obj.tripB || {}) },
+        tripA: normalizeSlot(obj.tripA, defaults.tripA),
+        tripB: normalizeSlot(obj.tripB, defaults.tripB),
         history: Array.isArray(obj.history) ? obj.history : [],
       };
     };

@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.ImageBitmap
 
 const val SELF_LAUNCHER_PKG = "com.gacaion.vlauncher"
 const val SELF_LAUNCHER_LABEL = "AION V ข้อมูลรถ"
+const val AION_V_BATTERY_CAPACITY_KWH = 75.3
 
 data class SelfSplitUiState(
     val activeInMainActivity: Boolean = false,
@@ -87,8 +88,27 @@ data class TireData(
 data class TripSlot(
     val distanceKm: Double = 0.0,
     val durationSec: Long = 0L,
-    val maxSpeedKmh: Int = 0
-)
+    val maxSpeedKmh: Int = 0,
+    val usedSocPct: Double = 0.0,
+    val usedEnergyKwh: Double = 0.0,
+    val lastObservedSocPct: Double = -1.0
+) {
+    val effectiveEnergyKwh: Double
+        get() = if (usedEnergyKwh > 0.001) usedEnergyKwh else (distanceKm * 14.2 / 100.0)
+
+    val effectiveSocPct: Double
+        get() = if (usedSocPct > 0.001) usedSocPct else ((effectiveEnergyKwh / AION_V_BATTERY_CAPACITY_KWH) * 100.0)
+
+    val tripKwhPer100Km: Double
+        get() = if (distanceKm >= 0.1 && effectiveEnergyKwh > 0.001) {
+            ((effectiveEnergyKwh / distanceKm) * 100.0).coerceIn(5.0, 60.0)
+        } else 0.0
+
+    val tripKmPerKwh: Double
+        get() = if (effectiveEnergyKwh > 0.005 && distanceKm >= 0.1) {
+            (distanceKm / effectiveEnergyKwh).coerceIn(1.0, 20.0)
+        } else 0.0
+}
 
 data class SavedTripEntry(
     val id: String,
@@ -96,7 +116,9 @@ data class SavedTripEntry(
     val distanceKm: Double,
     val durationSec: Long,
     val consumptionKwh100: Double,
-    val savedAt: String
+    val savedAt: String,
+    val usedSocPct: Double = 0.0,
+    val usedEnergyKwh: Double = 0.0
 )
 
 data class VehicleState(
@@ -195,7 +217,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.8.1",
+    val currentVersion: String = "2.9.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",

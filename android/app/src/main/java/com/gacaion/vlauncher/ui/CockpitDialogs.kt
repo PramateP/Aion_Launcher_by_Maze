@@ -860,6 +860,9 @@ private fun TripHistoryDialog(controller: CockpitController) {
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 items(history, key = { it.id }) { e ->
+                    val kwh = if (e.usedEnergyKwh > 0.001) e.usedEnergyKwh else (e.distanceKm * e.consumptionKwh100 / 100.0)
+                    val soc = if (e.usedSocPct > 0.001) e.usedSocPct else ((kwh / AION_V_BATTERY_CAPACITY_KWH) * 100.0)
+                    val kmPerKwh = if (kwh > 0.005) e.distanceKm / kwh else 0.0
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -869,14 +872,14 @@ private fun TripHistoryDialog(controller: CockpitController) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                "${e.slotName} • ${String.format(Locale.US, "%.1f", e.distanceKm)} กม.",
+                                "🛣️ ${e.slotName} • ${String.format(Locale.US, "%.1f", e.distanceKm)} กม.  (${efficiencyBadgeText(e.consumptionKwh100)})",
                                 fontWeight = FontWeight.Bold,
                                 color = p.textPrimary
                             )
                             Text(
-                                "อัตราสิ้นเปลือง ${String.format(Locale.US, "%.1f", e.consumptionKwh100)} kWh/100 กม. • เวลา ${e.durationSec / 60} นาที",
+                                "🔋 ใช้แบต ${String.format(Locale.US, "%.1f", soc)}% (⚡ ${String.format(Locale.US, "%.1f", kwh)} kWh) • 📊 กินไฟ ${String.format(Locale.US, "%.1f", kmPerKwh)} กม./kWh (${String.format(Locale.US, "%.1f", e.consumptionKwh100)} kWh/100) • ⏱ ${e.durationSec / 60} นาที",
                                 fontSize = 11.sp,
                                 color = p.textSecondary
                             )

@@ -1,7 +1,7 @@
 {
-  "name": "AION V Cockpit Launcher v2.8.1",
+  "name": "AION V Cockpit Launcher v2.9.0",
   "short_name": "AION V",
-  "description": "Custom 14.6-inch RHD Android AI Box Home Launcher (v2.8.1) with Official GAC AION V 602 LUXURY Brand Logo Lockup, Self Split-Screen, One-Tap Partner App Picker, GAC Vehicle-Only Split Layout, and 1:1 Web/Native Parity",
+  "description": "Custom 14.6-inch RHD Android AI Box Home Launcher (v2.9.0) with Trip A/B Electricity & Efficiency Calculator, Everyday Friendly Thai EV Labels, Official GAC AION V 602 LUXURY Logo, Self Split-Screen, and 1:1 Web/Native Parity",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",

@@ -145,7 +145,7 @@ fun RightVehicleColumn(
                             TwinGaugesClusterCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(0.62f),
+                                    .weight(0.58f),
                                 vehicle = vehicle,
                                 gps = gps,
                                 p = p
@@ -154,7 +154,7 @@ fun RightVehicleColumn(
                             TripPairRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(0.38f),
+                                    .weight(0.42f),
                                 tripA = tripA,
                                 tripB = tripB,
                                 tripHistoryCount = tripHistoryCount,
@@ -267,23 +267,23 @@ private fun VehicleHeaderStrip(
             )
             StatusChip(
                 label = when {
-                    vehicle.anyDoorOpen -> "🔓 ประตูเปิด"
-                    vehicle.isLocked -> "🔒 ล็อก"
-                    else -> "🔓 ปลดล็อก"
+                    vehicle.anyDoorOpen -> "🚪 ประตูเปิด!"
+                    vehicle.isLocked -> "🔒 รถล็อกอยู่"
+                    else -> "🔓 ยังไม่ล็อก"
                 },
                 warn = vehicle.anyDoorOpen || !vehicle.isLocked,
                 p = p
             )
             if (vehicle.trunkOpen) {
-                StatusChip("🚙 ฝาท้ายเปิด", warn = true, p = p)
+                StatusChip("🧳 ฝาท้ายเปิด!", warn = true, p = p)
             }
             if (vehicle.acOn) {
-                StatusChip("❄️ แอร์เปิด", warn = false, p = p)
+                StatusChip("❄️ แอร์เย็น", warn = false, p = p)
             }
             if (vehicle.isCharging) {
-                StatusChip("⚡ ชาร์จ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)} kW", warn = false, p = p)
+                StatusChip("⚡ กำลังชาร์จ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)} kW", warn = false, p = p)
             } else if (vehicle.pluggedIn) {
-                StatusChip("🔌 เสียบสาย", warn = false, p = p)
+                StatusChip("🔌 เสียบสายชาร์จ", warn = false, p = p)
             }
             if (vehicle.gacSessionState == "auth_expired") {
                 Text(
@@ -300,7 +300,7 @@ private fun VehicleHeaderStrip(
                         .padding(horizontal = 9.dp, vertical = 4.dp)
                 )
             } else if (vehicle.gacSessionState == "offline") {
-                StatusChip("📡 รอเน็ต", warn = true, p = p)
+                StatusChip("📡 รอสัญญาณเน็ต", warn = true, p = p)
             }
         }
 
@@ -382,7 +382,7 @@ private fun ChassisTpmsBlueprintCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "ผังโครงสร้างรถ & ลมยาง TPMS",
+                "🚗 สถานะตัวรถ & ลมยาง 4 ล้อ",
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.textPrimary,
@@ -390,7 +390,7 @@ private fun ChassisTpmsBlueprintCard(
                 overflow = TextOverflow.Ellipsis
             )
             Text(
-                "${vehicle.tpmsUnit} • สลับหน่วย",
+                "🔄 หน่วย: ${vehicle.tpmsUnit}",
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.primary,
@@ -417,8 +417,8 @@ private fun ChassisTpmsBlueprintCard(
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.Start
             ) {
-                TpmsWheelPod("FL หน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
-                TpmsWheelPod("RL หลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
+                TpmsWheelPod("🛞 ล้อหน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
+                TpmsWheelPod("🛞 ล้อหลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
             }
 
             // Strictly proportioned AION V SUV blueprint (~1 : 2.04 width-to-length ratio)
@@ -444,8 +444,8 @@ private fun ChassisTpmsBlueprintCard(
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.End
             ) {
-                TpmsWheelPod("FR หน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)
-                TpmsWheelPod("RR หลังขวา", vehicle.rr, vehicle.tpmsUnit, p, alignEnd = true)
+                TpmsWheelPod("🛞 ล้อหน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)
+                TpmsWheelPod("🛞 ล้อหลังขวา", vehicle.rr, vehicle.tpmsUnit, p, alignEnd = true)
             }
         }
     }
@@ -459,9 +459,8 @@ private fun TpmsWheelPod(
     p: CockpitPalette,
     alignEnd: Boolean
 ) {
-    val isLow = tire.psi < 31.0
-    val isHot = tire.tempC >= 60
-    val accent = if (isLow || isHot) p.warning else p.primary
+    val isAlert = tire.psi < 31.0 || tire.psi > 42.0 || tire.tempC >= 60
+    val accent = if (isAlert) p.warning else p.primary
     val formatted = when (unit) {
         "BAR" -> String.format(Locale.US, "%.2f", tire.psi / 14.5038)
         "kPa" -> (tire.psi * 6.89476).roundToInt().toString()
@@ -472,8 +471,8 @@ private fun TpmsWheelPod(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(if (isLow || isHot) p.warningContainer.copy(alpha = 0.55f) else p.surfaceHigh)
-            .border(1.dp, if (isLow || isHot) p.warning else p.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+            .background(if (isAlert) p.warningContainer.copy(alpha = 0.55f) else p.surfaceHigh)
+            .border(1.dp, if (isAlert) p.warning else p.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
             .padding(horizontal = 10.dp, vertical = 10.dp),
         horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(3.dp)
@@ -511,10 +510,10 @@ private fun TpmsWheelPod(
             )
         }
         Text(
-            "🌡 ${tire.tempC}°C",
-            fontSize = 12.5.sp,
+            "${tireHealthText(tire)} • 🌡️ ${tire.tempC}°C",
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
-            color = if (isHot) p.warning else p.textSecondary,
+            color = if (isAlert) p.warning else p.textSecondary,
             style = TabularNum,
             maxLines = 1,
             softWrap = false
@@ -732,7 +731,7 @@ private fun TwinGaugesClusterCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "แบตเตอรี่ & ระยะทาง",
+                    "🔋 แบตเตอรี่รถ",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = p.textMuted,
@@ -740,10 +739,19 @@ private fun TwinGaugesClusterCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    if (vehicle.isCharging) "⚡ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)} kW" else "SoC",
-                    fontSize = 10.5.sp,
+                    when {
+                        vehicle.isCharging -> "⚡ ชาร์จ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)} kW"
+                        vehicle.socPct >= 35.0 -> "🟢 พร้อมวิ่ง"
+                        vehicle.socPct >= 20.0 -> "🟡 ควรชาร์จ"
+                        else -> "🔴 แบตต่ำ!"
+                    },
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
-                    color = if (vehicle.isCharging) p.success else p.primary,
+                    color = when {
+                        vehicle.isCharging || vehicle.socPct >= 35.0 -> p.success
+                        vehicle.socPct >= 20.0 -> p.warning
+                        else -> p.error
+                    },
                     style = TabularNum,
                     maxLines = 1,
                     softWrap = false
@@ -850,8 +858,8 @@ private fun TwinGaugesClusterCard(
                             )
                         }
                         Text(
-                            "SoC",
-                            fontSize = 10.sp,
+                            "แบตคงเหลือ",
+                            fontSize = 9.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = p.textMuted
                         )
@@ -868,9 +876,18 @@ private fun TwinGaugesClusterCard(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
+                        "🛣️ วิ่งได้อีก",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.textSecondary,
+                        modifier = Modifier.padding(bottom = 3.dp),
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(
                         "${vehicle.rangeKm}",
-                        fontSize = 24.sp,
-                        lineHeight = 25.sp,
+                        fontSize = 22.sp,
+                        lineHeight = 23.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = p.primary,
                         style = TabularNum,
@@ -879,15 +896,15 @@ private fun TwinGaugesClusterCard(
                     )
                     Text(
                         "กม.",
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = p.textSecondary,
                         modifier = Modifier.padding(bottom = 2.dp)
                     )
                 }
                 Text(
-                    "🌡 ${String.format(Locale.US, "%.1f", vehicle.batteryTempC)}°C • HV ${String.format(Locale.US, "%.0f", vehicle.hvVoltage)}V • 12V ${String.format(Locale.US, "%.1f", vehicle.aux12v)}V",
-                    fontSize = 10.sp,
+                    "🌡️ แบต ${String.format(Locale.US, "%.1f", vehicle.batteryTempC)}°C • ⚡ ไฟหลัก ${String.format(Locale.US, "%.0f", vehicle.hvVoltage)}V • 🔋 แบตเล็ก ${String.format(Locale.US, "%.1f", vehicle.aux12v)}V",
+                    fontSize = 9.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = p.textSecondary,
                     style = TabularNum,
@@ -915,7 +932,7 @@ private fun TwinGaugesClusterCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    "ความเร็ว GPS",
+                    "🚀 ความเร็วรถ",
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = p.textMuted,
@@ -923,8 +940,8 @@ private fun TwinGaugesClusterCard(
                     softWrap = false
                 )
                 Text(
-                    "🧭 ${headingShort(gps.headingDeg)}",
-                    fontSize = 11.sp,
+                    "🧭 ${headingFriendlyThai(gps.headingDeg)}",
+                    fontSize = 10.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = p.primary,
                     maxLines = 1,
@@ -1131,42 +1148,52 @@ internal fun FourSubMetricsRow(
     vehicle: VehicleState,
     p: CockpitPalette
 ) {
+    val kmPerKwh = 100.0 / vehicle.consumptionKwh100.coerceAtLeast(1.0)
     BoxWithConstraints(modifier = modifier) {
         val isTight = maxWidth < 360.dp
+        val showHint = maxHeight >= 58.dp
         Row(
             modifier = Modifier.fillMaxSize(),
             horizontalArrangement = Arrangement.spacedBy(if (isTight) 6.dp else 8.dp)
         ) {
             SubMetricBox(
                 Modifier.weight(1f).fillMaxHeight(),
-                label = "ไมล์สะสม",
+                label = "🛣️ ไมล์สะสม",
                 mainValue = String.format(Locale.US, "%,d", vehicle.odometerKm),
                 unit = "กม.",
+                hint = "วิ่งรวมทั้งหมด",
+                showHint = showHint,
                 isTight = isTight,
                 p = p
             )
             SubMetricBox(
                 Modifier.weight(1f).fillMaxHeight(),
-                label = "สิ้นเปลือง",
+                label = "⚡ อัตรากินไฟ",
                 mainValue = String.format(Locale.US, "%.1f", vehicle.consumptionKwh100),
                 unit = "kWh",
+                hint = "${efficiencyBadgeText(vehicle.consumptionKwh100)} • ~${String.format(Locale.US, "%.1f", kmPerKwh)} กม./หน่วย",
+                showHint = showHint,
                 isTight = isTight,
                 p = p,
                 highlight = true
             )
             SubMetricBox(
                 Modifier.weight(1f).fillMaxHeight(),
-                label = "ในรถ",
+                label = "❄️ อุณหภูมิในรถ",
                 mainValue = String.format(Locale.US, "%.1f", vehicle.cabinTempC),
                 unit = "°C",
+                hint = cabinTempFeelText(vehicle.cabinTempC),
+                showHint = showHint,
                 isTight = isTight,
                 p = p
             )
             SubMetricBox(
                 Modifier.weight(1f).fillMaxHeight(),
-                label = "ภายนอก",
+                label = "🌤️ อากาศนอกรถ",
                 mainValue = String.format(Locale.US, "%.0f", vehicle.outsideTempC),
                 unit = "°C",
+                hint = outsideTempFeelText(vehicle.outsideTempC),
+                showHint = showHint,
                 isTight = isTight,
                 p = p
             )
@@ -1180,6 +1207,8 @@ private fun SubMetricBox(
     label: String,
     mainValue: String,
     unit: String,
+    hint: String,
+    showHint: Boolean,
     isTight: Boolean,
     p: CockpitPalette,
     highlight: Boolean = false
@@ -1189,13 +1218,13 @@ private fun SubMetricBox(
             .clip(RoundedCornerShape(14.dp))
             .background(p.surfaceHigh)
             .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-            .padding(horizontal = if (isTight) 4.dp else 7.dp, vertical = 5.dp),
+            .padding(horizontal = if (isTight) 4.dp else 6.dp, vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text(
             label,
-            fontSize = if (isTight) 10.5.sp else 11.5.sp,
+            fontSize = if (isTight) 9.5.sp else 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = p.textSecondary,
             maxLines = 1,
@@ -1207,8 +1236,8 @@ private fun SubMetricBox(
         ) {
             Text(
                 mainValue,
-                fontSize = if (isTight) 15.5.sp else 18.sp,
-                lineHeight = if (isTight) 18.sp else 21.sp,
+                fontSize = if (isTight) 15.sp else 17.5.sp,
+                lineHeight = if (isTight) 17.sp else 20.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = if (highlight) p.primary else p.textPrimary,
                 style = TabularNum,
@@ -1217,12 +1246,23 @@ private fun SubMetricBox(
             )
             Text(
                 unit,
-                fontSize = if (isTight) 9.5.sp else 10.5.sp,
+                fontSize = if (isTight) 9.sp else 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.textMuted,
                 maxLines = 1,
                 softWrap = false,
                 modifier = Modifier.padding(bottom = 1.dp)
+            )
+        }
+        if (showHint) {
+            Text(
+                hint,
+                fontSize = if (isTight) 8.5.sp else 9.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = if (highlight) p.primary else p.textMuted,
+                style = TabularNum,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -1247,7 +1287,7 @@ private fun TripPairRow(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
-            label = "TRIP A",
+            label = "🛣️ ทริป A",
             trip = tripA,
             historyCount = null,
             p = p,
@@ -1259,7 +1299,7 @@ private fun TripPairRow(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxHeight(),
-            label = "TRIP B",
+            label = "🧭 ทริป B",
             trip = tripB,
             historyCount = tripHistoryCount,
             p = p,
@@ -1281,97 +1321,207 @@ private fun TripCompactCard(
     onSave: () -> Unit,
     onOpenHistory: (() -> Unit)?
 ) {
-    Column(
+    val effText = efficiencyBadgeText(trip.tripKwhPer100Km)
+    val effColor = when {
+        trip.distanceKm < 0.1 -> p.textMuted
+        trip.tripKwhPer100Km <= 14.5 -> p.success
+        trip.tripKwhPer100Km <= 18.0 -> p.primary
+        else -> p.warning
+    }
+    val effBg = when {
+        trip.distanceKm < 0.1 -> p.surface
+        trip.tripKwhPer100Km <= 14.5 -> p.successContainer
+        trip.tripKwhPer100Km <= 18.0 -> p.primaryContainer.copy(alpha = 0.7f)
+        else -> p.warningContainer
+    }
+
+    BoxWithConstraints(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(p.surfaceHigh)
             .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.SpaceBetween
+            .padding(horizontal = 11.dp, vertical = 8.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
+        val isCompactH = maxHeight < 138.dp
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(label, fontSize = 12.5.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, maxLines = 1)
-            if (historyCount != null && onOpenHistory != null) {
+            // Row 1: Trip Title + Efficiency Badge + History Chip (Trip B)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(label, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, maxLines = 1, softWrap = false)
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        effText,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = effColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(effBg)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    )
+                    if (historyCount != null && onOpenHistory != null) {
+                        Text(
+                            "🕘 ($historyCount)",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = p.primary,
+                            style = TabularNum,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(7.dp))
+                                .background(p.surface)
+                                .clickable { onOpenHistory() }
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+
+            // Row 2: Distance + Duration & Max Speed (compact single line)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom
+            ) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text(
+                        String.format(Locale.US, "%.1f", trip.distanceKm),
+                        fontSize = if (isCompactH) 21.sp else 24.5.sp,
+                        lineHeight = if (isCompactH) 22.sp else 26.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = p.textPrimary,
+                        style = TabularNum,
+                        maxLines = 1
+                    )
+                    Text(
+                        "กม.",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.textSecondary,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                }
                 Text(
-                    "🕘 ประวัติ ($historyCount)",
-                    fontSize = 11.sp,
+                    "⏱ ${formatDurationCompact(trip.durationSec)} • 🚀 ${trip.maxSpeedKmh}",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = p.textSecondary,
+                    style = TabularNum,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+
+            // Row 3: Electricity Used (% + kWh) & Trip Efficiency Pill
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(p.surfaceLowest)
+                    .border(1.dp, p.outline.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+                    .padding(horizontal = 8.dp, vertical = if (isCompactH) 3.dp else 5.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Text(
+                    "🔋 ใช้แบต ${String.format(Locale.US, "%.1f", trip.effectiveSocPct)}%  •  ⚡ ${String.format(Locale.US, "%.1f", trip.effectiveEnergyKwh)} kWh",
+                    fontSize = if (isCompactH) 10.sp else 11.sp,
                     fontWeight = FontWeight.Bold,
                     color = p.primary,
                     style = TabularNum,
                     maxLines = 1,
-                    softWrap = false,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(p.surface)
-                        .clickable { onOpenHistory() }
-                        .padding(horizontal = 8.dp, vertical = 3.dp)
-                )
-            }
-        }
-
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    String.format(Locale.US, "%.1f", trip.distanceKm),
-                    fontSize = 27.sp,
-                    lineHeight = 29.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = p.textPrimary,
-                    style = TabularNum,
-                    maxLines = 1
+                    overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "กม.",
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
+                    if (trip.distanceKm >= 0.1) {
+                        "📊 กินไฟ ${String.format(Locale.US, "%.1f", trip.tripKmPerKwh)} กม./kWh (${String.format(Locale.US, "%.1f", trip.tripKwhPer100Km)} kWh/100)"
+                    } else {
+                        "🌱 พร้อมคำนวณการใช้ไฟเมื่อรถเริ่มวิ่ง"
+                    },
+                    fontSize = if (isCompactH) 9.sp else 9.8.sp,
+                    fontWeight = FontWeight.Medium,
                     color = p.textSecondary,
-                    modifier = Modifier.padding(bottom = 3.dp)
+                    style = TabularNum,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
-            Text(
-                "⏱ ${formatDurationCompact(trip.durationSec)}  •  Max ${trip.maxSpeedKmh} กม./ชม.",
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
-                color = p.textSecondary,
-                style = TabularNum,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(p.surface)
-                    .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                    .clickable { onReset() },
-                contentAlignment = Alignment.Center
+            // Row 4: Friendly Action Buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("Reset", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, maxLines = 1, softWrap = false)
-            }
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .height(36.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(p.primary)
-                    .clickable { onSave() },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("บันทึก", fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.onPrimary, maxLines = 1, softWrap = false)
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(if (isCompactH) 28.dp else 33.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(p.surface)
+                        .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(9.dp))
+                        .clickable { onReset() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("🔄 เริ่มใหม่", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, maxLines = 1, softWrap = false)
+                }
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(if (isCompactH) 28.dp else 33.dp)
+                        .clip(RoundedCornerShape(9.dp))
+                        .background(p.primary)
+                        .clickable { onSave() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("💾 บันทึก", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = p.onPrimary, maxLines = 1, softWrap = false)
+                }
             }
         }
     }
+}
+
+internal fun headingFriendlyThai(deg: Float): String {
+    val dirs = arrayOf("เหนือ N", "ตอ.เหนือ NE", "ตะวันออก E", "ตอ.ใต้ SE", "ใต้ S", "ตต.ใต้ SW", "ตะวันตก W", "ตต.เหนือ NW")
+    val norm = ((deg % 360f) + 360f) % 360f
+    val idx = ((norm / 45f).roundToInt()) % 8
+    return dirs[idx]
+}
+
+internal fun efficiencyBadgeText(kwh100: Double): String = when {
+    kwh100 <= 0.0 -> "🌱 เริ่มทริป"
+    kwh100 <= 14.5 -> "🌿 ประหยัด"
+    kwh100 <= 18.0 -> "👍 ปกติ"
+    else -> "🔥 กินไฟสูง"
+}
+
+internal fun cabinTempFeelText(tempC: Double): String = when {
+    tempC <= 23.0 -> "🧊 เย็นฉ่ำ"
+    tempC <= 26.0 -> "😊 เย็นสบาย"
+    else -> "🌤️ อุ่น"
+}
+
+internal fun outsideTempFeelText(tempC: Double): String = when {
+    tempC >= 34.0 -> "🔥 อากาศร้อน"
+    tempC >= 29.0 -> "☀️ อบอุ่น"
+    else -> "🍃 เย็นสบาย"
+}
+
+internal fun tireHealthText(tire: TireData): String = when {
+    tire.tempC >= 60 -> "🔥 ยางร้อน!"
+    tire.psi < 31.0 -> "⚠️ ลมอ่อน!"
+    tire.psi > 42.0 -> "⚠️ ลมแข็ง"
+    else -> "✅ ปกติ"
 }
 
 internal fun headingShort(deg: Float): String {

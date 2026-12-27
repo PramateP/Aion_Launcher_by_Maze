@@ -54,7 +54,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.8.1).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.9.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -175,6 +175,8 @@ class CockpitController(
     private var lastSplitLeftPct: Int = 60
     private var wasNetworkOnline: Boolean = true
     private var lastAutoRefreshMs: Long = 0L
+    private var gpsSocAccumSinceGacSyncA: Double = 0.0
+    private var gpsSocAccumSinceGacSyncB: Double = 0.0
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -1281,20 +1283,64 @@ class CockpitController(
     }
 
     private fun accumulateTrip(deltaKm: Double, deltaSec: Long, speedKmh: Int) {
+        val safeKm = deltaKm.coerceAtLeast(0.0)
+        val rateKwh100 = _vehicle.value.consumptionKwh100.takeIf { it in 5.0..45.0 } ?: 14.2
+        val deltaKwh = safeKm * (rateKwh100 / 100.0)
+        val deltaSoc = (deltaKwh / AION_V_BATTERY_CAPACITY_KWH) * 100.0
+        gpsSocAccumSinceGacSyncA += deltaSoc
+        gpsSocAccumSinceGacSyncB += deltaSoc
+
         _tripA.update {
             it.copy(
-                distanceKm = it.distanceKm + deltaKm,
-                durationSec = it.durationSec + if (speedKmh > 0 || deltaKm > 0) deltaSec else 0L,
-                maxSpeedKmh = maxOf(it.maxSpeedKmh, speedKmh)
+                distanceKm = it.distanceKm + safeKm,
+                durationSec = it.durationSec + if (speedKmh > 0 || safeKm > 0) deltaSec else 0L,
+                maxSpeedKmh = maxOf(it.maxSpeedKmh, speedKmh),
+                usedEnergyKwh = it.effectiveEnergyKwh + deltaKwh,
+                usedSocPct = it.effectiveSocPct + deltaSoc,
+                lastObservedSocPct = if (it.lastObservedSocPct < 0.0) _vehicle.value.socPct else it.lastObservedSocPct
             )
         }
         _tripB.update {
             it.copy(
-                distanceKm = it.distanceKm + deltaKm,
-                durationSec = it.durationSec + if (speedKmh > 0 || deltaKm > 0) deltaSec else 0L,
-                maxSpeedKmh = maxOf(it.maxSpeedKmh, speedKmh)
+                distanceKm = it.distanceKm + safeKm,
+                durationSec = it.durationSec + if (speedKmh > 0 || safeKm > 0) deltaSec else 0L,
+                maxSpeedKmh = maxOf(it.maxSpeedKmh, speedKmh),
+                usedEnergyKwh = it.effectiveEnergyKwh + deltaKwh,
+                usedSocPct = it.effectiveSocPct + deltaSoc,
+                lastObservedSocPct = if (it.lastObservedSocPct < 0.0) _vehicle.value.socPct else it.lastObservedSocPct
             )
         }
+        persistTripSlots()
+    }
+
+    private fun reconcileTripWithLiveSoc(newSoc: Double, isCharging: Boolean) {
+        fun updateSlot(slot: TripSlot, gpsAccum: Double): TripSlot {
+            if (slot.lastObservedSocPct < 0.0) {
+                return slot.copy(lastObservedSocPct = newSoc)
+            }
+            if (!isCharging && newSoc < slot.lastObservedSocPct) {
+                val realDrop = (slot.lastObservedSocPct - newSoc).coerceAtLeast(0.0)
+                if (realDrop in 0.1..25.0 && realDrop > gpsAccum) {
+                    val extraSoc = realDrop - gpsAccum
+                    val extraKwh = (extraSoc / 100.0) * AION_V_BATTERY_CAPACITY_KWH
+                    return slot.copy(
+                        usedSocPct = slot.effectiveSocPct + extraSoc,
+                        usedEnergyKwh = slot.effectiveEnergyKwh + extraKwh,
+                        lastObservedSocPct = newSoc
+                    )
+                }
+                return slot.copy(lastObservedSocPct = newSoc)
+            }
+            return if (newSoc > slot.lastObservedSocPct) {
+                // Recharged mid-trip: update anchor without erasing energy already consumed
+                slot.copy(lastObservedSocPct = newSoc)
+            } else slot
+        }
+
+        _tripA.update { updateSlot(it, gpsSocAccumSinceGacSyncA) }
+        _tripB.update { updateSlot(it, gpsSocAccumSinceGacSyncB) }
+        gpsSocAccumSinceGacSyncA = 0.0
+        gpsSocAccumSinceGacSyncB = 0.0
         persistTripSlots()
     }
 
@@ -1303,14 +1349,24 @@ class CockpitController(
         if (!raw.isNullOrBlank()) {
             try {
                 val o = JSONObject(raw)
+                val dist = o.optDouble("distanceKm", defDist)
+                val derivedKwh = dist * 14.2 / 100.0
+                val derivedSoc = (derivedKwh / AION_V_BATTERY_CAPACITY_KWH) * 100.0
+                val kwh = o.optDouble("usedEnergyKwh", if (dist > 0.0) derivedKwh else 0.0)
+                val soc = o.optDouble("usedSocPct", if (dist > 0.0) derivedSoc else 0.0)
                 return TripSlot(
-                    distanceKm = o.optDouble("distanceKm", defDist),
+                    distanceKm = dist,
                     durationSec = o.optLong("durationSec", defSec),
-                    maxSpeedKmh = o.optInt("maxSpeedKmh", defMax)
+                    maxSpeedKmh = o.optInt("maxSpeedKmh", defMax),
+                    usedSocPct = soc,
+                    usedEnergyKwh = kwh,
+                    lastObservedSocPct = o.optDouble("lastObservedSocPct", -1.0)
                 )
             } catch (_: Exception) {}
         }
-        return TripSlot(defDist, defSec, defMax)
+        val defKwh = defDist * 14.2 / 100.0
+        val defSoc = (defKwh / AION_V_BATTERY_CAPACITY_KWH) * 100.0
+        return TripSlot(defDist, defSec, defMax, defSoc, defKwh, -1.0)
     }
 
     private fun persistTripSlots() {
@@ -1318,6 +1374,9 @@ class CockpitController(
             put("distanceKm", t.distanceKm)
             put("durationSec", t.durationSec)
             put("maxSpeedKmh", t.maxSpeedKmh)
+            put("usedSocPct", t.usedSocPct)
+            put("usedEnergyKwh", t.usedEnergyKwh)
+            put("lastObservedSocPct", t.lastObservedSocPct)
         }.toString()
         prefs.edit()
             .putString("trip_slot_A", encode(_tripA.value))
@@ -1332,14 +1391,20 @@ class CockpitController(
             val out = mutableListOf<SavedTripEntry>()
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
+                val dist = o.optDouble("distanceKm", 0.0)
+                val cons = o.optDouble("consumptionKwh100", 14.2)
+                val fallbackKwh = dist * cons / 100.0
+                val fallbackSoc = (fallbackKwh / AION_V_BATTERY_CAPACITY_KWH) * 100.0
                 out.add(
                     SavedTripEntry(
                         id = o.optString("id", "t_$i"),
                         slotName = o.optString("slotName", "Trip A"),
-                        distanceKm = o.optDouble("distanceKm", 0.0),
+                        distanceKm = dist,
                         durationSec = o.optLong("durationSec", 0L),
-                        consumptionKwh100 = o.optDouble("consumptionKwh100", 14.2),
-                        savedAt = o.optString("savedAt", "")
+                        consumptionKwh100 = cons,
+                        savedAt = o.optString("savedAt", ""),
+                        usedSocPct = o.optDouble("usedSocPct", fallbackSoc),
+                        usedEnergyKwh = o.optDouble("usedEnergyKwh", fallbackKwh)
                     )
                 )
             }
@@ -1359,32 +1424,48 @@ class CockpitController(
                 put("durationSec", e.durationSec)
                 put("consumptionKwh100", e.consumptionKwh100)
                 put("savedAt", e.savedAt)
+                put("usedSocPct", e.usedSocPct)
+                put("usedEnergyKwh", e.usedEnergyKwh)
             })
         }
         prefs.edit().putString("trip_history_v2", arr.toString()).commit()
     }
 
     fun resetTrip(slot: String) {
-        if (slot == "A") _tripA.value = TripSlot() else _tripB.value = TripSlot()
+        val fresh = TripSlot(lastObservedSocPct = _vehicle.value.socPct)
+        if (slot == "A") {
+            _tripA.value = fresh
+            gpsSocAccumSinceGacSyncA = 0.0
+        } else {
+            _tripB.value = fresh
+            gpsSocAccumSinceGacSyncB = 0.0
+        }
         persistTripSlots()
-        showToast("รีเซ็ต Trip $slot เป็น 0.0 กม. แล้ว")
+        showToast("รีเซ็ตทริป $slot เป็น 0.0 กม. / 0.0% แล้ว")
     }
 
     fun saveTrip(slot: String) {
         val src = if (slot == "A") _tripA.value else _tripB.value
+        val usedKwh = src.effectiveEnergyKwh
+        val usedSoc = src.effectiveSocPct
+        val tripCons = if (src.tripKwhPer100Km > 0.0) src.tripKwhPer100Km else _vehicle.value.consumptionKwh100
         val stamp = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
         val entry = SavedTripEntry(
             id = "trip_${System.currentTimeMillis()}",
-            slotName = "Trip $slot",
+            slotName = "ทริป $slot",
             distanceKm = src.distanceKm,
             durationSec = src.durationSec,
-            consumptionKwh100 = _vehicle.value.consumptionKwh100,
-            savedAt = stamp
+            consumptionKwh100 = tripCons,
+            savedAt = stamp,
+            usedSocPct = usedSoc,
+            usedEnergyKwh = usedKwh
         )
         val updated = listOf(entry) + _tripHistory.value
         _tripHistory.value = updated
         saveTripHistory(updated)
-        showToast("บันทึก Trip $slot (${String.format(Locale.US, "%.1f", src.distanceKm)} กม.) ลงประวัติถาวรแล้ว")
+        showToast(
+            "บันทึกทริป $slot (${String.format(Locale.US, "%.1f", src.distanceKm)} กม. • ⚡ ${String.format(Locale.US, "%.1f", usedKwh)} kWh / ${String.format(Locale.US, "%.1f", usedSoc)}%) แล้ว"
+        )
     }
 
     fun clearTripHistory() {
@@ -1986,6 +2067,7 @@ class CockpitController(
                         gacSessionState = "connected"
                     )
                 }
+                reconcileTripWithLiveSoc(_vehicle.value.socPct, _vehicle.value.isCharging)
             } else {
                 val stillAuthed = gacClient.isAuthenticated()
                 val authExpired = res.optBoolean("authExpired", false) || !stillAuthed
@@ -2068,6 +2150,9 @@ class CockpitController(
             put("distanceKm", t.distanceKm)
             put("durationSec", t.durationSec)
             put("maxSpeedKmh", t.maxSpeedKmh)
+            put("usedSocPct", t.usedSocPct)
+            put("usedEnergyKwh", t.usedEnergyKwh)
+            put("lastObservedSocPct", t.lastObservedSocPct)
         }
         root.put("tripA", encodeTrip(_tripA.value))
         root.put("tripB", encodeTrip(_tripB.value))
@@ -2081,6 +2166,8 @@ class CockpitController(
                 put("durationSec", e.durationSec)
                 put("consumptionKwh100", e.consumptionKwh100)
                 put("savedAt", e.savedAt)
+                put("usedSocPct", e.usedSocPct)
+                put("usedEnergyKwh", e.usedEnergyKwh)
             })
         }
         root.put("tripHistory", histArr)
@@ -2218,10 +2305,16 @@ class CockpitController(
                 }
             }
             root.optJSONObject("tripA")?.let { o ->
-                _tripA.value = TripSlot(o.optDouble("distanceKm", 0.0), o.optLong("durationSec", 0L), o.optInt("maxSpeedKmh", 0))
+                val dist = o.optDouble("distanceKm", 0.0)
+                val kwh = o.optDouble("usedEnergyKwh", dist * 14.2 / 100.0)
+                val soc = o.optDouble("usedSocPct", (kwh / AION_V_BATTERY_CAPACITY_KWH) * 100.0)
+                _tripA.value = TripSlot(dist, o.optLong("durationSec", 0L), o.optInt("maxSpeedKmh", 0), soc, kwh, o.optDouble("lastObservedSocPct", -1.0))
             }
             root.optJSONObject("tripB")?.let { o ->
-                _tripB.value = TripSlot(o.optDouble("distanceKm", 0.0), o.optLong("durationSec", 0L), o.optInt("maxSpeedKmh", 0))
+                val dist = o.optDouble("distanceKm", 0.0)
+                val kwh = o.optDouble("usedEnergyKwh", dist * 14.2 / 100.0)
+                val soc = o.optDouble("usedSocPct", (kwh / AION_V_BATTERY_CAPACITY_KWH) * 100.0)
+                _tripB.value = TripSlot(dist, o.optLong("durationSec", 0L), o.optInt("maxSpeedKmh", 0), soc, kwh, o.optDouble("lastObservedSocPct", -1.0))
             }
             persistTripSlots()
 
@@ -2229,14 +2322,20 @@ class CockpitController(
                 val out = mutableListOf<SavedTripEntry>()
                 for (i in 0 until arr.length()) {
                     val o = arr.optJSONObject(i) ?: continue
+                    val dist = o.optDouble("distanceKm", 0.0)
+                    val cons = o.optDouble("consumptionKwh100", 14.2)
+                    val kwh = o.optDouble("usedEnergyKwh", dist * cons / 100.0)
+                    val soc = o.optDouble("usedSocPct", (kwh / AION_V_BATTERY_CAPACITY_KWH) * 100.0)
                     out.add(
                         SavedTripEntry(
                             id = o.optString("id", "t_$i"),
                             slotName = o.optString("slotName", "Trip A"),
-                            distanceKm = o.optDouble("distanceKm", 0.0),
+                            distanceKm = dist,
                             durationSec = o.optLong("durationSec", 0L),
-                            consumptionKwh100 = o.optDouble("consumptionKwh100", 14.2),
-                            savedAt = o.optString("savedAt", "")
+                            consumptionKwh100 = cons,
+                            savedAt = o.optString("savedAt", ""),
+                            usedSocPct = soc,
+                            usedEnergyKwh = kwh
                         )
                     )
                 }

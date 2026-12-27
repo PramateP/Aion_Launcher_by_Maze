@@ -6197,7 +6197,7 @@ button, input, select {
 
 .vehicle-right-stack {
   display: grid;
-  grid-template-rows: 62fr 38fr;
+  grid-template-rows: 58fr 42fr;
   gap: 9px;
   min-height: 0;
   min-width: 0;
@@ -6331,11 +6331,18 @@ button, input, select {
 }
 
 .bat-range-row.bat-range-lg strong {
-  font-size: 1.52rem;
+  font-size: 1.42rem;
   line-height: 1.05;
   font-weight: 800;
   color: var(--md-primary);
   font-variant-numeric: tabular-nums;
+}
+
+.bat-range-prefix {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
 }
 
 .bat-range-row.bat-range-lg span {
@@ -6530,7 +6537,22 @@ button, input, select {
   color: var(--md-outline);
 }
 
-/* Tier 3: Trip A / Trip B */
+.sub-metric-hint {
+  font-size: clamp(0.54rem, 0.68vw, 0.62rem);
+  font-weight: 600;
+  color: var(--md-outline);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+
+.sub-metric-hint.accent {
+  color: var(--md-primary);
+}
+
+/* Tier 3: Trip A / Trip B with Electricity & Efficiency Box */
 .trip-pair-row {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -6542,7 +6564,8 @@ button, input, select {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 10px 12px;
+  gap: 4px;
+  padding: 9px 11px;
   border-radius: 16px;
   background: var(--md-surface-high);
   border: 1px solid var(--md-outline-variant);
@@ -6553,56 +6576,119 @@ button, input, select {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
+}
+
+.trip-head-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .trip-label {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 800;
   color: var(--md-primary);
+  white-space: nowrap;
+}
+
+.trip-eff-chip {
+  padding: 2px 6px;
+  border-radius: 7px;
+  font-size: 0.64rem;
+  font-weight: 700;
+  white-space: nowrap;
+  background: var(--md-success-container);
+  color: var(--md-success);
+}
+
+.trip-eff-chip.normal {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+}
+
+.trip-eff-chip.high {
+  background: var(--md-warning-container);
+  color: var(--md-warning);
+}
+
+.trip-eff-chip.idle {
+  background: var(--md-surface);
+  color: var(--md-outline);
 }
 
 .trip-hist-chip {
-  padding: 3px 8px;
-  border-radius: 8px;
+  padding: 2px 6px;
+  border-radius: 7px;
   border: none;
   background: var(--md-surface);
   color: var(--md-primary);
-  font-size: 0.69rem;
+  font-size: 0.66rem;
   font-weight: 700;
   cursor: pointer;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
 }
 
-.trip-mid-block {
+.trip-dist-time-row {
   display: flex;
-  flex-direction: column;
-  gap: 2px;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
 }
 
 .trip-dist-line {
   display: flex;
   align-items: baseline;
-  gap: 4px;
+  gap: 3px;
 }
 
 .trip-dist-line strong {
-  font-size: 1.7rem;
-  line-height: 1.08;
+  font-size: 1.54rem;
+  line-height: 1.06;
   font-weight: 800;
   color: var(--md-on-surface);
   font-variant-numeric: tabular-nums;
 }
 
 .trip-dist-line small {
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 600;
   color: var(--md-on-surface-variant);
 }
 
 .trip-meta-line {
-  font-size: 0.72rem;
+  font-size: 0.67rem;
+  font-weight: 500;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-energy-box {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 5px 8px;
+  border-radius: 10px;
+  background: var(--md-surface-lowest);
+  border: 1px solid color-mix(in srgb, var(--md-outline-variant) 75%, transparent);
+}
+
+.trip-energy-main {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--md-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-energy-rate {
+  font-size: 0.63rem;
   font-weight: 500;
   color: var(--md-on-surface-variant);
   white-space: nowrap;
@@ -6614,18 +6700,19 @@ button, input, select {
 .trip-btn-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 8px;
+  gap: 7px;
 }
 
 .trip-act-btn {
-  height: 36px;
-  border-radius: 10px;
+  height: 32px;
+  border-radius: 9px;
   border: 1px solid var(--md-outline-variant);
   background: var(--md-surface);
   color: var(--md-on-surface-variant);
-  font-size: 0.78rem;
+  font-size: 0.74rem;
   font-weight: 600;
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .trip-act-btn.primary {
@@ -6943,8 +7030,8 @@ button, input, select {
 #cockpit-app.self-split-active .vehicle-main-grid {
   display: grid !important;
   grid-template-columns: 1fr !important;
-  grid-template-rows: 34fr 38fr 12fr 16fr !important;
-  gap: 8px !important;
+  grid-template-rows: 34fr 35fr 12fr 19fr !important;
+  gap: 7px !important;
   min-height: 0 !important;
   flex: 1 1 auto !important;
 }
@@ -7002,20 +7089,31 @@ button, input, select {
 }
 
 #cockpit-app.self-split-active .trip-compact-card {
-  padding: 6px 9px;
+  padding: 5px 8px;
+  gap: 2px;
 }
 
 #cockpit-app.self-split-active .trip-dist-line strong {
-  font-size: 1.24rem;
+  font-size: 1.15rem;
 }
 
-#cockpit-app.self-split-active .trip-meta-line {
+#cockpit-app.self-split-active .trip-energy-box {
+  padding: 2px 6px;
+}
+
+#cockpit-app.self-split-active .trip-energy-main {
+  font-size: 0.61rem;
+}
+
+#cockpit-app.self-split-active .trip-energy-rate,
+#cockpit-app.self-split-active .trip-meta-line,
+#cockpit-app.self-split-active .sub-metric-hint {
   display: none;
 }
 
 #cockpit-app.self-split-active .trip-act-btn {
-  height: 26px;
-  font-size: 0.7rem;
+  height: 24px;
+  font-size: 0.66rem;
 }
 
 /* Simulated Partner App Pane */
