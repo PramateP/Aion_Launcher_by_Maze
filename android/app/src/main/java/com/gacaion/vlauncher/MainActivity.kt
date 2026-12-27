@@ -21,7 +21,7 @@ import com.gacaion.vlauncher.ui.GacVehicleSplitScreen
 
 /**
  * Native Kotlin + Jetpack Compose Home Launcher Activity (`android.intent.category.HOME`)
- * for the 14.6-inch RHD AION V Android AI Box display (v2.8.0).
+ * for the 14.6-inch RHD AION V Android AI Box display (v2.8.1).
  */
 class MainActivity : ComponentActivity() {
 

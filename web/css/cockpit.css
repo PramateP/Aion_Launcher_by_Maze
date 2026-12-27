@@ -5960,6 +5960,20 @@ button, input, select {
   display: none;
 }
 
+.veh-brand-logo {
+  height: 23px;
+  width: auto;
+  object-fit: contain;
+  flex-shrink: 0;
+  display: block;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+[data-theme="light"] .veh-brand-logo {
+  filter: brightness(0.09) contrast(1.12);
+}
+
 .veh-model-name {
   font-size: 1.04rem;
   font-weight: 800;
@@ -6913,6 +6927,10 @@ button, input, select {
 }
 
 /* Re-flow Vehicle Telemetry Card into Zero-Scroll 4-Tier Vertical GAC Stack in Split Mode */
+#cockpit-app.self-split-active .veh-brand-logo {
+  height: clamp(15px, 1.9vw, 19px);
+}
+
 #cockpit-app.self-split-active .vehicle-telemetry-zone {
   display: flex !important;
   flex-direction: column !important;

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,16 +27,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gacaion.vlauncher.R
 import com.gacaion.vlauncher.model.GpsDriveState
 import com.gacaion.vlauncher.model.TireData
 import com.gacaion.vlauncher.model.TripSlot
@@ -46,6 +51,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 private val TabularNum = TextStyle(fontFeatureSettings = "tnum")
+
+// Official transparent horizontal lockup: [ (G) GAC | AION V 602 LUXURY ] (1520 x 173 px)
+internal const val GAC_AION_V_LOGO_ASPECT = 1520f / 173f
 
 /**
  * Symmetrical Zero-Scroll EV Vehicle Dashboard (62% width on 14.6-inch RHD landscape cockpit).
@@ -235,13 +243,14 @@ private fun VehicleHeaderStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Text(
-                vehicle.modelName,
-                fontSize = 16.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = p.textPrimary,
-                maxLines = 1,
-                softWrap = false
+            Image(
+                painter = painterResource(R.drawable.gac_aion_v_602_luxury_logo),
+                contentDescription = vehicle.modelName,
+                contentScale = ContentScale.Fit,
+                colorFilter = ColorFilter.tint(p.textPrimary),
+                modifier = Modifier
+                    .height(23.dp)
+                    .aspectRatio(GAC_AION_V_LOGO_ASPECT)
             )
             Text(
                 vehicle.vin.takeLast(6),

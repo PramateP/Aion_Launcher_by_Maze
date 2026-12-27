@@ -54,7 +54,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.8.0).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.8.1).
  */
 class CockpitController(
     private val activity: Activity,

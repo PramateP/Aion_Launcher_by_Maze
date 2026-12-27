@@ -6,6 +6,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -29,14 +30,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gacaion.vlauncher.CockpitController
+import com.gacaion.vlauncher.R
 import com.gacaion.vlauncher.model.ActiveDialog
 import com.gacaion.vlauncher.model.TireData
 import com.gacaion.vlauncher.model.TripSlot
@@ -223,6 +228,7 @@ fun GacVehicleSplitScreen(
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val needsScroll = maxHeight < 420.dp
+                    val splitLogoHeight = (maxWidth * 0.043f).coerceIn(15.dp, 20.dp)
                     val containerMod = if (needsScroll) {
                         Modifier
                             .fillMaxSize()
@@ -253,13 +259,14 @@ fun GacVehicleSplitScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                Text(
-                                    vehicle.modelName,
-                                    fontSize = 14.5.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = p.textPrimary,
-                                    maxLines = 1,
-                                    softWrap = false
+                                Image(
+                                    painter = painterResource(R.drawable.gac_aion_v_602_luxury_logo),
+                                    contentDescription = vehicle.modelName,
+                                    contentScale = ContentScale.Fit,
+                                    colorFilter = ColorFilter.tint(p.textPrimary),
+                                    modifier = Modifier
+                                        .height(splitLogoHeight)
+                                        .aspectRatio(GAC_AION_V_LOGO_ASPECT)
                                 )
                                 Text(
                                     vehicle.vin.takeLast(6),

@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.8.1] - 2026-12-27
+
+### Changed & Added (Official `GAC | AION V 602 LUXURY` Brand Logo Lockup)
+- **สกัดไฟล์โลโก้จริงพื้นหลังโปร่งใส (`tools/generate-brand-logo.ps1`, `tools/logo_source_crops.png`)**:
+  - สกัดโลโก้ **`(G) GAC`** และ **`AION V 602 LUXURY`** (ตัว `A` ไม่มีขีดกลาง + ตัว `V` เอียงหนาเด่น + `602` ซ้อนบน `LUXURY`) ด้วย Luminance Seed + Dilation Halo Mask (`±4 px`) ให้ขอบ Anti-aliasing คมชัดไร้จุดดาวตกค้าง จัดเรียงเป็นแนวนอนความละเอียด **`1520×173 px`**
+  - บันทึกไว้ที่ `android/app/src/main/res/drawable/gac_aion_v_602_luxury_logo.png` และ `web/assets/gac-aion-v-602-luxury-logo.png`
+- **แทนที่ชื่อรุ่นข้อความธรรมดาในหัวการ์ดข้อมูลรถ (`RightVehicleColumn.kt`, `GacVehicleSplitScreen.kt`, `web/index.html`, `web/css/cockpit.css`)**:
+  - **โหมดเต็มจอ (Normal Cockpit):** แสดงโลโก้สูง `23 dp / 23 px` พร้อมปรับสีอัตโนมัติในโหมดสว่าง/มืด (`ColorFilter.tint(p.textPrimary)` และ CSS `[data-theme="light"]` filter) ไม่กินพื้นที่ผังรถและ TPMS
+  - **โหมด Split-Screen (GAC Vehicle-Only):** ย่อขนาดอัตโนมัติตามความกว้างหน้าต่าง Split (`15–20 dp` / `clamp(15px, 1.9vw, 19px)`) โดยคงความคมชัดของ `GAC | AION V 602 LUXURY`
+
+---
+
 ## [2.8.0] - 2026-12-27
 
 ### Added (Self Split-Screen, One-Tap Partner App Picker & GAC Vehicle-Only Split Layout)
