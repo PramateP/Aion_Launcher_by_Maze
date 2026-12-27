@@ -33,7 +33,10 @@ import com.gacaion.vlauncher.CockpitController
 import com.gacaion.vlauncher.model.ActiveDialog
 
 @Composable
-fun CockpitScreen(controller: CockpitController) {
+fun CockpitScreen(
+    controller: CockpitController,
+    renderDialogs: Boolean = true
+) {
     val p = LocalCockpitPalette.current
     val clockTime by controller.clockTime.collectAsState()
     val clockDate by controller.clockDate.collectAsState()
@@ -47,6 +50,7 @@ fun CockpitScreen(controller: CockpitController) {
     val splitPresets by controller.splitPresets.collectAsState()
     val quickAppSlots by controller.quickAppSlots.collectAsState()
     val installedApps by controller.installedApps.collectAsState()
+    val selfLauncherApp by controller.selfLauncherApp.collectAsState()
     val tripA by controller.tripA.collectAsState()
     val tripB by controller.tripB.collectAsState()
     val tripHistory by controller.tripHistory.collectAsState()
@@ -233,6 +237,34 @@ fun CockpitScreen(controller: CockpitController) {
                                 }
                             }
 
+                            // Self Split-Screen: One-Tap Partner Picker (GAC Vehicle-Only Split Mode)
+                            Row(
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(p.primaryContainer)
+                                    .border(1.dp, p.primary, RoundedCornerShape(99.dp))
+                                    .clickable { controller.openDialog(ActiveDialog.SELF_SPLIT_PICKER) }
+                                    .padding(horizontal = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    Icons.Rounded.ViewColumn,
+                                    contentDescription = "แบ่งจอข้อมูลรถ",
+                                    tint = p.onPrimaryContainer,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Text(
+                                    if (isCompactWidth) "แบ่งจอ" else "แบ่งจอข้อมูลรถ",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = p.onPrimaryContainer,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+
                             // System Tools: Quick Home, App Recovery & Backup/Restore
                             Row(
                                 modifier = Modifier
@@ -394,6 +426,7 @@ fun CockpitScreen(controller: CockpitController) {
                         quickAppSlots = quickAppSlots,
                         splitPresets = splitPresets,
                         installedApps = installedApps,
+                        selfLauncherApp = selfLauncherApp,
                         onLaunchApp = controller::launchApp,
                         onClearQuickSlot = controller::clearQuickAppSlot,
                         onPickQuickSlot = controller::openQuickAppPickerForSlot,
@@ -408,7 +441,9 @@ fun CockpitScreen(controller: CockpitController) {
         }
 
         // ==================== MODAL DIALOGS ====================
-        CockpitDialogsHost(controller = controller)
+        if (renderDialogs) {
+            CockpitDialogsHost(controller = controller)
+        }
 
         // ==================== TOAST BANNER ====================
         AnimatedVisibility(

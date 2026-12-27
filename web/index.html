@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>AION V Cockpit Launcher — Material Design 3</title>
-  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.7.1" />
-  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.7.1" />
+  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.8.0" />
+  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.8.0" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,7 +31,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/cockpit.css?v=2.7.1" />
+  <link rel="stylesheet" href="css/cockpit.css?v=2.8.0" />
   <script>
     (function () {
       window.__AION_BOOT_ERRORS__ = [];
@@ -88,7 +88,7 @@
 
         <button id="btn-app-updater" type="button" class="top-status-pill version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
           <span class="status-dot primary-dot"></span>
-          <span id="app-version-tag">v2.7.1</span>
+          <span id="app-version-tag">v2.8.0</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
@@ -104,6 +104,11 @@
 
         <button id="btn-floating-assist-toggle" class="hidden" aria-hidden="true">
           <span id="floating-assist-label">ทางลัด</span>
+        </button>
+
+        <button id="btn-self-split-picker" type="button" class="dock-toggle-pill self-split-trigger-pill" title="เข้าโหมดแบ่ง 2 จอ (เลือกแอปคู่คลิกเดียว + แสดงเฉพาะข้อมูลรถ GAC)">
+          <span aria-hidden="true">◫</span>
+          <span id="self-split-top-label">แบ่งจอข้อมูลรถ</span>
         </button>
 
         <button id="btn-system-tools" type="button" class="dock-toggle-pill" title="กู้คืนหน้าโฮม • รีสตาร์ท/บังคับหยุดแอปค้าง • สำรองและกู้คืนค่าตั้งค่า">
@@ -210,8 +215,40 @@
         </div>
       </section>
 
+      <!-- SIMULATED PARTNER APP PANE (Shown only on PC Preview during Self Split-Screen Mode) -->
+      <section id="self-split-partner-pane" class="panel-card self-split-partner-pane hidden" aria-label="หน้าต่างแอปคู่ในโหมด Split-Screen">
+        <div class="split-partner-head">
+          <div class="split-partner-title-wrap">
+            <span id="split-partner-icon" class="combo-mini-icon"></span>
+            <div>
+              <strong id="split-partner-name">Google Maps</strong>
+              <span id="split-partner-pkg">com.google.android.apps.maps</span>
+            </div>
+          </div>
+          <div class="split-partner-actions">
+            <button id="btn-split-toggle-single" type="button" class="mini-ghost-btn" title="สลับดูเฉพาะหน้าต่างข้อมูลรถ GAC เดี่ยว">ดูเฉพาะข้อมูลรถ</button>
+            <button id="btn-split-partner-change" type="button" class="mini-ghost-btn">🔄 เปลี่ยนแอปคู่</button>
+          </div>
+        </div>
+        <div id="split-partner-body" class="split-partner-body"></div>
+      </section>
+
       <!-- ZONE 2 (62%): VEHICLE DASHBOARD (1:1 NATIVE COMPOSE PARITY) -->
       <section class="panel-card vehicle-telemetry-zone">
+        <!-- Compact Split Mode Control Bar (shown only when Self Split-Screen Mode is active) -->
+        <div id="self-split-active-bar" class="self-split-active-bar hidden">
+          <div class="self-split-badge-left">
+            <span class="split-dot"></span>
+            <strong>Split Mode • เฉพาะข้อมูลรถ GAC</strong>
+          </div>
+          <div class="self-split-bar-btns">
+            <button id="btn-split-change-partner" type="button" class="split-bar-btn" title="เปลี่ยนแอปคู่">🔄 แอปคู่</button>
+            <button id="btn-split-cycle-ratio" type="button" class="split-bar-btn ratio" title="เปลี่ยนสัดส่วนหน้าจอ">60/40</button>
+            <button id="btn-split-swap-side" type="button" class="split-bar-btn" title="สลับฝั่งซ้าย ↔ ขวา">⇄ สลับฝั่ง</button>
+            <button id="btn-split-exit" type="button" class="split-bar-btn exit" title="ออกจากโหมด Split กลับหน้าโฮมเต็มจอ">⛶ ออก Split</button>
+          </div>
+        </div>
+
         <!-- 1. Header Strip (36px — aligned on exact same plane as Media source bar) -->
         <div class="vehicle-header-strip">
           <div class="veh-head-left">
@@ -1144,7 +1181,7 @@
         <div class="updater-ver-compare-grid">
           <div class="updater-ver-card">
             <span class="updater-ver-label">เวอร์ชันปัจจุบันในเครื่อง</span>
-            <strong id="updater-current-ver" class="updater-ver-num">v2.7.1</strong>
+            <strong id="updater-current-ver" class="updater-ver-num">v2.8.0</strong>
             <span id="updater-env-meta" class="updater-ver-sub">ตรวจสอบสภาพแวดล้อม...</span>
           </div>
           <div class="updater-ver-arrow" aria-hidden="true">→</div>
@@ -1293,10 +1330,60 @@
       </div>
     </div>
 
+    <!-- ==================== ONE-TAP SELF SPLIT-SCREEN PARTNER PICKER MODAL ==================== -->
+    <div id="self-split-modal" class="modal-backdrop hidden">
+      <div class="modal-window self-split-modal-window">
+        <div class="modal-header">
+          <div>
+            <h2>◫ แบ่งจอข้อมูลรถ (Self Split-Screen)</h2>
+            <p class="modal-sub">เลือกแอปคู่ในคลิกเดียว • เมื่ออยู่ในโหมด Split จะซ่อน Media และแอปทั้งหมด เหลือเฉพาะข้อมูลรถ GAC</p>
+          </div>
+          <button id="btn-close-self-split" type="button" class="close-modal-btn">✕ ปิด</button>
+        </div>
+
+        <!-- 1. Last Partner One-Tap Resume Banner -->
+        <div class="self-split-last-card">
+          <span id="ss-last-icon" class="combo-mini-icon ss-last-ico"></span>
+          <div class="self-split-last-meta">
+            <strong id="ss-last-title">⚡ แอปคู่ล่าสุด: Google Maps</strong>
+            <span id="ss-last-sub">60/40 • ข้อมูลรถอยู่ขวา (RHD)</span>
+          </div>
+          <button id="btn-ss-save-preset" type="button" class="secondary-action-btn">⭐ บันทึก Preset</button>
+          <button id="btn-ss-launch-last" type="button" class="primary-action-btn">เปิดทันที</button>
+        </div>
+
+        <!-- 2. Side & Ratio Selector -->
+        <div class="self-split-config-row">
+          <div class="self-split-chip-group">
+            <button type="button" class="ss-side-chip active" data-on-right="true">ข้อมูลรถอยู่ขวา • RHD</button>
+            <button type="button" class="ss-side-chip" data-on-right="false">ข้อมูลรถอยู่ซ้าย</button>
+          </div>
+          <div class="self-split-chip-group">
+            <button type="button" class="ss-ratio-chip active" data-left-pct="60">60/40</button>
+            <button type="button" class="ss-ratio-chip" data-left-pct="50">50/50</button>
+            <button type="button" class="ss-ratio-chip" data-left-pct="40">40/60</button>
+          </div>
+        </div>
+
+        <!-- 3. Recommended One-Tap Apps -->
+        <div class="self-split-sec-head">
+          <strong>แอปแนะนำคลิกเดียว (แตะเพื่อแบ่งจอทันที)</strong>
+          <button id="btn-ss-toggle-all" type="button" class="mini-ghost-btn">ดูแอปทั้งหมดบนกล่อง</button>
+        </div>
+        <div id="ss-recommended-grid" class="self-split-rec-grid"></div>
+
+        <!-- 4. All Installed Apps (Searchable) -->
+        <div id="ss-all-apps-wrap" class="self-split-all-wrap hidden">
+          <input id="input-ss-search" type="text" class="self-split-search" placeholder="ค้นหาแอปที่ติดตั้งบนกล่อง AI Box..." />
+          <div id="ss-all-apps-grid" class="self-split-all-grid"></div>
+        </div>
+      </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="cockpit-toast" class="cockpit-toast hidden"></div>
   </div>
 
-  <script type="module" src="js/app.js?v=2.7.1"></script>
+  <script type="module" src="js/app.js?v=2.8.0"></script>
 </body>
 </html>

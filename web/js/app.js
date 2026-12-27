@@ -3,6 +3,8 @@ import { AION_V_COLORS, GAC_THAILAND_MODELS } from './vehicle-catalog.js';
 import {
   AndroidBoxBridge,
   AI_BOX_PERMISSION_STEPS,
+  SELF_LAUNCHER_PKG,
+  SELF_LAUNCHER_APP,
   parseSplitLeftPercent,
   formatSplitRatio,
 } from './android-bridge.js';
@@ -589,6 +591,8 @@ function createAppTile(app, { onClickOverride, onLongPress } = {}) {
   btn.className = 'app-tile';
   const iconHtml = app.iconBase64
     ? `<img src="data:image/png;base64,${app.iconBase64}" alt="${app.name}" />`
+    : app.iconUrl
+    ? `<img src="${app.iconUrl}" alt="${app.name || ''}" style="width:100%;height:100%;object-fit:cover;border-radius:8px;" />`
     : app.iconSvg;
 
   btn.innerHTML = `
@@ -726,9 +730,13 @@ function openAppActionSheet(app) {
 })();
 
 function renderMiniAppIcon(app) {
-  return (app && app.iconBase64)
-    ? `<img src="data:image/png;base64,${app.iconBase64}" alt="${app.name || ''}" />`
-    : (app && app.iconSvg) ? app.iconSvg : '';
+  if (app && app.iconBase64) {
+    return `<img src="data:image/png;base64,${app.iconBase64}" alt="${app.name || ''}" />`;
+  }
+  if (app && app.iconUrl) {
+    return `<img src="${app.iconUrl}" alt="${app.name || ''}" style="width:100%;height:100%;object-fit:cover;border-radius:7px;" />`;
+  }
+  return (app && app.iconSvg) ? app.iconSvg : '';
 }
 
 function renderSplitPresetsBar() {
@@ -880,6 +888,18 @@ function openSplitPreviewModal(combo) {
   const eff = combo.effectiveLeftPkg
     ? combo
     : androidBridge.resolvePresetForLayout(combo, currentLayout);
+  if (eff.effectiveLeftPkg === SELF_LAUNCHER_PKG || eff.effectiveRightPkg === SELF_LAUNCHER_PKG) {
+    const launcherOnRight = eff.effectiveRightPkg === SELF_LAUNCHER_PKG;
+    const partnerPkg = launcherOnRight ? eff.effectiveLeftPkg : eff.effectiveRightPkg;
+    if (typeof window.__enterSelfSplitMode === 'function') {
+      window.__enterSelfSplitMode({
+        partnerPkg,
+        launcherOnRight,
+        leftPercent: eff.effectiveLeftPercent !== undefined ? eff.effectiveLeftPercent : 60,
+      });
+      return;
+    }
+  }
   activePreviewPresetId = eff.id || null;
   activePreviewCombo = eff;
 
@@ -953,7 +973,7 @@ function updateRatioFormUI(ratioOrPct) {
 }
 
 function loadFormFromPreset(preset) {
-  const apps = androidBridge.loadInstalledApps();
+  const apps = androidBridge.getSplitSelectableApps();
   const selLeft = document.getElementById('preset-select-left');
   const selRight = document.getElementById('preset-select-right');
 
@@ -3257,6 +3277,7 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
       splitPresets: androidBridge.loadSplitPresets(),
       tripData: androidBridge.loadTripData(),
       syncSettings: syncCfg,
+      selfSplitPrefs: androidBridge.loadSelfSplitPrefs(),
       darkTheme: currentTheme === 'dark',
     };
     const json = JSON.stringify(payload, null, 2);
@@ -3299,6 +3320,9 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
           if (chkAuto) chkAuto.checked = Boolean(syncCfg.autoRefreshOnReconnect);
           syncPollChips();
         }
+        if (data.selfSplitPrefs && typeof data.selfSplitPrefs === 'object') {
+          androidBridge.saveSelfSplitPrefs(data.selfSplitPrefs);
+        }
         renderAppsAndSplitPresets();
         const msg = `กู้คืนค่าตั้งค่าจาก "${file.name}" สำเร็จแล้ว`;
         if (backupStatusEl) backupStatusEl.textContent = msg;
@@ -3312,4 +3336,259 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
     };
     reader.readAsText(file);
   });
+})();
+
+// ==================== v2.8.0 SELF SPLIT-SCREEN & ONE-TAP PARTNER PICKER ====================
+(function initSelfSplitMode() {
+  const appRoot = document.getElementById('cockpit-app');
+  const modal = document.getElementById('self-split-modal');
+  const partnerPane = document.getElementById('self-split-partner-pane');
+  const activeBar = document.getElementById('self-split-active-bar');
+  const recGrid = document.getElementById('ss-recommended-grid');
+  const allWrap = document.getElementById('ss-all-apps-wrap');
+  const allGrid = document.getElementById('ss-all-apps-grid');
+  const searchInput = document.getElementById('input-ss-search');
+  const btnToggleAll = document.getElementById('btn-ss-toggle-all');
+  const btnToggleSingle = document.getElementById('btn-split-toggle-single');
+
+  let ssPrefs = androidBridge.loadSelfSplitPrefs();
+  let splitActive = false;
+  let singlePaneOnly = false;
+  let showAll = false;
+
+  const persistPrefs = () => {
+    ssPrefs = androidBridge.saveSelfSplitPrefs(ssPrefs);
+  };
+
+  const syncConfigUI = () => {
+    document.querySelectorAll('.ss-side-chip').forEach((btn) => {
+      btn.classList.toggle('active', String(ssPrefs.launcherOnRight) === btn.dataset.onRight);
+    });
+    document.querySelectorAll('.ss-ratio-chip').forEach((btn) => {
+      btn.classList.toggle('active', Number(btn.dataset.leftPct) === Number(ssPrefs.leftPercent));
+    });
+    const lastApp = androidBridge.getAppByPackage(ssPrefs.lastPartnerPkg);
+    const lastIcon = document.getElementById('ss-last-icon');
+    const lastTitle = document.getElementById('ss-last-title');
+    const lastSub = document.getElementById('ss-last-sub');
+    if (lastIcon) lastIcon.innerHTML = renderMiniAppIcon(lastApp);
+    if (lastTitle) lastTitle.textContent = `⚡ แอปคู่ล่าสุด: ${lastApp.name || ssPrefs.lastPartnerName}`;
+    if (lastSub) {
+      lastSub.textContent = `${formatSplitRatio(ssPrefs.leftPercent, '/')} • ${ssPrefs.launcherOnRight ? 'ข้อมูลรถอยู่ขวา (RHD)' : 'ข้อมูลรถอยู่ซ้าย'}`;
+    }
+    const ratioBtn = document.getElementById('btn-split-cycle-ratio');
+    if (ratioBtn) ratioBtn.textContent = formatSplitRatio(ssPrefs.leftPercent, '/');
+  };
+
+  const renderPartnerPreview = () => {
+    const app = androidBridge.getAppByPackage(ssPrefs.lastPartnerPkg);
+    const pIcon = document.getElementById('split-partner-icon');
+    const pName = document.getElementById('split-partner-name');
+    const pPkg = document.getElementById('split-partner-pkg');
+    const pBody = document.getElementById('split-partner-body');
+    if (pIcon) pIcon.innerHTML = renderMiniAppIcon(app);
+    if (pName) pName.textContent = app.name;
+    if (pPkg) pPkg.textContent = app.packageName;
+    if (pBody) {
+      const sidePct = ssPrefs.launcherOnRight ? ssPrefs.leftPercent : (100 - ssPrefs.leftPercent);
+      pBody.innerHTML = `
+        <div style="width:68px;height:68px;display:grid;place-items:center;">${renderMiniAppIcon(app)}</div>
+        <h3 style="margin:0;font-size:1.25rem;">${app.name}</h3>
+        <code class="mock-pkg-chip">${app.packageName}</code>
+        <p class="mock-pane-sub">หน้าต่างจำลองโหมด Split-Screen (${sidePct}% ของจอ 14.6 นิ้ว)<br/>บนกล่อง Android AI Box จะเปิดแอป <strong>${app.name}</strong> จริงคู่กับหน้าข้อมูลรถ GAC</p>
+      `;
+    }
+  };
+
+  const applySplitLayoutClasses = () => {
+    if (!appRoot) return;
+    appRoot.classList.toggle('self-split-active', splitActive);
+    appRoot.classList.toggle('split-single-only', splitActive && singlePaneOnly);
+    appRoot.classList.toggle('launcher-right', ssPrefs.launcherOnRight);
+    appRoot.classList.toggle('launcher-left', !ssPrefs.launcherOnRight);
+    appRoot.style.setProperty('--split-left-fr', `${ssPrefs.leftPercent}fr`);
+    appRoot.style.setProperty('--split-right-fr', `${100 - ssPrefs.leftPercent}fr`);
+    partnerPane?.classList.toggle('hidden', !splitActive || singlePaneOnly);
+    activeBar?.classList.toggle('hidden', !splitActive);
+    if (btnToggleSingle) {
+      btnToggleSingle.textContent = singlePaneOnly ? 'แสดงคู่แอปจำลอง' : 'ดูเฉพาะข้อมูลรถ';
+    }
+    syncConfigUI();
+    if (splitActive) renderPartnerPreview();
+  };
+
+  const enterSelfSplitMode = ({ partnerPkg, launcherOnRight, leftPercent } = {}) => {
+    const targetPkg = (partnerPkg && partnerPkg !== SELF_LAUNCHER_PKG) ? partnerPkg : ssPrefs.lastPartnerPkg;
+    const app = androidBridge.getAppByPackage(targetPkg);
+    ssPrefs = {
+      ...ssPrefs,
+      lastPartnerPkg: targetPkg,
+      lastPartnerName: app.name || targetPkg,
+      launcherOnRight: typeof launcherOnRight === 'boolean' ? launcherOnRight : ssPrefs.launcherOnRight,
+      leftPercent: [40, 50, 60].includes(Number(leftPercent)) ? Number(leftPercent) : ssPrefs.leftPercent,
+    };
+    persistPrefs();
+    splitActive = true;
+    modal?.classList.add('hidden');
+    applySplitLayoutClasses();
+    showToast(`เข้าโหมด Split-Screen: ${ssPrefs.lastPartnerName} + AION V ข้อมูลรถ (${formatSplitRatio(ssPrefs.leftPercent, '/')})`);
+  };
+
+  const exitSelfSplitMode = () => {
+    splitActive = false;
+    singlePaneOnly = false;
+    applySplitLayoutClasses();
+    showToast('ออกจากโหมด Split-Screen กลับหน้า Cockpit เต็มจอแล้ว');
+  };
+
+  window.__enterSelfSplitMode = enterSelfSplitMode;
+
+  const renderPartnerPickerModal = () => {
+    syncConfigUI();
+    const allApps = androidBridge.loadInstalledApps().filter((a) => a.packageName !== SELF_LAUNCHER_PKG);
+    const priority = [
+      'com.google.android.apps.maps',
+      'com.spotify.music',
+      'com.google.android.apps.youtube.music',
+      'com.google.android.youtube',
+    ];
+    const quickPkgs = androidBridge.loadQuickApps().filter((p) => p && p !== SELF_LAUNCHER_PKG);
+    const seen = new Set();
+    const recommended = [];
+    [...priority, ...quickPkgs].forEach((pkg) => {
+      if (seen.has(pkg) || recommended.length >= 8) return;
+      seen.add(pkg);
+      recommended.push(androidBridge.getAppByPackage(pkg));
+    });
+
+    if (recGrid) {
+      recGrid.innerHTML = '';
+      recommended.forEach((app) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `ss-rec-tile${app.packageName === ssPrefs.lastPartnerPkg ? ' active' : ''}`;
+        btn.innerHTML = `
+          <span class="combo-mini-icon">${renderMiniAppIcon(app)}</span>
+          <div style="min-width:0;flex:1;">
+            <strong>${app.name}</strong>
+            <span>แตะแบ่งจอทันที</span>
+          </div>
+        `;
+        btn.addEventListener('click', () => enterSelfSplitMode({ partnerPkg: app.packageName }));
+        recGrid.appendChild(btn);
+      });
+    }
+
+    if (allWrap && btnToggleAll) {
+      allWrap.classList.toggle('hidden', !showAll);
+      btnToggleAll.textContent = showAll ? 'ซ่อนรายการทั้งหมด' : `ดูแอปทั้งหมดบนกล่อง (${allApps.length})`;
+    }
+
+    if (allGrid) {
+      const q = (searchInput?.value || '').trim().toLowerCase();
+      const filtered = q ? allApps.filter((a) => a.name.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q)) : allApps;
+      allGrid.innerHTML = '';
+      filtered.forEach((app) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'ss-all-tile';
+        btn.innerHTML = `
+          <span class="combo-mini-icon">${renderMiniAppIcon(app)}</span>
+          <span>${app.name}</span>
+        `;
+        btn.addEventListener('click', () => enterSelfSplitMode({ partnerPkg: app.packageName }));
+        allGrid.appendChild(btn);
+      });
+    }
+  };
+
+  const openModal = () => {
+    renderPartnerPickerModal();
+    modal?.classList.remove('hidden');
+  };
+
+  document.getElementById('btn-self-split-picker')?.addEventListener('click', openModal);
+  document.getElementById('btn-close-self-split')?.addEventListener('click', () => modal?.classList.add('hidden'));
+  document.getElementById('btn-split-change-partner')?.addEventListener('click', openModal);
+  document.getElementById('btn-split-partner-change')?.addEventListener('click', openModal);
+  document.getElementById('btn-ss-launch-last')?.addEventListener('click', () => enterSelfSplitMode({ partnerPkg: ssPrefs.lastPartnerPkg }));
+  document.getElementById('btn-split-exit')?.addEventListener('click', exitSelfSplitMode);
+
+  document.getElementById('btn-split-swap-side')?.addEventListener('click', () => {
+    ssPrefs = {
+      ...ssPrefs,
+      launcherOnRight: !ssPrefs.launcherOnRight,
+      leftPercent: 100 - ssPrefs.leftPercent,
+    };
+    persistPrefs();
+    applySplitLayoutClasses();
+    showToast(ssPrefs.launcherOnRight ? 'สลับฝั่ง: ข้อมูลรถอยู่ขวา (RHD)' : 'สลับฝั่ง: ข้อมูลรถอยู่ซ้าย');
+  });
+
+  document.getElementById('btn-split-cycle-ratio')?.addEventListener('click', () => {
+    ssPrefs = {
+      ...ssPrefs,
+      leftPercent: ssPrefs.leftPercent === 60 ? 50 : ssPrefs.leftPercent === 50 ? 40 : 60,
+    };
+    persistPrefs();
+    applySplitLayoutClasses();
+    showToast(`เปลี่ยนสัดส่วนหน้าจอเป็น ${formatSplitRatio(ssPrefs.leftPercent, '/')}`);
+  });
+
+  btnToggleSingle?.addEventListener('click', () => {
+    singlePaneOnly = !singlePaneOnly;
+    applySplitLayoutClasses();
+  });
+
+  document.getElementById('btn-ss-save-preset')?.addEventListener('click', () => {
+    const partnerApp = androidBridge.getAppByPackage(ssPrefs.lastPartnerPkg);
+    const leftPkg = ssPrefs.launcherOnRight ? ssPrefs.lastPartnerPkg : SELF_LAUNCHER_PKG;
+    const rightPkg = ssPrefs.launcherOnRight ? SELF_LAUNCHER_PKG : ssPrefs.lastPartnerPkg;
+    androidBridge.upsertSplitPreset({
+      id: `self_${ssPrefs.lastPartnerPkg.replace(/\./g, '_')}`,
+      label: `${partnerApp.name} + ข้อมูลรถ`,
+      leftPkg,
+      rightPkg,
+      leftName: ssPrefs.launcherOnRight ? partnerApp.name : SELF_LAUNCHER_APP.name,
+      rightName: ssPrefs.launcherOnRight ? SELF_LAUNCHER_APP.name : partnerApp.name,
+      leftPercent: ssPrefs.leftPercent,
+      ratio: formatSplitRatio(ssPrefs.leftPercent, ':'),
+    });
+    renderSplitPresetsBar();
+    showToast(`บันทึก "${partnerApp.name} + ข้อมูลรถ" (${formatSplitRatio(ssPrefs.leftPercent, '/')}) ลงแถบคู่แอปแล้ว`);
+  });
+
+  document.querySelectorAll('.ss-side-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ssPrefs = { ...ssPrefs, launcherOnRight: btn.dataset.onRight === 'true' };
+      persistPrefs();
+      syncConfigUI();
+      if (splitActive) applySplitLayoutClasses();
+    });
+  });
+
+  document.querySelectorAll('.ss-ratio-chip').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      ssPrefs = { ...ssPrefs, leftPercent: Number(btn.dataset.leftPct) };
+      persistPrefs();
+      syncConfigUI();
+      if (splitActive) applySplitLayoutClasses();
+    });
+  });
+
+  btnToggleAll?.addEventListener('click', () => {
+    showAll = !showAll;
+    renderPartnerPickerModal();
+  });
+
+  searchInput?.addEventListener('input', () => renderPartnerPickerModal());
+
+  // Support `?split=1` URL query for instant PC Preview testing
+  try {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('split') === '1') {
+      singlePaneOnly = params.get('single') === '1';
+      enterSelfSplitMode({ partnerPkg: ssPrefs.lastPartnerPkg });
+    }
+  } catch (_) {}
 })();

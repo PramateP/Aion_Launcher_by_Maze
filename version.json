@@ -1,7 +1,7 @@
 {
-  "versionName": "2.7.1",
-  "versionCode": 23,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.7.1.apk",
+  "versionName": "2.8.0",
+  "versionCode": 24,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.8.0.apk",
   "publishedAt": "2026-12-27",
-  "releaseNotes": "- ย้ายแถบสถิติย่อย 4 ช่อง (ไมล์สะสม | สิ้นเปลือง | ในรถ | ภายนอก) มาไว้คอลัมน์กลางใต้ผังโครงสร้างรถ & TPMS\n- ขยายวงแหวนแบตเตอรี่ SoC (12 ขีดสเกล + วงแสง Glow) พร้อมระยะทางวิ่งและค่า Temp/HV/12V\n- อัปเกรดมาตรวัดความเร็ว GPS เป็นหน้าปัดเข็มอนาล็อก 250° (0–180 กม./ชม., ขีดสเกล 19 ขีด + ตัวเลขย่อย 0–180, เข็มเรืองแสงเคลื่อนไหวนุ่มนวล) คู่ตัวเลขดิจิทัลด้านล่างทั้งบน Android และ PC Preview"
+  "releaseNotes": "- Self Split-Screen & VehicleSplitActivity (ACTIVITY_TYPE_STANDARD แยก taskAffinity) รองรับการแบ่งหน้าจอบนเฟิร์มแวร์กล่อง AI Box ที่ล็อกหน้า Home Launcher\n- One-Tap Partner App Picker: ปุ่ม '◫ แบ่งจอข้อมูลรถ' เปิดแผงเลือกแอปคู่คลิกเดียว มีปุ่ม 'แอปคู่ล่าสุด', ปุ่มบันทึก Preset, เลือกฝั่งซ้าย-ขวา (ค่าเริ่มต้นข้อมูลรถอยู่ขวา RHD), สัดส่วน 60/40 · 50/50 · 40/60 และค้นหาแอปทั้งหมดบนกล่อง\n- เพิ่ม 'AION V ข้อมูลรถ' (com.gacaion.vlauncher) ในตัวเลือก Split-Screen Presets และ Default Preset 'นำทาง + ข้อมูลรถ AION V (60/40)'\n- GAC Vehicle-Only Split Layout: ซ่อน Media Player, Quick Apps, Split Presets, App Drawer และ Bottom Dock ทั้งหมดเมื่ออยู่ใน Split Mode แสดงเฉพาะข้อมูลรถ GAC (SoC/ระยะทาง/ความเร็วเข็ม+ดิจิทัล/ผังรถ+TPMS/สถิติ 4 ช่อง/Trip A-B) พร้อมปุ่มเปลี่ยนแอปคู่ สลับฝั่ง และออก Split"
 }

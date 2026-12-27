@@ -1,7 +1,11 @@
 package com.gacaion.vlauncher
 
+import android.content.Intent
+import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
+import android.os.SystemClock
+import android.util.DisplayMetrics
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowInsetsController
@@ -13,12 +17,19 @@ import androidx.compose.runtime.getValue
 import com.gacaion.vlauncher.model.ActiveDialog
 import com.gacaion.vlauncher.ui.AionCockpitTheme
 import com.gacaion.vlauncher.ui.CockpitScreen
+import com.gacaion.vlauncher.ui.GacVehicleSplitScreen
 
 /**
  * Native Kotlin + Jetpack Compose Home Launcher Activity (`android.intent.category.HOME`)
- * for the 14.6-inch RHD AION V Android AI Box display (v2.7.1).
+ * for the 14.6-inch RHD AION V Android AI Box display (v2.8.0).
  */
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        @Volatile
+        var activeController: CockpitController? = null
+            private set
+    }
 
     private lateinit var networkMonitor: NetworkMonitor
     private lateinit var gacNativeClient: GacConnectNativeClient
@@ -47,6 +58,7 @@ class MainActivity : ComponentActivity() {
             networkMonitor = networkMonitor,
             gitUpdater = gitUpdater
         )
+        activeController = controller
 
         MediaPlaybackListenerService.onMediaUpdateListener = { json ->
             controller.onMediaChangedFromService(json)
@@ -65,20 +77,73 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val isDark by controller.darkTheme.collectAsState()
+            val selfSplit by controller.selfSplit.collectAsState()
             AionCockpitTheme(darkTheme = isDark) {
-                CockpitScreen(controller = controller)
+                if (selfSplit.activeInMainActivity) {
+                    GacVehicleSplitScreen(
+                        controller = controller,
+                        hostActivity = this@MainActivity,
+                        renderDialogs = !selfSplit.splitActivityForeground
+                    )
+                } else {
+                    CockpitScreen(
+                        controller = controller,
+                        renderDialogs = !selfSplit.splitActivityForeground
+                    )
+                }
             }
         }
 
-        window.decorView.post { enableImmersiveCockpitMode() }
+        window.decorView.post {
+            enableImmersiveCockpitMode()
+            syncMultiWindowState(isInMultiWindowMode)
+        }
         networkMonitor.start()
         controller.start()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (::controller.isInitialized &&
+            SystemClock.elapsedRealtime() - controller.lastSelfSplitLaunchElapsedMs > 2500L
+        ) {
+            VehicleSplitActivity.finishIfRunning()
+        }
     }
 
     override fun onResume() {
         super.onResume()
         enableImmersiveCockpitMode()
+        syncMultiWindowState(isInMultiWindowMode)
         if (::controller.isInitialized) controller.onResume()
+    }
+
+    override fun onMultiWindowModeChanged(isInMultiWindowMode: Boolean, newConfig: Configuration) {
+        super.onMultiWindowModeChanged(isInMultiWindowMode, newConfig)
+        syncMultiWindowState(isInMultiWindowMode)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        syncMultiWindowState(isInMultiWindowMode)
+    }
+
+    private fun syncMultiWindowState(inMultiWindow: Boolean) {
+        if (!::controller.isInitialized) return
+        val fullW = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            windowManager.maximumWindowMetrics.bounds.width()
+        } else {
+            val dm = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealMetrics(dm)
+            dm.widthPixels
+        }
+        val curW = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            windowManager.currentWindowMetrics.bounds.width()
+        } else {
+            resources.displayMetrics.widthPixels
+        }
+        controller.updateMainActivityMultiWindowState(inMultiWindow, curW, fullW)
     }
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
@@ -100,7 +165,10 @@ class MainActivity : ComponentActivity() {
         MediaPlaybackListenerService.onMediaUpdateListener = null
         if (::networkMonitor.isInitialized) networkMonitor.stop()
         if (::gitUpdater.isInitialized) gitUpdater.shutdown()
-        if (::controller.isInitialized) controller.destroy()
+        if (::controller.isInitialized) {
+            if (activeController === controller) activeController = null
+            controller.destroy()
+        }
         super.onDestroy()
     }
 

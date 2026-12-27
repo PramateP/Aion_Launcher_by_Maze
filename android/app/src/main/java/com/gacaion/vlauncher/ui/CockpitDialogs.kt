@@ -57,6 +57,7 @@ fun CockpitDialogsHost(controller: CockpitController) {
         ActiveDialog.SETUP_WIZARD -> SetupWizardDialog(controller)
         ActiveDialog.GIT_UPDATER -> GitUpdaterDialog(controller)
         ActiveDialog.SYSTEM_TOOLS -> SystemToolsDialog(controller)
+        ActiveDialog.SELF_SPLIT_PICKER -> SelfSplitPartnerDialog(controller)
         ActiveDialog.NONE -> Unit
     }
 
@@ -336,7 +337,7 @@ private fun QuickAppPickerDialog(controller: CockpitController) {
 private fun SplitPresetManagerDialog(controller: CockpitController) {
     val p = LocalCockpitPalette.current
     val presets by controller.splitPresets.collectAsState()
-    val apps by controller.installedApps.collectAsState()
+    val apps by controller.splitSelectableApps.collectAsState()
 
     var editingId by remember { mutableStateOf(presets.firstOrNull()?.id ?: "new_${System.currentTimeMillis()}") }
     var label by remember { mutableStateOf(presets.firstOrNull()?.label ?: "") }
@@ -446,6 +447,10 @@ private fun SplitPresetManagerDialog(controller: CockpitController) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Button(
                         onClick = {
+                            if (leftPkg == rightPkg) {
+                                controller.showToast("กรุณาเลือกแอปฝั่งซ้ายและขวาให้ต่างกัน")
+                                return@Button
+                            }
                             val lName = apps.firstOrNull { it.packageName == leftPkg }?.label ?: leftPkg.substringAfterLast('.')
                             val rName = apps.firstOrNull { it.packageName == rightPkg }?.label ?: rightPkg.substringAfterLast('.')
                             val item = SplitPresetItem(
@@ -495,6 +500,341 @@ private fun AppDropdownPicker(
                         expanded = false
                     }
                 )
+            }
+        }
+    }
+}
+
+// ==================== 3B. ONE-TAP SELF SPLIT-SCREEN PARTNER PICKER ====================
+@Composable
+private fun SelfSplitPartnerDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val selfSplit by controller.selfSplit.collectAsState()
+    val installedApps by controller.installedApps.collectAsState()
+    val quickSlots by controller.quickAppSlots.collectAsState()
+    val recentPkgs by controller.recentPackages.collectAsState()
+    val wizardSteps by controller.wizardSteps.collectAsState()
+    val hostActivity = androidx.compose.ui.platform.LocalContext.current as? android.app.Activity
+
+    var showAllApps by remember { mutableStateOf(false) }
+    var search by remember { mutableStateOf("") }
+
+    val appsByPkg = remember(installedApps) { installedApps.associateBy { it.packageName } }
+    val recommended = remember(installedApps, quickSlots, recentPkgs) {
+        val priority = listOf(
+            "com.google.android.apps.maps",
+            "com.spotify.music",
+            "com.google.android.apps.youtube.music",
+            "com.google.android.youtube"
+        )
+        val orderedPkgs = (priority + quickSlots.filter { it.isNotBlank() } + recentPkgs)
+            .filter { it != SELF_LAUNCHER_PKG }
+            .distinct()
+        val list = mutableListOf<InstalledAppInfo>()
+        for (pkg in orderedPkgs) {
+            val found = appsByPkg[pkg]
+            if (found != null) {
+                list.add(found)
+            } else if (pkg in priority) {
+                list.add(
+                    InstalledAppInfo(
+                        packageName = pkg,
+                        label = controller.resolveAppLabel(pkg),
+                        icon = null,
+                        resizable = true,
+                        isSystemApp = false
+                    )
+                )
+            }
+            if (list.size >= 8) break
+        }
+        list
+    }
+
+    val filteredAll = remember(installedApps, search) {
+        if (search.isBlank()) installedApps
+        else installedApps.filter { it.label.contains(search, true) || it.packageName.contains(search, true) }
+    }
+
+    val a11yGranted = wizardSteps.firstOrNull { it.id == "a11y" }?.granted == true
+    val lastPartnerApp = appsByPkg[selfSplit.lastPartnerPkg]
+
+    CockpitDialogShell(
+        title = "◫ แบ่งจอข้อมูลรถ (Self Split-Screen)",
+        subtitle = "เลือกแอปคู่ในคลิกเดียว • เมื่ออยู่ในโหมด Split จะซ่อน Media และแอปทั้งหมด เหลือเฉพาะข้อมูลรถ GAC",
+        widthFraction = 0.84f,
+        maxHeightDp = 640,
+        onDismiss = controller::closeDialogs
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // 1. One-Tap Last Partner Resume Banner
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                color = p.primaryContainer.copy(alpha = 0.45f),
+                border = androidx.compose.foundation.BorderStroke(1.2.dp, p.primary)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (lastPartnerApp?.icon != null) {
+                        Image(
+                            bitmap = lastPartnerApp.icon,
+                            contentDescription = selfSplit.lastPartnerName,
+                            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(10.dp))
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier.size(42.dp).clip(RoundedCornerShape(10.dp)).background(p.surfaceHigh),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.ViewColumn, contentDescription = null, tint = p.primary, modifier = Modifier.size(22.dp))
+                        }
+                    }
+
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "⚡ แอปคู่ล่าสุด: ${selfSplit.lastPartnerName}",
+                            fontSize = 14.5.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = p.textPrimary,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "${selfSplit.ratioLabel} • ${if (selfSplit.launcherOnRight) "ข้อมูลรถอยู่ขวา (RHD)" else "ข้อมูลรถอยู่ซ้าย"}",
+                            fontSize = 11.5.sp,
+                            color = p.textSecondary
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = { controller.saveCurrentSelfSplitAsPreset(selfSplit.lastPartnerPkg) }
+                    ) {
+                        Text("⭐ บันทึก Preset", maxLines = 1, softWrap = false, fontSize = 12.sp)
+                    }
+
+                    Button(
+                        onClick = {
+                            if (hostActivity != null) {
+                                controller.launchSelfSplitWithPartner(selfSplit.lastPartnerPkg, hostActivity = hostActivity)
+                            } else {
+                                controller.launchSelfSplitWithPartner(selfSplit.lastPartnerPkg)
+                            }
+                        }
+                    ) {
+                        Text("เปิดทันที", maxLines = 1, softWrap = false, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+
+            // 2. Side & Ratio Controls
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                FilterChip(
+                    selected = selfSplit.launcherOnRight,
+                    onClick = { controller.updateSelfSplitConfig(launcherOnRight = true) },
+                    label = { Text("ข้อมูลรถอยู่ขวา • RHD", maxLines = 1, softWrap = false) }
+                )
+                FilterChip(
+                    selected = !selfSplit.launcherOnRight,
+                    onClick = { controller.updateSelfSplitConfig(launcherOnRight = false) },
+                    label = { Text("ข้อมูลรถอยู่ซ้าย", maxLines = 1, softWrap = false) }
+                )
+                Spacer(Modifier.weight(1f))
+                listOf(60, 50, 40).forEach { pct ->
+                    FilterChip(
+                        selected = selfSplit.leftPercent == pct,
+                        onClick = { controller.updateSelfSplitConfig(leftPercent = pct) },
+                        label = { Text("$pct/${100 - pct}", maxLines = 1, softWrap = false) }
+                    )
+                }
+            }
+
+            if (!a11yGranted) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(p.warningContainer.copy(alpha = 0.6f))
+                        .clickable { controller.triggerWizardStep("a11y") }
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        "แนะนำเปิดสิทธิ์ Accessibility (WI-04) เพื่อให้จัดแบ่ง 2 หน้าจออัตโนมัติได้เสถียรขึ้น",
+                        fontSize = 11.5.sp,
+                        color = p.warning,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text("ตั้งค่า →", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = p.warning)
+                }
+            }
+
+            // 3. One-Tap Recommended Partner Apps
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "แอปแนะนำคลิกเดียว (แตะเพื่อแบ่งจอทันที)",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = p.textPrimary
+                )
+                TextButton(onClick = { showAllApps = !showAllApps }) {
+                    Text(
+                        if (showAllApps) "ซ่อนรายการทั้งหมด" else "ดูแอปทั้งหมดบนกล่อง (${installedApps.size})"
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                recommended.take(4).forEach { app ->
+                    val installed = appsByPkg.containsKey(app.packageName)
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(74.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .clickable {
+                                if (hostActivity != null) {
+                                    controller.launchSelfSplitWithPartner(app.packageName, hostActivity = hostActivity)
+                                } else {
+                                    controller.launchSelfSplitWithPartner(app.packageName)
+                                }
+                            },
+                        shape = RoundedCornerShape(14.dp),
+                        color = p.surfaceHigh,
+                        border = androidx.compose.foundation.BorderStroke(
+                            1.dp,
+                            if (app.packageName == selfSplit.lastPartnerPkg) p.primary else p.outline.copy(alpha = 0.6f)
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            if (app.icon != null) {
+                                Image(app.icon, app.label, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)))
+                            } else {
+                                Box(
+                                    modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)).background(p.primaryContainer),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(app.label.take(1).uppercase(), fontWeight = FontWeight.Bold, color = p.onPrimaryContainer)
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(app.label, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    if (!installed) "ยังไม่ได้ติดตั้ง" else if (!app.resizable) "อาจล็อกขนาด" else "แตะแบ่งจอ",
+                                    fontSize = 10.5.sp,
+                                    color = if (!installed) p.warning else p.textMuted,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (recommended.size > 4) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    recommended.drop(4).take(4).forEach { app ->
+                        Surface(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(54.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable {
+                                    if (hostActivity != null) {
+                                        controller.launchSelfSplitWithPartner(app.packageName, hostActivity = hostActivity)
+                                    } else {
+                                        controller.launchSelfSplitWithPartner(app.packageName)
+                                    }
+                                },
+                            shape = RoundedCornerShape(12.dp),
+                            color = p.surfaceLowest,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, p.outline.copy(alpha = 0.55f))
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                if (app.icon != null) {
+                                    Image(app.icon, app.label, modifier = Modifier.size(28.dp).clip(RoundedCornerShape(7.dp)))
+                                }
+                                Text(app.label, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                        }
+                    }
+                    repeat((4 - recommended.drop(4).take(4).size).coerceAtLeast(0)) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+
+            // 4. All Installed Apps Search & Grid
+            if (showAllApps) {
+                OutlinedTextField(
+                    value = search,
+                    onValueChange = { search = it },
+                    placeholder = { Text("ค้นหาแอปที่ติดตั้งบนกล่อง AI Box...") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                LazyVerticalGrid(
+                    columns = GridCells.Adaptive(minSize = 112.dp),
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 240.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(filteredAll, key = { it.packageName }) { app ->
+                        Column(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(p.surfaceHigh)
+                                .clickable {
+                                    if (hostActivity != null) {
+                                        controller.launchSelfSplitWithPartner(app.packageName, hostActivity = hostActivity)
+                                    } else {
+                                        controller.launchSelfSplitWithPartner(app.packageName)
+                                    }
+                                }
+                                .padding(10.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            if (app.icon != null) {
+                                Image(app.icon, app.label, modifier = Modifier.size(36.dp).clip(RoundedCornerShape(9.dp)))
+                            }
+                            Text(app.label, fontSize = 11.sp, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
             }
         }
     }

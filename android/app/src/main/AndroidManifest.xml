@@ -50,16 +50,18 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="AION V Launcher"
+        android:resizeableActivity="true"
         android:supportsRtl="true"
         android:usesCleartextTraffic="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"
             android:exported="true"
             android:launchMode="singleTask"
             android:clearTaskOnLaunch="true"
+            android:resizeableActivity="true"
             android:stateNotNeeded="true"
             android:screenOrientation="sensorLandscape">
 
@@ -76,6 +78,16 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- Standard Resizable Multi-Window Activity for GAC Vehicle-Only Split-Screen Mode -->
+        <activity
+            android:name=".VehicleSplitActivity"
+            android:exported="false"
+            android:label="AION V ข้อมูลรถ"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.gacaion.vlauncher.vehiclesplit"
+            android:resizeableActivity="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode" />
 
         <!-- Accessibility Shortcut (Home / Back) & Split-Screen Helper Service -->
         <service

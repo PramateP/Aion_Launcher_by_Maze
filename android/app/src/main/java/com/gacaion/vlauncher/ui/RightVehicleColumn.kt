@@ -336,7 +336,7 @@ private fun VehicleHeaderStrip(
 }
 
 @Composable
-private fun StatusChip(label: String, warn: Boolean, p: CockpitPalette) {
+internal fun StatusChip(label: String, warn: Boolean, p: CockpitPalette) {
     Text(
         text = label,
         fontSize = 11.5.sp,
@@ -514,7 +514,7 @@ private fun TpmsWheelPod(
 }
 
 @Composable
-private fun StructuralChassisCanvas(
+internal fun StructuralChassisCanvas(
     modifier: Modifier,
     vehicle: VehicleState,
     p: CockpitPalette
@@ -935,7 +935,7 @@ private fun TwinGaugesClusterCard(
 }
 
 @Composable
-private fun AnalogDigitalSpeedometerGauge(
+internal fun AnalogDigitalSpeedometerGauge(
     modifier: Modifier,
     speedKmh: Float,
     p: CockpitPalette
@@ -1117,7 +1117,7 @@ private fun AnalogDigitalSpeedometerGauge(
 }
 
 @Composable
-private fun FourSubMetricsRow(
+internal fun FourSubMetricsRow(
     modifier: Modifier,
     vehicle: VehicleState,
     p: CockpitPalette
@@ -1365,14 +1365,14 @@ private fun TripCompactCard(
     }
 }
 
-private fun headingShort(deg: Float): String {
+internal fun headingShort(deg: Float): String {
     val dirs = arrayOf("N", "NE", "E", "SE", "S", "SW", "W", "NW")
     val norm = ((deg % 360f) + 360f) % 360f
     val idx = ((norm / 45f).roundToInt()) % 8
     return dirs[idx]
 }
 
-private fun formatDurationCompact(sec: Long): String {
+internal fun formatDurationCompact(sec: Long): String {
     val h = sec / 3600L
     val m = (sec % 3600L) / 60L
     return "${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}"

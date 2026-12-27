@@ -6785,3 +6785,424 @@ button, input, select {
   font-weight: 600;
   color: var(--md-primary);
 }
+
+/* ==================== v2.8.0 SELF SPLIT-SCREEN & GAC VEHICLE-ONLY MODE ==================== */
+.self-split-trigger-pill {
+  background: var(--md-primary-container) !important;
+  border-color: var(--md-primary) !important;
+  color: var(--md-on-primary-container) !important;
+}
+
+#cockpit-app.self-split-active .quick-rail,
+#cockpit-app.self-split-active .apps-media-zone,
+#cockpit-app.self-split-active #bottom-apps-dock,
+#cockpit-app.self-split-active #btn-toggle-dock,
+#cockpit-app.self-split-active #btn-self-split-picker,
+#cockpit-app.self-split-active #btn-system-tools {
+  display: none !important;
+}
+
+#cockpit-app.self-split-active .cockpit-body {
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+#cockpit-app.self-split-active .cockpit-grid {
+  display: grid !important;
+  grid-template-columns: var(--split-left-fr, 60fr) var(--split-right-fr, 40fr) !important;
+  gap: 10px !important;
+  min-height: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+#cockpit-app.self-split-active.split-single-only .cockpit-grid {
+  grid-template-columns: 1fr !important;
+}
+
+#cockpit-app.self-split-active.split-single-only #self-split-partner-pane {
+  display: none !important;
+}
+
+#cockpit-app.self-split-active #self-split-partner-pane {
+  display: flex !important;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  min-height: 0;
+  min-width: 0;
+}
+
+#cockpit-app.self-split-active.launcher-right #self-split-partner-pane {
+  order: 1;
+}
+
+#cockpit-app.self-split-active.launcher-right .vehicle-telemetry-zone {
+  order: 2;
+}
+
+#cockpit-app.self-split-active.launcher-left .vehicle-telemetry-zone {
+  order: 1;
+}
+
+#cockpit-app.self-split-active.launcher-left #self-split-partner-pane {
+  order: 2;
+}
+
+.self-split-active-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--md-primary-container) 35%, var(--md-surface-high));
+  border: 1px solid color-mix(in srgb, var(--md-primary) 55%, transparent);
+  flex-shrink: 0;
+}
+
+.self-split-badge-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.72rem;
+  color: var(--md-on-surface);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.self-split-badge-left .split-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--md-primary);
+  flex-shrink: 0;
+}
+
+.self-split-bar-btns {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+
+.split-bar-btn {
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface);
+  color: var(--md-on-surface);
+  font-size: 0.68rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.split-bar-btn.ratio {
+  background: var(--md-primary-container);
+  color: var(--md-on-primary-container);
+  border-color: var(--md-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.split-bar-btn.exit {
+  background: var(--md-primary);
+  color: var(--md-on-primary);
+  border-color: transparent;
+}
+
+/* Re-flow Vehicle Telemetry Card into Zero-Scroll 4-Tier Vertical GAC Stack in Split Mode */
+#cockpit-app.self-split-active .vehicle-telemetry-zone {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 10px 12px !important;
+  min-height: 0 !important;
+  min-width: 0 !important;
+}
+
+#cockpit-app.self-split-active .vehicle-main-grid {
+  display: grid !important;
+  grid-template-columns: 1fr !important;
+  grid-template-rows: 34fr 38fr 12fr 16fr !important;
+  gap: 8px !important;
+  min-height: 0 !important;
+  flex: 1 1 auto !important;
+}
+
+#cockpit-app.self-split-active .vehicle-center-col,
+#cockpit-app.self-split-active .vehicle-right-stack {
+  display: contents !important;
+}
+
+#cockpit-app.self-split-active .twin-gauges-card {
+  order: 1;
+  padding: 7px 8px;
+  gap: 8px;
+}
+
+#cockpit-app.self-split-active .blueprint-tpms-card {
+  order: 2;
+  padding: 7px 10px;
+  gap: 4px;
+}
+
+#cockpit-app.self-split-active .sub-metrics-row {
+  order: 3;
+  gap: 6px;
+}
+
+#cockpit-app.self-split-active .trip-pair-row {
+  order: 4;
+  gap: 8px;
+}
+
+#cockpit-app.self-split-active .soc-ring-wrap.soc-ring-lg {
+  min-height: 60px;
+  max-height: 98px;
+}
+
+#cockpit-app.self-split-active .soc-ring-pct-row.soc-pct-lg {
+  font-size: 1.24rem;
+}
+
+#cockpit-app.self-split-active .bat-range-row.bat-range-lg strong {
+  font-size: 1.24rem;
+}
+
+#cockpit-app.self-split-active .digital-speed-window strong {
+  font-size: 1.28rem;
+}
+
+#cockpit-app.self-split-active .tpms-pod {
+  padding: 6px 8px;
+}
+
+#cockpit-app.self-split-active .tpms-val-row strong {
+  font-size: 1.18rem;
+}
+
+#cockpit-app.self-split-active .trip-compact-card {
+  padding: 6px 9px;
+}
+
+#cockpit-app.self-split-active .trip-dist-line strong {
+  font-size: 1.24rem;
+}
+
+#cockpit-app.self-split-active .trip-meta-line {
+  display: none;
+}
+
+#cockpit-app.self-split-active .trip-act-btn {
+  height: 26px;
+  font-size: 0.7rem;
+}
+
+/* Simulated Partner App Pane */
+.split-partner-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--md-outline-variant);
+}
+
+.split-partner-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.split-partner-title-wrap strong {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--md-on-surface);
+}
+
+.split-partner-title-wrap span {
+  font-size: 0.68rem;
+  color: var(--md-outline);
+}
+
+.split-partner-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.split-partner-body {
+  flex: 1;
+  min-height: 0;
+  border-radius: 16px;
+  background: var(--md-surface-lowest);
+  border: 1px dashed var(--md-outline-variant);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+  padding: 20px;
+}
+
+/* One-Tap Partner Picker Modal */
+.self-split-modal-window {
+  width: min(860px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.self-split-last-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--md-primary-container) 42%, var(--md-surface));
+  border: 1.2px solid var(--md-primary);
+}
+
+.ss-last-ico {
+  width: 42px;
+  height: 42px;
+  flex-shrink: 0;
+}
+
+.self-split-last-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.self-split-last-meta strong {
+  font-size: 0.95rem;
+  color: var(--md-on-surface);
+}
+
+.self-split-last-meta span {
+  font-size: 0.74rem;
+  color: var(--md-on-surface-variant);
+}
+
+.self-split-config-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.self-split-chip-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ss-side-chip,
+.ss-ratio-chip {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-high);
+  color: var(--md-on-surface-variant);
+  font-size: 0.76rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.ss-side-chip.active,
+.ss-ratio-chip.active {
+  background: var(--md-primary-container);
+  border-color: var(--md-primary);
+  color: var(--md-on-primary-container);
+}
+
+.self-split-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.84rem;
+  color: var(--md-on-surface);
+}
+
+.self-split-rec-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.ss-rec-tile {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 68px;
+  padding: 0 12px;
+  border-radius: 14px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-high);
+  color: var(--md-on-surface);
+  cursor: pointer;
+  text-align: left;
+}
+
+.ss-rec-tile.active {
+  border-color: var(--md-primary);
+}
+
+.ss-rec-tile strong {
+  display: block;
+  font-size: 0.82rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ss-rec-tile span {
+  display: block;
+  font-size: 0.68rem;
+  color: var(--md-outline);
+}
+
+.self-split-all-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.self-split-search {
+  height: 38px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-lowest);
+  color: var(--md-on-surface);
+  font-size: 0.84rem;
+}
+
+.self-split-all-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 8px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.ss-all-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 10px 6px;
+  border-radius: 12px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-high);
+  color: var(--md-on-surface);
+  font-size: 0.72rem;
+  cursor: pointer;
+}

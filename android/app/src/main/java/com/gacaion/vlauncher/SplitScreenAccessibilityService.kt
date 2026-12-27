@@ -194,13 +194,25 @@ class SplitScreenAccessibilityService : AccessibilityService() {
         container.addView(
             makeActionChip("⌂ Home", "#7AD0E8", "#003544") {
                 hideQuickAssistMenu()
+                VehicleSplitActivity.finishIfRunning()
                 performHomeAction()
             }
         )
+        val inVehicleSplit = VehicleSplitActivity.activeInstance != null
         container.addView(
-            makeActionChip("⊞ Split", "#263038", "#7AD0E8") {
+            makeActionChip(if (inVehicleSplit) "⊞ ออก Split" else "⊞ Split", "#263038", "#7AD0E8") {
                 hideQuickAssistMenu()
-                triggerSplitDock()
+                if (VehicleSplitActivity.activeInstance != null) {
+                    val ctrl = MainActivity.activeController
+                    if (ctrl != null) {
+                        mainHandler.post { ctrl.exitSelfSplitMode() }
+                    } else {
+                        VehicleSplitActivity.finishIfRunning()
+                        performHomeAction()
+                    }
+                } else {
+                    triggerSplitDock()
+                }
             }
         )
         val closeBtn = TextView(this).apply {

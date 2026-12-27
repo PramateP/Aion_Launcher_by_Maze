@@ -2,6 +2,20 @@ package com.gacaion.vlauncher.model
 
 import androidx.compose.ui.graphics.ImageBitmap
 
+const val SELF_LAUNCHER_PKG = "com.gacaion.vlauncher"
+const val SELF_LAUNCHER_LABEL = "AION V ข้อมูลรถ"
+
+data class SelfSplitUiState(
+    val activeInMainActivity: Boolean = false,
+    val splitActivityForeground: Boolean = false,
+    val lastPartnerPkg: String = "com.google.android.apps.maps",
+    val lastPartnerName: String = "Google Maps",
+    val launcherOnRight: Boolean = true, // RHD default: partner left, AION V telemetry right near driver
+    val leftPercent: Int = 60            // Default 60% Maps (left) / 40% AION V (right)
+) {
+    val ratioLabel: String get() = "$leftPercent/${100 - leftPercent}"
+}
+
 data class InstalledAppInfo(
     val packageName: String,
     val label: String,
@@ -181,7 +195,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.7.1",
+    val currentVersion: String = "2.8.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
@@ -218,5 +232,6 @@ enum class ActiveDialog {
     GAC_LOGIN,
     SETUP_WIZARD,
     GIT_UPDATER,
-    SYSTEM_TOOLS
+    SYSTEM_TOOLS,
+    SELF_SPLIT_PICKER
 }

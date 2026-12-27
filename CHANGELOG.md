@@ -4,6 +4,23 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.8.0] - 2026-12-27
+
+### Added (Self Split-Screen, One-Tap Partner App Picker & GAC Vehicle-Only Split Layout)
+- **Self Split-Screen Architecture (`AndroidManifest.xml`, `VehicleSplitActivity.kt`, `MainActivity.kt`, `SplitScreenAccessibilityService.kt`)**:
+  - เพิ่ม **`VehicleSplitActivity`** (`ACTIVITY_TYPE_STANDARD`, `resizeableActivity="true"`, `taskAffinity` แยก และไม่ใส่ `CATEGORY_HOME` / `screenOrientation`) เพื่อให้กล่อง AI Box ที่ล็อก Home Launcher สามารถเปิดแบ่ง 2 หน้าจอคู่กับแอปอื่นได้จริงผ่าน `ActivityOptions.setLaunchBounds` (อ้างอิงขนาดจอจริงด้วย `maximumWindowMetrics.bounds` / `getRealMetrics`) + `FLAG_ACTIVITY_LAUNCH_ADJACENT` + Accessibility `GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN`
+  - ตรวจจับ `isInMultiWindowMode` และอัตราส่วนความกว้างหน้าต่างเทียบจอจริง (`windowWidth < fullScreenWidth * 0.78f`) ทั้งใน `MainActivity` และ `VehicleSplitActivity` เพื่อสลับ UI เป็น **GAC Vehicle-Only Split Layout** อัตโนมัติ และคืนกลับหน้า Cockpit เต็มจอทันทีเมื่อออกจาก Split Mode
+  - ปรับ `SplitScreenAccessibilityService` ให้ปุ่ม `⌂ Home` ปิดหน้าต่าง Split ได้อย่างสะอาด และปุ่ม `⊞ Split` เปลี่ยนเป็น `⊞ ออก Split` เมื่อกำลังอยู่ใน `VehicleSplitActivity`
+- **One-Tap Partner App Picker & `"AION V ข้อมูลรถ"` ใน Split Presets (`CockpitModels.kt`, `CockpitViewModel.kt`, `CockpitDialogs.kt`, `BottomAppsSplitDock.kt`)**:
+  - เพิ่มปุ่ม **`◫ แบ่งจอข้อมูลรถ`** บน Top Bar เปิดแผงเลือกแอปคู่ในคลิกเดียว: แสดงปุ่มเปิดซ้ำ **แอปคู่ล่าสุด**, ปุ่ม **`⭐ บันทึก Preset`**, ตัวเลือกฝั่ง (`ข้อมูลรถอยู่ขวา RHD` / `อยู่ซ้าย`), สัดส่วน (`60/40`, `50/50`, `40/60`), แอปแนะนำ (`Google Maps`, `Spotify`, `YT Music`, `YouTube` + แอปด่วน/ล่าสุด) และรายการค้นหาแอปทั้งหมดบนกล่อง AI Box
+  - เพิ่ม **`AION V ข้อมูลรถ` (`com.gacaion.vlauncher`)** พร้อมไอคอนแอปจริงใน `splitSelectableApps` และเพิ่ม Default Preset **`นำทาง + ข้อมูลรถ AION V (60/40)`** โดยไม่ปะปนใน App Drawer หรือ Quick Apps เดี่ยว
+- **GAC Vehicle-Only Split Layout (`GacVehicleSplitScreen.kt`, `RightVehicleColumn.kt`, `web/`)**:
+  - ซ่อน **Media Player**, **Quick Apps**, **Split Presets**, **App Drawer / `+ เพิ่มแอป` / `ซ่อนทางลัด`** และ **Bottom Dock** ทั้งหมดเมื่ออยู่ใน Split Mode
+  - แสดงเฉพาะข้อมูลรถ GAC (`AION V 602 Luxury`, `SoC %` + ระยะทางวิ่ง + `Temp/HV/12V`, หน้าปัดความเร็วเข็ม+ดิจิทัล, ผังรถ + TPMS 4 ล้อ, สถิติย่อย 4 ช่อง และ `Trip A/B` แบบ `tabular-nums` Zero-Scroll) พร้อมปุ่ม **`🔄 แอปคู่`**, **`⇄ สลับฝั่ง`** และ **`⛶ ออก Split`**
+  - รองรับโหมดจำลอง Split-Screen และ **`?split=1` / `?split=1&single=1`** บน PC Preview (`http://localhost:8787`) แบบ 1:1 และบันทึก `selfSplit` ใน Backup & Restore JSON
+
+---
+
 ## [2.7.1] - 2026-12-27
 
 ### Changed & Added (Center 4-Metric Strip + Enlarged Twin Instrument Cluster: SoC Ring & Analog-Digital Speedometer)

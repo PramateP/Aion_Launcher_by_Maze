@@ -39,6 +39,7 @@ fun BottomAppsSplitDock(
     quickAppSlots: List<String>,
     splitPresets: List<SplitPresetItem>,
     installedApps: List<InstalledAppInfo>,
+    selfLauncherApp: InstalledAppInfo? = null,
     onLaunchApp: (String) -> Unit,
     onClearQuickSlot: (Int) -> Unit,
     onPickQuickSlot: (Int) -> Unit,
@@ -50,6 +51,9 @@ fun BottomAppsSplitDock(
 ) {
     val p = LocalCockpitPalette.current
     val appsByPkg = installedApps.associateBy { it.packageName }
+    val splitAppsByPkg = if (selfLauncherApp != null) {
+        appsByPkg + (selfLauncherApp.packageName to selfLauncherApp)
+    } else appsByPkg
     val slots = quickAppSlots.take(8).let {
         if (it.size < 8) it + List(8 - it.size) { "" } else it
     }
@@ -80,7 +84,7 @@ fun BottomAppsSplitDock(
                         .weight(0.50f)
                         .fillMaxHeight(),
                     splitPresets = splitPresets,
-                    appsByPkg = appsByPkg,
+                    appsByPkg = splitAppsByPkg,
                     p = p,
                     onLaunchSplit = onLaunchSplit,
                     onSwapSplit = onSwapSplit,
@@ -110,7 +114,7 @@ fun BottomAppsSplitDock(
                         .fillMaxWidth()
                         .height(92.dp),
                     splitPresets = splitPresets,
-                    appsByPkg = appsByPkg,
+                    appsByPkg = splitAppsByPkg,
                     p = p,
                     onLaunchSplit = onLaunchSplit,
                     onSwapSplit = onSwapSplit,

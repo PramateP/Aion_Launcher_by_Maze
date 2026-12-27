@@ -31,9 +31,11 @@ import android.os.Environment
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.provider.MediaStore
 import android.provider.Settings
 import android.util.Base64
+import android.util.DisplayMetrics
 import java.io.File
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -52,7 +54,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.7.1).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.8.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -87,6 +89,26 @@ class CockpitController(
 
     private val _installedApps = MutableStateFlow<List<InstalledAppInfo>>(emptyList())
     val installedApps: StateFlow<List<InstalledAppInfo>> = _installedApps.asStateFlow()
+
+    private val _selfLauncherApp = MutableStateFlow(
+        InstalledAppInfo(
+            packageName = SELF_LAUNCHER_PKG,
+            label = SELF_LAUNCHER_LABEL,
+            icon = null,
+            resizable = true,
+            isSystemApp = false
+        )
+    )
+    val selfLauncherApp: StateFlow<InstalledAppInfo> = _selfLauncherApp.asStateFlow()
+
+    private val _splitSelectableApps = MutableStateFlow<List<InstalledAppInfo>>(listOf(_selfLauncherApp.value))
+    val splitSelectableApps: StateFlow<List<InstalledAppInfo>> = _splitSelectableApps.asStateFlow()
+
+    private val _selfSplit = MutableStateFlow(loadSelfSplitState())
+    val selfSplit: StateFlow<SelfSplitUiState> = _selfSplit.asStateFlow()
+
+    @Volatile
+    var lastSelfSplitLaunchElapsedMs: Long = 0L
 
     private val _quickAppSlots = MutableStateFlow<List<String>>(loadQuickAppSlots())
     val quickAppSlots: StateFlow<List<String>> = _quickAppSlots.asStateFlow()
@@ -381,7 +403,21 @@ class CockpitController(
                 list.add(InstalledAppInfo(pkg, label, bmp, resizable, isSys))
             }
             list.sortBy { it.label.lowercase(Locale.getDefault()) }
+            val selfBmp = try {
+                drawableToBitmap(pm.getApplicationIcon(activity.packageName))?.asImageBitmap()
+            } catch (_: Exception) {
+                null
+            }
+            val selfInfo = InstalledAppInfo(
+                packageName = SELF_LAUNCHER_PKG,
+                label = SELF_LAUNCHER_LABEL,
+                icon = selfBmp,
+                resizable = true,
+                isSystemApp = false
+            )
+            _selfLauncherApp.value = selfInfo
             _installedApps.value = list
+            _splitSelectableApps.value = listOf(selfInfo) + list
         }
     }
 
@@ -502,6 +538,8 @@ class CockpitController(
 
     fun returnToLauncherHome() {
         closeDialogs()
+        VehicleSplitActivity.finishIfRunning()
+        _selfSplit.update { it.copy(activeInMainActivity = false, splitActivityForeground = false) }
         try {
             SplitScreenAccessibilityService.instance?.performHomeAction()
             val homeIntent = Intent(activity, MainActivity::class.java).apply {
@@ -573,7 +611,268 @@ class CockpitController(
 
     // ==================== Split-Screen Presets & Multi-Window ====================
 
+    private fun loadSelfSplitState(): SelfSplitUiState {
+        val partnerPkg = prefs.getString("self_split_partner_pkg", "com.google.android.apps.maps")
+            ?.takeIf { it.isNotBlank() && it != SELF_LAUNCHER_PKG } ?: "com.google.android.apps.maps"
+        val partnerName = prefs.getString("self_split_partner_name", "Google Maps")
+            ?.takeIf { it.isNotBlank() } ?: "Google Maps"
+        val onRight = prefs.getBoolean("self_split_launcher_right", true)
+        val pct = prefs.getInt("self_split_left_pct", 60).let {
+            when {
+                it >= 55 -> 60
+                it <= 45 -> 40
+                else -> 50
+            }
+        }
+        return SelfSplitUiState(
+            lastPartnerPkg = partnerPkg,
+            lastPartnerName = partnerName,
+            launcherOnRight = onRight,
+            leftPercent = pct
+        )
+    }
+
+    private fun persistSelfSplitPrefs(state: SelfSplitUiState) {
+        prefs.edit()
+            .putString("self_split_partner_pkg", state.lastPartnerPkg)
+            .putString("self_split_partner_name", state.lastPartnerName)
+            .putBoolean("self_split_launcher_right", state.launcherOnRight)
+            .putInt("self_split_left_pct", state.leftPercent)
+            .apply()
+    }
+
+    fun updateMainActivityMultiWindowState(isMultiWindow: Boolean, windowWidthPx: Int, fullWidthPx: Int) {
+        val isNarrowSplit = fullWidthPx > 0 && windowWidthPx in 1 until (fullWidthPx * 0.78f).toInt()
+        val active = isMultiWindow || isNarrowSplit
+        if (_selfSplit.value.activeInMainActivity != active) {
+            _selfSplit.update { it.copy(activeInMainActivity = active) }
+        }
+    }
+
+    fun setSplitActivityForeground(active: Boolean) {
+        if (_selfSplit.value.splitActivityForeground != active) {
+            _selfSplit.update { it.copy(splitActivityForeground = active) }
+        }
+    }
+
+    fun updateSelfSplitConfig(launcherOnRight: Boolean? = null, leftPercent: Int? = null) {
+        val cur = _selfSplit.value
+        val nextRight = launcherOnRight ?: cur.launcherOnRight
+        val nextPct = (leftPercent ?: cur.leftPercent).let {
+            when {
+                it >= 55 -> 60
+                it <= 45 -> 40
+                else -> 50
+            }
+        }
+        val next = cur.copy(launcherOnRight = nextRight, leftPercent = nextPct)
+        _selfSplit.value = next
+        persistSelfSplitPrefs(next)
+    }
+
+    fun resolveAppLabel(pkg: String): String {
+        if (pkg == SELF_LAUNCHER_PKG) return SELF_LAUNCHER_LABEL
+        _installedApps.value.firstOrNull { it.packageName == pkg }?.let { return it.label }
+        return when (pkg) {
+            "com.google.android.apps.maps" -> "Google Maps"
+            "com.spotify.music" -> "Spotify"
+            "com.google.android.apps.youtube.music" -> "YT Music"
+            "com.google.android.youtube" -> "YouTube"
+            "com.xatori.plugshare" -> "PlugShare"
+            "com.android.chrome" -> "Chrome"
+            else -> pkg.substringAfterLast('.').replaceFirstChar { it.uppercase(Locale.getDefault()) }
+        }
+    }
+
+    fun launchSelfSplitWithPartner(
+        partnerPkg: String,
+        launcherOnRight: Boolean = _selfSplit.value.launcherOnRight,
+        leftPercent: Int = _selfSplit.value.leftPercent,
+        hostActivity: Activity = activity
+    ) {
+        if (partnerPkg.isBlank() || partnerPkg == SELF_LAUNCHER_PKG) {
+            showToast("กรุณาเลือกแอปคู่ให้ต่างจาก $SELF_LAUNCHER_LABEL")
+            return
+        }
+        val pm = activity.packageManager
+        val partnerIntent = pm.getLaunchIntentForPackage(partnerPkg)
+        val partnerLabel = resolveAppLabel(partnerPkg)
+        if (partnerIntent == null) {
+            showToast("ไม่พบแอป $partnerLabel บนกล่อง AI Box กรุณาติดตั้งแอปก่อน")
+            return
+        }
+
+        val clampedPct = when {
+            leftPercent >= 55 -> 60
+            leftPercent <= 45 -> 40
+            else -> 50
+        }
+        val nextState = _selfSplit.value.copy(
+            lastPartnerPkg = partnerPkg,
+            lastPartnerName = partnerLabel,
+            launcherOnRight = launcherOnRight,
+            leftPercent = clampedPct
+        )
+        _selfSplit.value = nextState
+        persistSelfSplitPrefs(nextState)
+        lastSplitLeftPct = clampedPct
+        recordRecentPackage(partnerPkg)
+        closeDialogs()
+        lastSelfSplitLaunchElapsedMs = SystemClock.elapsedRealtime()
+
+        val bounds = getScreenBounds()
+        val splitX = (bounds.width() * clampedPct / 100.0).toInt().coerceIn(1, (bounds.width() - 1).coerceAtLeast(1))
+        val leftRect = Rect(0, 0, splitX, bounds.height())
+        val rightRect = Rect(splitX, 0, bounds.width(), bounds.height())
+
+        val selfSplitIntent = Intent(activity, VehicleSplitActivity::class.java)
+        val partnerSideRect = if (launcherOnRight) leftRect else rightRect
+        val activeSplitHost = VehicleSplitActivity.activeInstance
+        val alreadyMultiWindow = hostActivity.isInMultiWindowMode || activeSplitHost?.isInMultiWindowMode == true
+
+        // Fast path: replace partner app directly when already docked in multi-window on same side
+        if (alreadyMultiWindow && activeSplitHost != null && hostActivity === activeSplitHost) {
+            partnerIntent.addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or
+                    Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP
+            )
+            startWithBounds(partnerIntent, partnerSideRect, activeSplitHost)
+            showToast("เปลี่ยนแอปคู่เป็น $partnerLabel ($clampedPct/${100 - clampedPct}) แล้ว")
+            return
+        }
+
+        val leftIntent = if (launcherOnRight) partnerIntent else selfSplitIntent
+        val rightIntent = if (launcherOnRight) selfSplitIntent else partnerIntent
+        leftIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        rightIntent.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or
+                Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+        )
+
+        val helper = SplitScreenAccessibilityService.instance
+        startWithBounds(leftIntent, leftRect, hostActivity)
+        if (helper != null) {
+            mainHandler.postDelayed({
+                helper.triggerSplitDock()
+                mainHandler.postDelayed({
+                    startWithBounds(rightIntent, rightRect, hostActivity)
+                }, 420L)
+            }, 450L)
+        } else {
+            mainHandler.postDelayed({
+                startWithBounds(rightIntent, rightRect, hostActivity)
+            }, 420L)
+        }
+
+        val supportsFreeform = pm.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
+        val partnerRi = pm.resolveActivity(partnerIntent, PackageManager.MATCH_DEFAULT_ONLY)
+        val sideNote = if (launcherOnRight) "ข้อมูลรถอยู่ขวา RHD" else "ข้อมูลรถอยู่ซ้าย"
+        val msg = when {
+            !isActivityResizable(partnerRi?.activityInfo) ->
+                "เปิดแบ่งจอกับ $partnerLabel ($clampedPct/${100 - clampedPct}) — แอปนี้อาจล็อกขนาดหน้าจอ"
+            helper != null ->
+                "แบ่งจอ $partnerLabel + $SELF_LAUNCHER_LABEL ($clampedPct/${100 - clampedPct} • $sideNote)"
+            !supportsFreeform ->
+                "ส่งคำสั่งแบ่งจอกับ $partnerLabel แล้ว (แนะนำเปิด WI-04 Accessibility เพื่อช่วยจัดหน้าต่าง)"
+            else ->
+                "เปิดโหมดแบ่งจอกับ $partnerLabel ($clampedPct/${100 - clampedPct}) แล้ว"
+        }
+        showToast(msg)
+    }
+
+    fun swapActiveSelfSplitSide(hostActivity: Activity = activity) {
+        val cur = _selfSplit.value
+        val newLauncherRight = !cur.launcherOnRight
+        val newLeftPct = 100 - cur.leftPercent
+        val next = cur.copy(launcherOnRight = newLauncherRight, leftPercent = newLeftPct)
+        _selfSplit.value = next
+        persistSelfSplitPrefs(next)
+        lastSelfSplitLaunchElapsedMs = SystemClock.elapsedRealtime()
+
+        val bounds = getScreenBounds()
+        val splitX = (bounds.width() * newLeftPct / 100.0).toInt().coerceIn(1, (bounds.width() - 1).coerceAtLeast(1))
+        val leftRect = Rect(0, 0, splitX, bounds.height())
+        val rightRect = Rect(splitX, 0, bounds.width(), bounds.height())
+        val partnerIntent = activity.packageManager.getLaunchIntentForPackage(cur.lastPartnerPkg)
+        if (partnerIntent == null) {
+            showToast("ไม่พบแอป ${cur.lastPartnerName} สำหรับสลับฝั่ง")
+            return
+        }
+        val selfSplitIntent = Intent(activity, VehicleSplitActivity::class.java)
+        val leftIntent = if (newLauncherRight) partnerIntent else selfSplitIntent
+        val rightIntent = if (newLauncherRight) selfSplitIntent else partnerIntent
+        leftIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        rightIntent.addFlags(
+            Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or
+                Intent.FLAG_ACTIVITY_MULTIPLE_TASK
+        )
+        startWithBounds(leftIntent, leftRect, hostActivity)
+        mainHandler.postDelayed({
+            startWithBounds(rightIntent, rightRect, hostActivity)
+        }, 380L)
+        showToast(
+            if (newLauncherRight) "สลับฝั่ง: ${cur.lastPartnerName} ซ้าย | ข้อมูลรถขวา RHD ($newLeftPct/${100 - newLeftPct})"
+            else "สลับฝั่ง: ข้อมูลรถซ้าย | ${cur.lastPartnerName} ขวา ($newLeftPct/${100 - newLeftPct})"
+        )
+    }
+
+    fun saveCurrentSelfSplitAsPreset(partnerPkg: String = _selfSplit.value.lastPartnerPkg) {
+        if (partnerPkg.isBlank() || partnerPkg == SELF_LAUNCHER_PKG) return
+        val s = _selfSplit.value
+        val partnerLabel = resolveAppLabel(partnerPkg)
+        val leftPkg = if (s.launcherOnRight) partnerPkg else SELF_LAUNCHER_PKG
+        val rightPkg = if (s.launcherOnRight) SELF_LAUNCHER_PKG else partnerPkg
+        val leftName = if (s.launcherOnRight) partnerLabel else SELF_LAUNCHER_LABEL
+        val rightName = if (s.launcherOnRight) SELF_LAUNCHER_LABEL else partnerLabel
+        val presetId = "self_${partnerPkg.replace('.', '_')}"
+        upsertSplitPreset(
+            SplitPresetItem(
+                id = presetId,
+                label = "$partnerLabel + ข้อมูลรถ",
+                leftPkg = leftPkg,
+                rightPkg = rightPkg,
+                leftName = leftName,
+                rightName = rightName,
+                leftPercent = s.leftPercent
+            )
+        )
+    }
+
+    fun exitSelfSplitMode() {
+        closeDialogs()
+        val wasMainInSplit = _selfSplit.value.activeInMainActivity
+        _selfSplit.update { it.copy(activeInMainActivity = false, splitActivityForeground = false) }
+        VehicleSplitActivity.finishIfRunning()
+        try {
+            if (wasMainInSplit) {
+                SplitScreenAccessibilityService.instance?.triggerSplitDock()
+            }
+            val homeIntent = Intent(activity, MainActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+            }
+            activity.startActivity(homeIntent)
+        } catch (_: Exception) {}
+        showToast("ออกจากโหมด Split-Screen กลับหน้าโฮมเต็มจอแล้ว")
+    }
+
     private fun defaultSplitPresets(): List<SplitPresetItem> = listOf(
+        SplitPresetItem(
+            id = "maps_aion_vehicle",
+            label = "นำทาง + ข้อมูลรถ AION V",
+            leftPkg = "com.google.android.apps.maps",
+            rightPkg = SELF_LAUNCHER_PKG,
+            leftName = "Google Maps",
+            rightName = SELF_LAUNCHER_LABEL,
+            leftPercent = 60
+        ),
         SplitPresetItem(
             id = "maps_spotify",
             label = "นำทาง + Spotify",
@@ -582,15 +881,6 @@ class CockpitController(
             leftName = "Google Maps",
             rightName = "Spotify",
             leftPercent = 60
-        ),
-        SplitPresetItem(
-            id = "maps_ytmusic",
-            label = "นำทาง + YT Music",
-            leftPkg = "com.google.android.apps.maps",
-            rightPkg = "com.google.android.apps.youtube.music",
-            leftName = "Google Maps",
-            rightName = "YT Music",
-            leftPercent = 50
         ),
         SplitPresetItem(
             id = "maps_youtube",
@@ -708,6 +998,27 @@ class CockpitController(
     }
 
     fun launchSplitPreset(preset: SplitPresetItem) {
+        if (preset.leftPkg == SELF_LAUNCHER_PKG && preset.rightPkg == SELF_LAUNCHER_PKG) {
+            showToast("กรุณาเลือกแอปคู่ให้ต่างจาก $SELF_LAUNCHER_LABEL")
+            return
+        }
+        if (preset.leftPkg == SELF_LAUNCHER_PKG) {
+            launchSelfSplitWithPartner(
+                partnerPkg = preset.rightPkg,
+                launcherOnRight = false,
+                leftPercent = preset.leftPercent
+            )
+            return
+        }
+        if (preset.rightPkg == SELF_LAUNCHER_PKG) {
+            launchSelfSplitWithPartner(
+                partnerPkg = preset.leftPkg,
+                launcherOnRight = true,
+                leftPercent = preset.leftPercent
+            )
+            return
+        }
+
         val pm = activity.packageManager
         val leftIntent = pm.getLaunchIntentForPackage(preset.leftPkg)
         val rightIntent = pm.getLaunchIntentForPackage(preset.rightPkg)
@@ -774,23 +1085,25 @@ class CockpitController(
 
     private fun getScreenBounds(): Rect {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            activity.windowManager.currentWindowMetrics.bounds
+            activity.windowManager.maximumWindowMetrics.bounds
         } else {
-            val dm = activity.resources.displayMetrics
+            val dm = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            activity.windowManager.defaultDisplay.getRealMetrics(dm)
             Rect(0, 0, dm.widthPixels, dm.heightPixels)
         }
     }
 
-    private fun startWithBounds(intent: Intent, bounds: Rect?) {
+    private fun startWithBounds(intent: Intent, bounds: Rect?, host: Activity = activity) {
         if (bounds != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             try {
                 val opts = ActivityOptions.makeBasic().setLaunchBounds(bounds).toBundle()
-                activity.startActivity(intent, opts)
+                host.startActivity(intent, opts)
                 return
             } catch (_: Exception) {}
         }
         try {
-            activity.startActivity(intent)
+            host.startActivity(intent)
         } catch (_: Exception) {}
     }
 
@@ -1776,6 +2089,12 @@ class CockpitController(
             put("autoRefreshOnReconnect", _syncSettings.value.autoRefreshOnReconnect)
             put("cellularPollIntervalSec", _syncSettings.value.cellularPollIntervalSec)
         })
+        root.put("selfSplit", JSONObject().apply {
+            put("lastPartnerPkg", _selfSplit.value.lastPartnerPkg)
+            put("lastPartnerName", _selfSplit.value.lastPartnerName)
+            put("launcherOnRight", _selfSplit.value.launcherOnRight)
+            put("leftPercent", _selfSplit.value.leftPercent)
+        })
         return root.toString(2)
     }
 
@@ -1932,6 +2251,23 @@ class CockpitController(
                     .putInt("cellular_poll_sec", cp)
                     .apply()
                 _syncSettings.value = SyncSettingsState(ar, cp, "กู้คืนแล้ว")
+            }
+            root.optJSONObject("selfSplit")?.let { o ->
+                val pPkg = o.optString("lastPartnerPkg", "com.google.android.apps.maps")
+                    .takeIf { it.isNotBlank() && it != SELF_LAUNCHER_PKG } ?: "com.google.android.apps.maps"
+                val pName = o.optString("lastPartnerName", resolveAppLabel(pPkg))
+                val onRight = o.optBoolean("launcherOnRight", true)
+                val pct = o.optInt("leftPercent", 60).let {
+                    when { it >= 55 -> 60; it <= 45 -> 40; else -> 50 }
+                }
+                val restored = _selfSplit.value.copy(
+                    lastPartnerPkg = pPkg,
+                    lastPartnerName = pName,
+                    launcherOnRight = onRight,
+                    leftPercent = pct
+                )
+                _selfSplit.value = restored
+                persistSelfSplitPrefs(restored)
             }
             if (root.has("dockVisible")) {
                 val dv = root.optBoolean("dockVisible", true)

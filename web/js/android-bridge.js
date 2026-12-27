@@ -4,6 +4,22 @@
  * on CarlinKit / Ottocast AI Box, and provides seamless intent:// + visual simulation on Web/PWA.
  */
 
+export const SELF_LAUNCHER_PKG = 'com.gacaion.vlauncher';
+export const SELF_LAUNCHER_APP = {
+  id: 'aion_v_vehicle_self',
+  name: 'AION V ข้อมูลรถ',
+  subtitle: 'แสดงเฉพาะข้อมูลรถ GAC (Launcher)',
+  packageName: SELF_LAUNCHER_PKG,
+  webUrl: '#self-split',
+  accent: '#67D4F0',
+  category: 'vehicle',
+  pinned: false,
+  installed: true,
+  resizable: true,
+  iconUrl: 'assets/icon-512.png?v=2.8.0',
+  iconSvg: `<svg viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="5.5" fill="#17202B" stroke="#67D4F0" stroke-width="1.5"/><path d="M12 5.2L4.8 15.2h3.9L12 10.6l3.3 4.6h3.9L12 5.2z" fill="#E6ECF2"/><polygon points="12,12.7 15,15.7 12,18.7 9,15.7" fill="#67D4F0"/></svg>`,
+};
+
 export const PRESET_CAR_APPS = [
   {
     id: 'gmaps',
@@ -160,6 +176,17 @@ export function formatSplitRatio(leftPct, sep = '/') {
 
 export const DEFAULT_SPLIT_PRESETS = [
   {
+    id: 'nav_aion_vehicle',
+    label: 'นำทาง + ข้อมูลรถ AION V',
+    leftPkg: 'com.google.android.apps.maps',
+    rightPkg: SELF_LAUNCHER_PKG,
+    leftName: 'Google Maps',
+    rightName: 'AION V ข้อมูลรถ',
+    leftPercent: 60,
+    ratio: '60:40',
+    adaptToHandDrive: false,
+  },
+  {
     id: 'nav_spotify',
     label: 'นำทาง + เพลง',
     leftPkg: 'com.google.android.apps.maps',
@@ -179,17 +206,6 @@ export const DEFAULT_SPLIT_PRESETS = [
     rightName: 'YouTube',
     leftPercent: 50,
     ratio: '50:50',
-    adaptToHandDrive: false,
-  },
-  {
-    id: 'plugshare_maps',
-    label: 'นำทาง + PlugShare',
-    leftPkg: 'com.google.android.apps.maps',
-    rightPkg: 'com.xatori.plugshare',
-    leftName: 'Google Maps',
-    rightName: 'PlugShare',
-    leftPercent: 60,
-    ratio: '60:40',
     adaptToHandDrive: false,
   },
 ];
@@ -716,7 +732,52 @@ export class AndroidBoxBridge {
     return this.installedApps;
   }
 
+  getSplitSelectableApps() {
+    const installed = this.loadInstalledApps().filter((a) => a.packageName !== SELF_LAUNCHER_PKG);
+    return [{ ...SELF_LAUNCHER_APP }, ...installed];
+  }
+
+  loadSelfSplitPrefs() {
+    const LS_KEY = 'aion_v_self_split_prefs_v1';
+    const defaults = {
+      lastPartnerPkg: 'com.google.android.apps.maps',
+      lastPartnerName: 'Google Maps',
+      launcherOnRight: true,
+      leftPercent: 60,
+    };
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === 'object') {
+          return {
+            lastPartnerPkg: parsed.lastPartnerPkg && parsed.lastPartnerPkg !== SELF_LAUNCHER_PKG
+              ? parsed.lastPartnerPkg
+              : defaults.lastPartnerPkg,
+            lastPartnerName: parsed.lastPartnerName || defaults.lastPartnerName,
+            launcherOnRight: parsed.launcherOnRight !== false,
+            leftPercent: [40, 50, 60].includes(Number(parsed.leftPercent)) ? Number(parsed.leftPercent) : 60,
+          };
+        }
+      }
+    } catch (_) {}
+    return defaults;
+  }
+
+  saveSelfSplitPrefs(prefsObj) {
+    const LS_KEY = 'aion_v_self_split_prefs_v1';
+    const next = {
+      ...this.loadSelfSplitPrefs(),
+      ...(prefsObj || {}),
+    };
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify(next));
+    } catch (_) {}
+    return next;
+  }
+
   getAppByPackage(pkg) {
+    if (pkg === SELF_LAUNCHER_PKG) return { ...SELF_LAUNCHER_APP };
     const found = this.installedApps.find((a) => a.packageName === pkg);
     if (found) return found;
     return {
@@ -1103,7 +1164,7 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '2.7.1';
+    return '2.8.0';
   }
 
   // ==================== Git App Updater (OTA Check, Download & FileProvider Install) ====================
