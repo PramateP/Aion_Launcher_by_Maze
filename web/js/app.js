@@ -1427,7 +1427,7 @@ function renderVehicleTelemetry(state, conn) {
   const consEl = document.getElementById('hud-consumption');
   if (consEl) consEl.textContent = consNum.toFixed(1);
   const consHintEl = document.getElementById('hud-cons-hint');
-  if (consHintEl) consHintEl.textContent = `${getEfficiencyBadgeInfo(consNum).text} • ~${kmPerUnit.toFixed(1)} กม./หน่วย`;
+  if (consHintEl) consHintEl.textContent = `${getEfficiencyBadgeInfo(consNum).icon} ${kmPerUnit.toFixed(1)} กม./kWh`;
   const cabEl = document.getElementById('hud-cabin-temp');
   if (cabEl) cabEl.textContent = state.hvac.cabinTempC.toFixed(1);
   const cabHintEl = document.getElementById('hud-cabin-hint');
@@ -1626,10 +1626,10 @@ function persistTripData(force = false) {
 const AION_V_BATTERY_KWH = 75.3;
 
 function getEfficiencyBadgeInfo(kwh100) {
-  if (!kwh100 || kwh100 <= 0) return { text: '🌱 เริ่มทริป', cls: 'idle' };
-  if (kwh100 <= 14.5) return { text: '🌿 ประหยัด', cls: '' };
-  if (kwh100 <= 18.0) return { text: '👍 ปกติ', cls: 'normal' };
-  return { text: '🔥 กินไฟสูง', cls: 'high' };
+  if (!kwh100 || kwh100 <= 0) return { text: '🌱 เริ่มทริป', icon: '🌱', cls: 'idle' };
+  if (kwh100 <= 14.5) return { text: '🌿 ประหยัด', icon: '🌿', cls: '' };
+  if (kwh100 <= 18.0) return { text: '👍 ปกติ', icon: '👍', cls: 'normal' };
+  return { text: '🔥 กินไฟสูง', icon: '🔥', cls: 'high' };
 }
 
 function getCabinFeelText(tempC) {
@@ -1639,9 +1639,24 @@ function getCabinFeelText(tempC) {
 }
 
 function getOutsideFeelText(tempC) {
-  if (tempC >= 34.0) return '🔥 อากาศร้อน';
+  if (tempC >= 34.0) return '🔥 ร้อน';
   if (tempC >= 29.0) return '☀️ อบอุ่น';
-  return '🍃 เย็นสบาย';
+  return '🍃 เย็น';
+}
+
+function getActiveTariffInfo() {
+  const cfg = androidBridge.loadElectricityTariff();
+  if (cfg.mode === 'tou_offpeak') {
+    return { mode: 'tou_offpeak', rate: 3.00, label: 'TOU Off-Peak', shortChip: '🌙 3.00฿', customRate: cfg.customRate };
+  }
+  if (cfg.mode === 'tou_onpeak') {
+    return { mode: 'tou_onpeak', rate: 6.38, label: 'TOU On-Peak', shortChip: '☀️ 6.38฿', customRate: cfg.customRate };
+  }
+  if (cfg.mode === 'dc_fast') {
+    return { mode: 'dc_fast', rate: 8.00, label: 'DC Fast Charge', shortChip: '⚡ 8.00฿', customRate: cfg.customRate };
+  }
+  const r = Number(cfg.customRate || 4.5);
+  return { mode: 'custom', rate: r, label: 'กำหนดเอง', shortChip: `✏️ ${r.toFixed(2)}฿`, customRate: r };
 }
 
 function getTireHealthText(psi, tempC) {
@@ -1729,17 +1744,29 @@ function renderTripUI() {
   const b = tripData.tripB || { distanceKm: 0, maxSpeedKmh: 0, driveSec: 0 };
   const hist = Array.isArray(tripData.history) ? tripData.history : [];
 
+  const tInfo = getActiveTariffInfo();
   const applyTripCard = (prefix, slot) => {
     const m = getSlotEnergyMetrics(slot);
     const badge = getEfficiencyBadgeInfo(m.kwh100);
+    const costBaht = m.kwh * tInfo.rate;
+    const costPerKm = m.dist >= 0.1 ? costBaht / m.dist : 0;
     const distEl = document.getElementById(`${prefix}-dist`);
     const metaEl = document.getElementById(`${prefix}-meta`);
     const energyEl = document.getElementById(`${prefix}-energy`);
+    const costEl = document.getElementById(`${prefix}-cost`);
     const rateEl = document.getElementById(`${prefix}-rate`);
     const badgeEl = document.getElementById(`${prefix}-eff-badge`);
+    const tariffBtn = document.getElementById(`btn-${prefix}-tariff`);
     if (distEl) distEl.textContent = m.dist.toFixed(1);
     if (metaEl) metaEl.textContent = `⏱ ${formatDriveTime(slot.driveSec)} • 🚀 ${Math.round(slot.maxSpeedKmh || 0)}`;
-    if (energyEl) energyEl.textContent = `🔋 ใช้แบต ${m.soc.toFixed(1)}%  •  ⚡ ${m.kwh.toFixed(1)} kWh`;
+    if (energyEl) {
+      energyEl.textContent = `🔋 ${m.soc.toFixed(1)}% • ⚡ ${m.kwh.toFixed(1)} kWh` +
+        (m.dist >= 0.1 ? ` • 📊 ${m.kmPerKwh.toFixed(1)} กม./kWh` : '');
+    }
+    if (costEl) {
+      costEl.textContent = `💰 ค่าไฟ ${costBaht.toFixed(2)} บาท` +
+        (m.dist >= 0.1 ? ` (${costPerKm.toFixed(2)} ฿/กม.)` : ` (${tInfo.label})`);
+    }
     if (rateEl) {
       rateEl.textContent = m.dist >= 0.1
         ? `📊 กินไฟ ${m.kmPerKwh.toFixed(1)} กม./kWh (${m.kwh100.toFixed(1)} kWh/100)`
@@ -1749,6 +1776,7 @@ function renderTripUI() {
       badgeEl.textContent = badge.text;
       badgeEl.className = `trip-eff-chip${badge.cls ? ' ' + badge.cls : ''}`;
     }
+    if (tariffBtn) tariffBtn.textContent = tInfo.shortChip;
   };
 
   applyTripCard('trip-a', a);
@@ -1785,6 +1813,8 @@ function resetTripSlot(slotKey, label) {
 function saveTripSlotToArchive(slotKey, label) {
   const slot = tripData[slotKey] || { distanceKm: 0, maxSpeedKmh: 0, driveSec: 0 };
   const m = getSlotEnergyMetrics(slot);
+  const tInfo = getActiveTariffInfo();
+  const costBaht = m.kwh * tInfo.rate;
   if (!Array.isArray(tripData.history)) tripData.history = [];
   const entry = {
     id: `hist_${Date.now()}_${slotKey}`,
@@ -1795,6 +1825,9 @@ function saveTripSlotToArchive(slotKey, label) {
     usedSocPct: Number(m.soc.toFixed(1)),
     usedEnergyKwh: Number(m.kwh.toFixed(1)),
     consumptionKwh100: Number((m.kwh100 || gac?.state?.consumptionKwh100 || 14.2).toFixed(1)),
+    tripCostBaht: Number(costBaht.toFixed(2)),
+    rateBahtPerKwh: Number(tInfo.rate.toFixed(2)),
+    tariffLabel: tInfo.label,
     savedAt: new Date().toISOString(),
   };
   tripData.history.unshift(entry);
@@ -1803,7 +1836,7 @@ function saveTripSlotToArchive(slotKey, label) {
   }
   persistTripData(true);
   renderTripUI();
-  showToast(`บันทึก${label} (${entry.distanceKm.toFixed(1)} กม. • ⚡ ${entry.usedEnergyKwh.toFixed(1)} kWh / ${entry.usedSocPct.toFixed(1)}%) แล้ว`);
+  showToast(`บันทึก${label} (${entry.distanceKm.toFixed(1)} กม. • ⚡ ${entry.usedEnergyKwh.toFixed(1)} kWh • 💰 ${entry.tripCostBaht.toFixed(2)}฿) แล้ว`);
 }
 
 function renderTripHistoryModal() {
@@ -1812,7 +1845,7 @@ function renderTripHistoryModal() {
   const hist = Array.isArray(tripData.history) ? tripData.history : [];
   if (hist.length === 0) {
     listEl.innerHTML =
-      '<div class="trip-history-empty">ยังไม่มีประวัติทริปที่บันทึก — กดปุ่ม "💾 บันทึก" บนการ์ดทริป A หรือทริป B เพื่อเก็บสถิติระยะทางและการใช้ไฟ</div>';
+      '<div class="trip-history-empty">ยังไม่มีประวัติทริปที่บันทึก — กดปุ่ม "💾 บันทึก" บนการ์ดทริป A หรือทริป B เพื่อเก็บสถิติระยะทาง การใช้ไฟ และค่าเดินทาง</div>';
     return;
   }
 
@@ -1830,6 +1863,10 @@ function renderTripHistoryModal() {
       const cons = Number(item.consumptionKwh100 || 14.2);
       const kwh = Number(item.usedEnergyKwh || (dist * cons) / 100);
       const soc = Number(item.usedSocPct || (kwh / AION_V_BATTERY_KWH) * 100);
+      const rate = Number(item.rateBahtPerKwh || 3.0);
+      const cost = Number(item.tripCostBaht || kwh * rate);
+      const perKm = dist >= 0.1 ? cost / dist : 0;
+      const tLabel = item.tariffLabel || 'TOU Off-Peak';
       const kmPerKwh = kwh > 0.005 ? dist / kwh : 0;
       const badge = getEfficiencyBadgeInfo(cons);
       return `
@@ -1837,8 +1874,8 @@ function renderTripHistoryModal() {
           <div class="trip-history-main">
             <span class="trip-badge-tag">🛣️ ${item.label || 'ทริป'}</span>
             <div>
-              <strong>${dist.toFixed(1)} กม. (${badge.text})</strong>
-              <span>🔋 ใช้แบต ${soc.toFixed(1)}% (⚡ ${kwh.toFixed(1)} kWh) • 📊 กินไฟ ${kmPerKwh.toFixed(1)} กม./kWh • ⏱ ${formatDriveTime(item.driveSec)}</span>
+              <strong>${dist.toFixed(1)} กม. (${badge.text}) • <span style="color:var(--md-success)">💰 ${cost.toFixed(2)} บาท</span></strong>
+              <span>🔋 ${soc.toFixed(1)}% (⚡ ${kwh.toFixed(1)} kWh) • 📊 ${kmPerKwh.toFixed(1)} กม./kWh • ${perKm.toFixed(2)} ฿/กม. [${tLabel} ${rate.toFixed(2)}฿] • ⏱ ${formatDriveTime(item.driveSec)}</span>
             </div>
           </div>
           <span class="trip-history-date">${dateStr}</span>
@@ -3409,6 +3446,7 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
       tripData: androidBridge.loadTripData(),
       syncSettings: syncCfg,
       selfSplitPrefs: androidBridge.loadSelfSplitPrefs(),
+      electricityTariff: androidBridge.loadElectricityTariff(),
       darkTheme: currentTheme === 'dark',
     };
     const json = JSON.stringify(payload, null, 2);
@@ -3453,6 +3491,10 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
         }
         if (data.selfSplitPrefs && typeof data.selfSplitPrefs === 'object') {
           androidBridge.saveSelfSplitPrefs(data.selfSplitPrefs);
+        }
+        if (data.electricityTariff && typeof data.electricityTariff === 'object') {
+          androidBridge.saveElectricityTariff(data.electricityTariff);
+          renderTripUI();
         }
         renderAppsAndSplitPresets();
         const msg = `กู้คืนค่าตั้งค่าจาก "${file.name}" สำเร็จแล้ว`;
@@ -3722,4 +3764,73 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
       enterSelfSplitMode({ partnerPkg: ssPrefs.lastPartnerPkg });
     }
   } catch (_) {}
+})();
+
+// ==================== v2.10.0 ELECTRICITY TARIFF MODAL (2569 / 2026) ====================
+(function initTariffSettingsModal() {
+  const modal = document.getElementById('tariff-settings-modal');
+  const inputCustom = document.getElementById('input-tariff-custom');
+  const customCard = document.getElementById('tariff-custom-card');
+  const previewEl = document.getElementById('tariff-live-preview');
+
+  const syncTariffModalUI = () => {
+    const tInfo = getActiveTariffInfo();
+    document.querySelectorAll('.tariff-option-card').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.tariffMode === tInfo.mode);
+    });
+    customCard?.classList.toggle('active', tInfo.mode === 'custom');
+    if (inputCustom) inputCustom.value = Number(tInfo.customRate || 4.5).toFixed(2);
+    if (previewEl) {
+      const mA = getSlotEnergyMetrics(tripData.tripA);
+      const mB = getSlotEnergyMetrics(tripData.tripB);
+      const cA = mA.kwh * tInfo.rate;
+      const cB = mB.kwh * tInfo.rate;
+      const pKmA = mA.dist >= 0.1 ? cA / mA.dist : 0;
+      previewEl.textContent =
+        `ตัวอย่างคำนวณตอนนี้ (${tInfo.label} ${tInfo.rate.toFixed(2)}฿): ทริป A = ${cA.toFixed(2)} บาท (${pKmA.toFixed(2)} ฿/กม.) • ทริป B = ${cB.toFixed(2)} บาท`;
+    }
+  };
+
+  const openTariffModal = () => {
+    syncTariffModalUI();
+    modal?.classList.remove('hidden');
+  };
+
+  ['btn-trip-a-tariff', 'btn-trip-b-tariff', 'trip-a-energy-box', 'trip-b-energy-box'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('click', openTariffModal);
+  });
+  document.getElementById('btn-close-tariff-modal')?.addEventListener('click', () => {
+    modal?.classList.add('hidden');
+  });
+
+  document.querySelectorAll('.tariff-option-card').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.tariffMode;
+      androidBridge.saveElectricityTariff({ mode });
+      renderTripUI();
+      syncTariffModalUI();
+      const info = getActiveTariffInfo();
+      showToast(`ตั้งเรทค่าไฟ: ${info.label} (${info.rate.toFixed(2)} บาท/kWh)`);
+    });
+  });
+
+  const applyCustomStep = (delta) => {
+    const cur = Number(inputCustom?.value || 4.5);
+    const next = Math.min(30, Math.max(0.5, cur + delta));
+    if (inputCustom) inputCustom.value = next.toFixed(2);
+    androidBridge.saveElectricityTariff({ mode: 'custom', customRate: next });
+    renderTripUI();
+    syncTariffModalUI();
+  };
+
+  document.getElementById('btn-tariff-minus')?.addEventListener('click', () => applyCustomStep(-0.25));
+  document.getElementById('btn-tariff-plus')?.addEventListener('click', () => applyCustomStep(0.25));
+  document.getElementById('btn-tariff-apply-custom')?.addEventListener('click', () => {
+    const val = Math.min(30, Math.max(0.5, Number(inputCustom?.value || 4.5) || 4.5));
+    if (inputCustom) inputCustom.value = val.toFixed(2);
+    androidBridge.saveElectricityTariff({ mode: 'custom', customRate: val });
+    renderTripUI();
+    syncTariffModalUI();
+    showToast(`ตั้งเรทค่าไฟกำหนดเอง: ${val.toFixed(2)} บาท/kWh`);
+  });
 })();

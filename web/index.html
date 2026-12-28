@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>AION V Cockpit Launcher — Material Design 3</title>
-  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.9.0" />
-  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.9.0" />
+  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.10.0" />
+  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.10.0" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,7 +31,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/cockpit.css?v=2.9.0" />
+  <link rel="stylesheet" href="css/cockpit.css?v=2.10.0" />
   <script>
     (function () {
       window.__AION_BOOT_ERRORS__ = [];
@@ -88,7 +88,7 @@
 
         <button id="btn-app-updater" type="button" class="top-status-pill version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
           <span class="status-dot primary-dot"></span>
-          <span id="app-version-tag">v2.9.0</span>
+          <span id="app-version-tag">v2.10.0</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
         </button>
       </div>
@@ -252,7 +252,7 @@
         <!-- 1. Header Strip (36px — aligned on exact same plane as Media source bar) -->
         <div class="vehicle-header-strip">
           <div class="veh-head-left">
-            <img id="official-model-logo" src="assets/gac-aion-v-602-luxury-logo.png?v=2.9.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" title="GAC AION V 602 LUXURY" />
+            <img id="official-model-logo" src="assets/gac-aion-v-602-luxury-logo.png?v=2.10.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" title="GAC AION V 602 LUXURY" />
             <div id="model-eyebrow" class="sr-hidden">MAGAZINE BATTERY 2.0 • 75.3 kWh</div>
             <span id="visual-source-chip" class="sr-hidden">ผังโครงสร้างตัวรถ &amp; ลมยาง TPMS 4 ล้อ</span>
             <h1 id="car-model-title" class="sr-hidden">AION V 602 Luxury</h1>
@@ -409,20 +409,20 @@
               <div class="sub-metric-card">
                 <span class="sub-metric-label">🛣️ ไมล์สะสม</span>
                 <div class="sub-metric-val-row"><strong id="hud-odometer">4,286</strong><small>กม.</small></div>
-                <span class="sub-metric-hint" id="hud-odo-hint">วิ่งรวมทั้งหมด</span>
+                <span class="sub-metric-hint" id="hud-odo-hint">วิ่งรวม</span>
               </div>
               <div class="sub-metric-card">
-                <span class="sub-metric-label">⚡ อัตรากินไฟ</span>
+                <span class="sub-metric-label">⚡ กินไฟ</span>
                 <div class="sub-metric-val-row"><strong id="hud-consumption" class="accent">14.2</strong><small>kWh</small></div>
-                <span class="sub-metric-hint accent" id="hud-cons-hint">🌿 ประหยัด • ~7.0 กม./หน่วย</span>
+                <span class="sub-metric-hint accent" id="hud-cons-hint">🌿 7.0 กม./kWh</span>
               </div>
               <div class="sub-metric-card">
-                <span class="sub-metric-label">❄️ อุณหภูมิในรถ</span>
+                <span class="sub-metric-label">❄️ ในรถ</span>
                 <div class="sub-metric-val-row"><strong id="hud-cabin-temp">24.5</strong><small>°C</small></div>
                 <span class="sub-metric-hint" id="hud-cabin-hint">😊 เย็นสบาย</span>
               </div>
               <div class="sub-metric-card">
-                <span class="sub-metric-label">🌤️ อากาศนอกรถ</span>
+                <span class="sub-metric-label">🌤️ ภายนอก</span>
                 <div class="sub-metric-val-row"><strong id="hud-outside-temp">32</strong><small>°C</small></div>
                 <span class="sub-metric-hint" id="hud-outside-hint">☀️ อบอุ่น</span>
               </div>
@@ -563,23 +563,27 @@
               </div>
             </div>
 
-            <!-- Tier 2: Enlarged Trip A / Trip B Cards with Electricity & Efficiency Calculator -->
+            <!-- Tier 2: Enlarged Trip A / Trip B Cards with Electricity & Cost Estimator (2569) -->
             <div class="trip-pair-row">
               <div class="trip-compact-card" id="trip-card-a">
                 <div class="trip-head-row">
                   <span class="trip-label">🛣️ ทริป A</span>
-                  <span class="trip-eff-chip" id="trip-a-eff-badge">🌿 ประหยัด</span>
+                  <div class="trip-head-right">
+                    <button type="button" id="btn-trip-a-tariff" class="trip-tariff-chip" title="แตะเพื่อเปลี่ยนเรทค่าไฟ (TOU Off-Peak / On-Peak / DC / กำหนดเอง)">🌙 3.00฿</button>
+                    <span class="trip-eff-chip" id="trip-a-eff-badge">🌿 ประหยัด</span>
+                  </div>
                 </div>
                 <div class="trip-dist-time-row">
                   <div class="trip-dist-line"><strong id="trip-a-dist">18.4</strong><small>กม.</small></div>
                   <div class="trip-meta-line" id="trip-a-meta">⏱ 00:19 • 🚀 64</div>
                 </div>
-                <div class="trip-energy-box">
-                  <div class="trip-energy-main" id="trip-a-energy">🔋 ใช้แบต 3.5%  •  ⚡ 2.6 kWh</div>
-                  <div class="trip-energy-rate" id="trip-a-rate">📊 กินไฟ 7.0 กม./kWh (14.2 kWh/100)</div>
+                <div class="trip-energy-box" id="trip-a-energy-box" title="แตะเพื่อตั้งค่าเรทค่าไฟ">
+                  <div class="trip-energy-main" id="trip-a-energy">🔋 3.5% • ⚡ 2.6 kWh • 📊 7.0 กม./kWh</div>
+                  <div class="trip-cost-line" id="trip-a-cost">💰 ค่าไฟ 7.83 บาท (0.43 ฿/กม.)</div>
+                  <div class="trip-energy-rate sr-hidden" id="trip-a-rate"></div>
                 </div>
                 <div class="trip-btn-row">
-                  <button type="button" id="btn-trip-a-reset" class="trip-act-btn">🔄 เริ่มใหม่</button>
+                  <button type="button" id="btn-trip-a-reset" class="trip-act-btn">↺ เริ่มใหม่</button>
                   <button type="button" id="btn-trip-a-save" class="trip-act-btn primary">💾 บันทึก</button>
                 </div>
               </div>
@@ -588,9 +592,10 @@
                 <div class="trip-head-row">
                   <span class="trip-label">🧭 ทริป B</span>
                   <div class="trip-head-right">
+                    <button type="button" id="btn-trip-b-tariff" class="trip-tariff-chip" title="แตะเพื่อเปลี่ยนเรทค่าไฟ (TOU Off-Peak / On-Peak / DC / กำหนดเอง)">🌙 3.00฿</button>
                     <span class="trip-eff-chip" id="trip-b-eff-badge">🌿 ประหยัด</span>
                     <button type="button" id="btn-trip-history" class="trip-hist-chip" title="ดูประวัติทริป A / ทริป B ที่บันทึกไว้">
-                      🕘 (<span id="trip-history-count">0</span>)
+                      🕘(<span id="trip-history-count">0</span>)
                     </button>
                   </div>
                 </div>
@@ -598,12 +603,13 @@
                   <div class="trip-dist-line"><strong id="trip-b-dist">142.8</strong><small>กม.</small></div>
                   <div class="trip-meta-line" id="trip-b-meta">⏱ 02:07 • 🚀 108</div>
                 </div>
-                <div class="trip-energy-box">
-                  <div class="trip-energy-main" id="trip-b-energy">🔋 ใช้แบต 26.9%  •  ⚡ 20.3 kWh</div>
-                  <div class="trip-energy-rate" id="trip-b-rate">📊 กินไฟ 7.0 กม./kWh (14.2 kWh/100)</div>
+                <div class="trip-energy-box" id="trip-b-energy-box" title="แตะเพื่อตั้งค่าเรทค่าไฟ">
+                  <div class="trip-energy-main" id="trip-b-energy">🔋 26.9% • ⚡ 20.3 kWh • 📊 7.0 กม./kWh</div>
+                  <div class="trip-cost-line" id="trip-b-cost">💰 ค่าไฟ 60.84 บาท (0.43 ฿/กม.)</div>
+                  <div class="trip-energy-rate sr-hidden" id="trip-b-rate"></div>
                 </div>
                 <div class="trip-btn-row">
-                  <button type="button" id="btn-trip-b-reset" class="trip-act-btn">🔄 เริ่มใหม่</button>
+                  <button type="button" id="btn-trip-b-reset" class="trip-act-btn">↺ เริ่มใหม่</button>
                   <button type="button" id="btn-trip-b-save" class="trip-act-btn primary">💾 บันทึก</button>
                 </div>
               </div>
@@ -1198,7 +1204,7 @@
         <div class="updater-ver-compare-grid">
           <div class="updater-ver-card">
             <span class="updater-ver-label">เวอร์ชันปัจจุบันในเครื่อง</span>
-            <strong id="updater-current-ver" class="updater-ver-num">v2.9.0</strong>
+            <strong id="updater-current-ver" class="updater-ver-num">v2.10.0</strong>
             <span id="updater-env-meta" class="updater-ver-sub">ตรวจสอบสภาพแวดล้อม...</span>
           </div>
           <div class="updater-ver-arrow" aria-hidden="true">→</div>
@@ -1397,10 +1403,61 @@
       </div>
     </div>
 
+    <!-- ==================== ELECTRICITY TARIFF & TRIP COST SETTINGS MODAL (2569 / 2026) ==================== -->
+    <div id="tariff-settings-modal" class="modal-backdrop hidden">
+      <div class="modal-window tariff-modal-window">
+        <div class="modal-header">
+          <div>
+            <h2>💰 ตั้งค่าเรทค่าไฟคำนวณค่าเดินทาง (ปี 2569)</h2>
+            <p class="modal-sub">เลือกอัตราค่าไฟสำหรับคำนวณต้นทุนในทริป A / ทริป B และบันทึกแนบลงประวัติทริปถาวร</p>
+          </div>
+          <button id="btn-close-tariff-modal" type="button" class="close-modal-btn">✕ ปิด</button>
+        </div>
+
+        <div class="tariff-options-list">
+          <button type="button" class="tariff-option-card active" data-tariff-mode="tou_offpeak">
+            <div>
+              <strong>🌙 TOU Off-Peak (2569) — 3.00 บาท/kWh</strong>
+              <span>ชาร์จบ้าน 22:00–09:00 น. &amp; วันหยุด • ฐาน 2.6369 + Ft 0.1623 + VAT 7%</span>
+            </div>
+            <span class="tariff-radio-dot"></span>
+          </button>
+
+          <button type="button" class="tariff-option-card" data-tariff-mode="tou_onpeak">
+            <div>
+              <strong>☀️ TOU On-Peak (2569) — 6.38 บาท/kWh</strong>
+              <span>ชาร์จบ้าน 09:00–22:00 น. จันทร์–ศุกร์ • ฐาน 5.7982 + Ft 0.1623 + VAT 7%</span>
+            </div>
+            <span class="tariff-radio-dot"></span>
+          </button>
+
+          <button type="button" class="tariff-option-card" data-tariff-mode="dc_fast">
+            <div>
+              <strong>⚡ DC Fast Charge เฉลี่ย (2569) — 8.00 บาท/kWh</strong>
+              <span>ช่วงเฉลี่ยตู้ชาร์จเร็ว DC สาธารณะในไทย 7.50–9.50 บาท/kWh</span>
+            </div>
+            <span class="tariff-radio-dot"></span>
+          </button>
+
+          <div class="tariff-custom-card" id="tariff-custom-card">
+            <strong>✏️ กำหนดราคาเอง (Custom บาท/kWh)</strong>
+            <div class="tariff-custom-row">
+              <button type="button" id="btn-tariff-minus" class="secondary-action-btn">-0.25</button>
+              <input id="input-tariff-custom" type="number" min="0.50" max="30.00" step="0.05" value="4.50" />
+              <button type="button" id="btn-tariff-plus" class="secondary-action-btn">+0.25</button>
+              <button type="button" id="btn-tariff-apply-custom" class="primary-action-btn">ใช้เรทนี้</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tariff-live-preview" class="tariff-live-preview"></div>
+      </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="cockpit-toast" class="cockpit-toast hidden"></div>
   </div>
 
-  <script type="module" src="js/app.js?v=2.9.0"></script>
+  <script type="module" src="js/app.js?v=2.10.0"></script>
 </body>
 </html>

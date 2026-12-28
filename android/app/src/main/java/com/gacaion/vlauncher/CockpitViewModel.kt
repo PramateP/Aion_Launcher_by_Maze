@@ -54,7 +54,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.9.0).
+ * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.10.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -141,6 +141,9 @@ class CockpitController(
 
     private val _tripHistory = MutableStateFlow<List<SavedTripEntry>>(loadTripHistory())
     val tripHistory: StateFlow<List<SavedTripEntry>> = _tripHistory.asStateFlow()
+
+    private val _tariff = MutableStateFlow(loadElectricityTariff())
+    val tariff: StateFlow<ElectricityTariffState> = _tariff.asStateFlow()
 
     private val _network = MutableStateFlow(NetworkUiState())
     val network: StateFlow<NetworkUiState> = _network.asStateFlow()
@@ -1404,7 +1407,10 @@ class CockpitController(
                         consumptionKwh100 = cons,
                         savedAt = o.optString("savedAt", ""),
                         usedSocPct = o.optDouble("usedSocPct", fallbackSoc),
-                        usedEnergyKwh = o.optDouble("usedEnergyKwh", fallbackKwh)
+                        usedEnergyKwh = o.optDouble("usedEnergyKwh", fallbackKwh),
+                        tripCostBaht = o.optDouble("tripCostBaht", fallbackKwh * 3.00),
+                        rateBahtPerKwh = o.optDouble("rateBahtPerKwh", 3.00),
+                        tariffLabel = o.optString("tariffLabel", "TOU Off-Peak")
                     )
                 )
             }
@@ -1426,9 +1432,31 @@ class CockpitController(
                 put("savedAt", e.savedAt)
                 put("usedSocPct", e.usedSocPct)
                 put("usedEnergyKwh", e.usedEnergyKwh)
+                put("tripCostBaht", e.tripCostBaht)
+                put("rateBahtPerKwh", e.rateBahtPerKwh)
+                put("tariffLabel", e.tariffLabel)
             })
         }
         prefs.edit().putString("trip_history_v2", arr.toString()).commit()
+    }
+
+    private fun loadElectricityTariff(): ElectricityTariffState {
+        val mode = prefs.getString("elec_tariff_mode", TARIFF_TOU_OFF_PEAK) ?: TARIFF_TOU_OFF_PEAK
+        val validMode = if (mode in setOf(TARIFF_TOU_OFF_PEAK, TARIFF_TOU_ON_PEAK, TARIFF_DC_FAST, TARIFF_CUSTOM)) mode else TARIFF_TOU_OFF_PEAK
+        val custom = prefs.getFloat("elec_tariff_custom_rate", 4.50f).toDouble().coerceIn(0.50, 30.00)
+        return ElectricityTariffState(mode = validMode, customRateBaht = custom)
+    }
+
+    fun setElectricityTariff(mode: String, customRateBaht: Double? = null) {
+        val validMode = if (mode in setOf(TARIFF_TOU_OFF_PEAK, TARIFF_TOU_ON_PEAK, TARIFF_DC_FAST, TARIFF_CUSTOM)) mode else TARIFF_TOU_OFF_PEAK
+        val custom = (customRateBaht ?: _tariff.value.customRateBaht).coerceIn(0.50, 30.00)
+        val next = ElectricityTariffState(mode = validMode, customRateBaht = custom)
+        _tariff.value = next
+        prefs.edit()
+            .putString("elec_tariff_mode", next.mode)
+            .putFloat("elec_tariff_custom_rate", next.customRateBaht.toFloat())
+            .apply()
+        showToast("ตั้งเรทค่าไฟ: ${next.modeLabel} (${String.format(Locale.US, "%.2f", next.rateBahtPerKwh)} บาท/kWh)")
     }
 
     fun resetTrip(slot: String) {
@@ -1448,6 +1476,8 @@ class CockpitController(
         val src = if (slot == "A") _tripA.value else _tripB.value
         val usedKwh = src.effectiveEnergyKwh
         val usedSoc = src.effectiveSocPct
+        val t = _tariff.value
+        val costBaht = src.estimatedCostBaht(t.rateBahtPerKwh)
         val tripCons = if (src.tripKwhPer100Km > 0.0) src.tripKwhPer100Km else _vehicle.value.consumptionKwh100
         val stamp = SimpleDateFormat("dd/MM/yyyy HH:mm", Locale.getDefault()).format(Date())
         val entry = SavedTripEntry(
@@ -1458,13 +1488,16 @@ class CockpitController(
             consumptionKwh100 = tripCons,
             savedAt = stamp,
             usedSocPct = usedSoc,
-            usedEnergyKwh = usedKwh
+            usedEnergyKwh = usedKwh,
+            tripCostBaht = costBaht,
+            rateBahtPerKwh = t.rateBahtPerKwh,
+            tariffLabel = t.modeLabel
         )
         val updated = listOf(entry) + _tripHistory.value
         _tripHistory.value = updated
         saveTripHistory(updated)
         showToast(
-            "บันทึกทริป $slot (${String.format(Locale.US, "%.1f", src.distanceKm)} กม. • ⚡ ${String.format(Locale.US, "%.1f", usedKwh)} kWh / ${String.format(Locale.US, "%.1f", usedSoc)}%) แล้ว"
+            "บันทึกทริป $slot (${String.format(Locale.US, "%.1f", src.distanceKm)} กม. • ⚡ ${String.format(Locale.US, "%.1f", usedKwh)} kWh • 💰 ${String.format(Locale.US, "%.2f", costBaht)}฿) แล้ว"
         )
     }
 
@@ -2168,9 +2201,17 @@ class CockpitController(
                 put("savedAt", e.savedAt)
                 put("usedSocPct", e.usedSocPct)
                 put("usedEnergyKwh", e.usedEnergyKwh)
+                put("tripCostBaht", e.tripCostBaht)
+                put("rateBahtPerKwh", e.rateBahtPerKwh)
+                put("tariffLabel", e.tariffLabel)
             })
         }
         root.put("tripHistory", histArr)
+
+        root.put("electricityTariff", JSONObject().apply {
+            put("mode", _tariff.value.mode)
+            put("customRateBaht", _tariff.value.customRateBaht)
+        })
 
         root.put("syncSettings", JSONObject().apply {
             put("autoRefreshOnReconnect", _syncSettings.value.autoRefreshOnReconnect)
@@ -2335,12 +2376,25 @@ class CockpitController(
                             consumptionKwh100 = cons,
                             savedAt = o.optString("savedAt", ""),
                             usedSocPct = soc,
-                            usedEnergyKwh = kwh
+                            usedEnergyKwh = kwh,
+                            tripCostBaht = o.optDouble("tripCostBaht", kwh * 3.00),
+                            rateBahtPerKwh = o.optDouble("rateBahtPerKwh", 3.00),
+                            tariffLabel = o.optString("tariffLabel", "TOU Off-Peak")
                         )
                     )
                 }
                 _tripHistory.value = out
                 saveTripHistory(out)
+            }
+            root.optJSONObject("electricityTariff")?.let { o ->
+                val mode = o.optString("mode", TARIFF_TOU_OFF_PEAK)
+                val custom = o.optDouble("customRateBaht", 4.50).coerceIn(0.50, 30.00)
+                val validMode = if (mode in setOf(TARIFF_TOU_OFF_PEAK, TARIFF_TOU_ON_PEAK, TARIFF_DC_FAST, TARIFF_CUSTOM)) mode else TARIFF_TOU_OFF_PEAK
+                _tariff.value = ElectricityTariffState(validMode, custom)
+                prefs.edit()
+                    .putString("elec_tariff_mode", validMode)
+                    .putFloat("elec_tariff_custom_rate", custom.toFloat())
+                    .apply()
             }
             root.optJSONObject("syncSettings")?.let { o ->
                 val ar = o.optBoolean("autoRefreshOnReconnect", true)

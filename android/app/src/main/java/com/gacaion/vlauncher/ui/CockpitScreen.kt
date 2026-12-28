@@ -54,6 +54,7 @@ fun CockpitScreen(
     val tripA by controller.tripA.collectAsState()
     val tripB by controller.tripB.collectAsState()
     val tripHistory by controller.tripHistory.collectAsState()
+    val tariff by controller.tariff.collectAsState()
     val toastMsg by controller.toastMessage.collectAsState()
     val dockVisible by controller.dockVisible.collectAsState()
 
@@ -370,10 +371,12 @@ fun CockpitScreen(
                             tripA = tripA,
                             tripB = tripB,
                             tripHistoryCount = tripHistory.size,
+                            tariff = tariff,
                             onCycleTpmsUnit = controller::cycleTpmsUnit,
                             onResetTrip = controller::resetTrip,
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
+                            onOpenTariffSettings = { controller.openDialog(ActiveDialog.TARIFF_SETTINGS) },
                             onSyncNow = controller::fetchGacVehicleStatusNow,
                             onOpenGacLogin = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
                         )
@@ -400,16 +403,18 @@ fun CockpitScreen(
                         RightVehicleColumn(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(560.dp),
+                                .height(580.dp),
                             vehicle = vehicle,
                             gps = gps,
                             tripA = tripA,
                             tripB = tripB,
                             tripHistoryCount = tripHistory.size,
+                            tariff = tariff,
                             onCycleTpmsUnit = controller::cycleTpmsUnit,
                             onResetTrip = controller::resetTrip,
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
+                            onOpenTariffSettings = { controller.openDialog(ActiveDialog.TARIFF_SETTINGS) },
                             onSyncNow = controller::fetchGacVehicleStatusNow,
                             onOpenGacLogin = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
                         )

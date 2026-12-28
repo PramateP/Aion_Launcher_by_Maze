@@ -16,7 +16,7 @@ export const SELF_LAUNCHER_APP = {
   pinned: false,
   installed: true,
   resizable: true,
-  iconUrl: 'assets/icon-512.png?v=2.9.0',
+  iconUrl: 'assets/icon-512.png?v=2.10.0',
   iconSvg: `<svg viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="5.5" fill="#17202B" stroke="#67D4F0" stroke-width="1.5"/><path d="M12 5.2L4.8 15.2h3.9L12 10.6l3.3 4.6h3.9L12 5.2z" fill="#E6ECF2"/><polygon points="12,12.7 15,15.7 12,18.7 9,15.7" fill="#67D4F0"/></svg>`,
 };
 
@@ -1164,7 +1164,7 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '2.9.0';
+    return '2.10.0';
   }
 
   // ==================== Git App Updater (OTA Check, Download & FileProvider Install) ====================
@@ -2115,5 +2115,34 @@ export class AndroidBoxBridge {
       try { window.AionAndroid.saveTripData(json); } catch (_) {}
     }
     return data;
+  }
+
+  // ==================== Electricity Tariff Settings (2569 / 2026) ====================
+
+  loadElectricityTariff() {
+    const LS_KEY = 'aion_v_elec_tariff_v1';
+    const defaults = { mode: 'tou_offpeak', customRate: 4.5 };
+    try {
+      const raw = localStorage.getItem(LS_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const mode = ['tou_offpeak', 'tou_onpeak', 'dc_fast', 'custom'].includes(parsed.mode)
+          ? parsed.mode
+          : 'tou_offpeak';
+        const customRate = Math.min(30, Math.max(0.5, Number(parsed.customRate) || 4.5));
+        return { mode, customRate };
+      }
+    } catch (_) {}
+    return defaults;
+  }
+
+  saveElectricityTariff(cfg) {
+    const LS_KEY = 'aion_v_elec_tariff_v1';
+    const cur = this.loadElectricityTariff();
+    const mode = ['tou_offpeak', 'tou_onpeak', 'dc_fast', 'custom'].includes(cfg?.mode) ? cfg.mode : cur.mode;
+    const customRate = Math.min(30, Math.max(0.5, Number(cfg?.customRate ?? cur.customRate) || 4.5));
+    const next = { mode, customRate };
+    try { localStorage.setItem(LS_KEY, JSON.stringify(next)); } catch (_) {}
+    return next;
   }
 }

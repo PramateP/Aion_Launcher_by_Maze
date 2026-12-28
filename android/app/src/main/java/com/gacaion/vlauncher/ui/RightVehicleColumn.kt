@@ -41,6 +41,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gacaion.vlauncher.R
+import com.gacaion.vlauncher.model.ElectricityTariffState
 import com.gacaion.vlauncher.model.GpsDriveState
 import com.gacaion.vlauncher.model.TireData
 import com.gacaion.vlauncher.model.TripSlot
@@ -70,10 +71,12 @@ fun RightVehicleColumn(
     tripA: TripSlot,
     tripB: TripSlot,
     tripHistoryCount: Int,
+    tariff: ElectricityTariffState = ElectricityTariffState(),
     onCycleTpmsUnit: () -> Unit,
     onResetTrip: (String) -> Unit,
     onSaveTrip: (String) -> Unit,
     onOpenTripHistory: () -> Unit,
+    onOpenTariffSettings: () -> Unit = {},
     onSyncNow: () -> Unit,
     onOpenGacLogin: () -> Unit
 ) {
@@ -145,7 +148,7 @@ fun RightVehicleColumn(
                             TwinGaugesClusterCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(0.58f),
+                                    .weight(0.56f),
                                 vehicle = vehicle,
                                 gps = gps,
                                 p = p
@@ -154,14 +157,16 @@ fun RightVehicleColumn(
                             TripPairRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(0.42f),
+                                    .weight(0.44f),
                                 tripA = tripA,
                                 tripB = tripB,
                                 tripHistoryCount = tripHistoryCount,
+                                tariff = tariff,
                                 p = p,
                                 onResetTrip = onResetTrip,
                                 onSaveTrip = onSaveTrip,
-                                onOpenTripHistory = onOpenTripHistory
+                                onOpenTripHistory = onOpenTripHistory,
+                                onOpenTariffSettings = onOpenTariffSettings
                             )
                         }
                     }
@@ -207,14 +212,16 @@ fun RightVehicleColumn(
                     TripPairRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(126.dp),
+                            .height(142.dp),
                         tripA = tripA,
                         tripB = tripB,
                         tripHistoryCount = tripHistoryCount,
+                        tariff = tariff,
                         p = p,
                         onResetTrip = onResetTrip,
                         onSaveTrip = onSaveTrip,
-                        onOpenTripHistory = onOpenTripHistory
+                        onOpenTripHistory = onOpenTripHistory,
+                        onOpenTariffSettings = onOpenTariffSettings
                     )
                 }
             }
@@ -1150,51 +1157,56 @@ internal fun FourSubMetricsRow(
 ) {
     val kmPerKwh = 100.0 / vehicle.consumptionKwh100.coerceAtLeast(1.0)
     BoxWithConstraints(modifier = modifier) {
+        val isCompactW = maxWidth < 430.dp
         val isTight = maxWidth < 360.dp
-        val showHint = maxHeight >= 58.dp
+        val showHint = maxHeight >= 46.dp
         Row(
             modifier = Modifier.fillMaxSize(),
-            horizontalArrangement = Arrangement.spacedBy(if (isTight) 6.dp else 8.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (isTight) 5.dp else 7.dp)
         ) {
             SubMetricBox(
                 Modifier.weight(1f).fillMaxHeight(),
                 label = "🛣️ ไมล์สะสม",
                 mainValue = String.format(Locale.US, "%,d", vehicle.odometerKm),
                 unit = "กม.",
-                hint = "วิ่งรวมทั้งหมด",
+                hint = if (isCompactW) "วิ่งรวม" else "วิ่งรวมทั้งหมด",
                 showHint = showHint,
-                isTight = isTight,
+                isCompactW = isCompactW,
                 p = p
             )
             SubMetricBox(
                 Modifier.weight(1f).fillMaxHeight(),
-                label = "⚡ อัตรากินไฟ",
+                label = if (isCompactW) "⚡ กินไฟ" else "⚡ อัตรากินไฟ",
                 mainValue = String.format(Locale.US, "%.1f", vehicle.consumptionKwh100),
                 unit = "kWh",
-                hint = "${efficiencyBadgeText(vehicle.consumptionKwh100)} • ~${String.format(Locale.US, "%.1f", kmPerKwh)} กม./หน่วย",
+                hint = if (isCompactW) {
+                    "${efficiencyIconOnly(vehicle.consumptionKwh100)} ${String.format(Locale.US, "%.1f", kmPerKwh)} กม./kWh"
+                } else {
+                    "${efficiencyBadgeText(vehicle.consumptionKwh100)} • ${String.format(Locale.US, "%.1f", kmPerKwh)} กม./kWh"
+                },
                 showHint = showHint,
-                isTight = isTight,
+                isCompactW = isCompactW,
                 p = p,
                 highlight = true
             )
             SubMetricBox(
                 Modifier.weight(1f).fillMaxHeight(),
-                label = "❄️ อุณหภูมิในรถ",
+                label = "❄️ ในรถ",
                 mainValue = String.format(Locale.US, "%.1f", vehicle.cabinTempC),
                 unit = "°C",
                 hint = cabinTempFeelText(vehicle.cabinTempC),
                 showHint = showHint,
-                isTight = isTight,
+                isCompactW = isCompactW,
                 p = p
             )
             SubMetricBox(
                 Modifier.weight(1f).fillMaxHeight(),
-                label = "🌤️ อากาศนอกรถ",
+                label = "🌤️ ภายนอก",
                 mainValue = String.format(Locale.US, "%.0f", vehicle.outsideTempC),
                 unit = "°C",
-                hint = outsideTempFeelText(vehicle.outsideTempC),
+                hint = outsideTempFeelShortText(vehicle.outsideTempC),
                 showHint = showHint,
-                isTight = isTight,
+                isCompactW = isCompactW,
                 p = p
             )
         }
@@ -1209,25 +1221,27 @@ private fun SubMetricBox(
     unit: String,
     hint: String,
     showHint: Boolean,
-    isTight: Boolean,
+    isCompactW: Boolean,
     p: CockpitPalette,
     highlight: Boolean = false
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(12.dp))
             .background(p.surfaceHigh)
-            .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-            .padding(horizontal = if (isTight) 4.dp else 6.dp, vertical = 4.dp),
+            .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
+            .padding(horizontal = if (isCompactW) 3.dp else 6.dp, vertical = 3.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Text(
             label,
-            fontSize = if (isTight) 9.5.sp else 11.sp,
+            fontSize = if (isCompactW) 9.5.sp else 11.sp,
+            lineHeight = 11.sp,
             fontWeight = FontWeight.SemiBold,
             color = p.textSecondary,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
         Row(
@@ -1236,8 +1250,8 @@ private fun SubMetricBox(
         ) {
             Text(
                 mainValue,
-                fontSize = if (isTight) 15.sp else 17.5.sp,
-                lineHeight = if (isTight) 17.sp else 20.sp,
+                fontSize = if (isCompactW) 14.5.sp else 17.5.sp,
+                lineHeight = if (isCompactW) 16.sp else 20.sp,
                 fontWeight = FontWeight.ExtraBold,
                 color = if (highlight) p.primary else p.textPrimary,
                 style = TabularNum,
@@ -1246,7 +1260,8 @@ private fun SubMetricBox(
             )
             Text(
                 unit,
-                fontSize = if (isTight) 9.sp else 10.sp,
+                fontSize = if (isCompactW) 8.5.sp else 10.sp,
+                lineHeight = 10.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.textMuted,
                 maxLines = 1,
@@ -1257,11 +1272,13 @@ private fun SubMetricBox(
         if (showHint) {
             Text(
                 hint,
-                fontSize = if (isTight) 8.5.sp else 9.5.sp,
+                fontSize = if (isCompactW) 8.2.sp else 9.2.sp,
+                lineHeight = 10.sp,
                 fontWeight = FontWeight.Medium,
                 color = if (highlight) p.primary else p.textMuted,
                 style = TabularNum,
                 maxLines = 1,
+                softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
         }
@@ -1274,10 +1291,12 @@ private fun TripPairRow(
     tripA: TripSlot,
     tripB: TripSlot,
     tripHistoryCount: Int,
+    tariff: ElectricityTariffState,
     p: CockpitPalette,
     onResetTrip: (String) -> Unit,
     onSaveTrip: (String) -> Unit,
-    onOpenTripHistory: () -> Unit
+    onOpenTripHistory: () -> Unit,
+    onOpenTariffSettings: () -> Unit
 ) {
     Row(
         modifier = modifier,
@@ -1290,10 +1309,12 @@ private fun TripPairRow(
             label = "🛣️ ทริป A",
             trip = tripA,
             historyCount = null,
+            tariff = tariff,
             p = p,
             onReset = { onResetTrip("A") },
             onSave = { onSaveTrip("A") },
-            onOpenHistory = null
+            onOpenHistory = null,
+            onOpenTariffSettings = onOpenTariffSettings
         )
         TripCompactCard(
             modifier = Modifier
@@ -1302,10 +1323,12 @@ private fun TripPairRow(
             label = "🧭 ทริป B",
             trip = tripB,
             historyCount = tripHistoryCount,
+            tariff = tariff,
             p = p,
             onReset = { onResetTrip("B") },
             onSave = { onSaveTrip("B") },
-            onOpenHistory = onOpenTripHistory
+            onOpenHistory = onOpenTripHistory,
+            onOpenTariffSettings = onOpenTariffSettings
         )
     }
 }
@@ -1316,10 +1339,12 @@ private fun TripCompactCard(
     label: String,
     trip: TripSlot,
     historyCount: Int?,
+    tariff: ElectricityTariffState,
     p: CockpitPalette,
     onReset: () -> Unit,
     onSave: () -> Unit,
-    onOpenHistory: (() -> Unit)?
+    onOpenHistory: (() -> Unit)?,
+    onOpenTariffSettings: () -> Unit
 ) {
     val effText = efficiencyBadgeText(trip.tripKwhPer100Km)
     val effColor = when {
@@ -1334,33 +1359,50 @@ private fun TripCompactCard(
         trip.tripKwhPer100Km <= 18.0 -> p.primaryContainer.copy(alpha = 0.7f)
         else -> p.warningContainer
     }
+    val costBaht = trip.estimatedCostBaht(tariff.rateBahtPerKwh)
+    val costPerKm = trip.costPerKmBaht(tariff.rateBahtPerKwh)
 
     BoxWithConstraints(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .background(p.surfaceHigh)
             .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 11.dp, vertical = 8.dp)
+            .padding(horizontal = 10.dp, vertical = 7.dp)
     ) {
-        val isCompactH = maxHeight < 138.dp
+        val isCompactH = maxHeight < 146.dp
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Row 1: Trip Title + Efficiency Badge + History Chip (Trip B)
+            // Row 1: Trip Title + Tariff Rate Chip + Efficiency Badge + History Chip (Trip B)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(label, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, maxLines = 1, softWrap = false)
+                Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, maxLines = 1, softWrap = false)
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
+                        tariff.shortChipLabel,
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = p.primary,
+                        style = TabularNum,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(p.surface)
+                            .border(1.dp, p.primary.copy(alpha = 0.45f), RoundedCornerShape(7.dp))
+                            .clickable { onOpenTariffSettings() }
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                    )
+                    Text(
                         effText,
-                        fontSize = 10.sp,
+                        fontSize = 9.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = effColor,
                         maxLines = 1,
@@ -1368,12 +1410,12 @@ private fun TripCompactCard(
                         modifier = Modifier
                             .clip(RoundedCornerShape(7.dp))
                             .background(effBg)
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                            .padding(horizontal = 5.dp, vertical = 2.dp)
                     )
                     if (historyCount != null && onOpenHistory != null) {
                         Text(
-                            "🕘 ($historyCount)",
-                            fontSize = 10.5.sp,
+                            "🕘($historyCount)",
+                            fontSize = 9.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = p.primary,
                             style = TabularNum,
@@ -1383,13 +1425,13 @@ private fun TripCompactCard(
                                 .clip(RoundedCornerShape(7.dp))
                                 .background(p.surface)
                                 .clickable { onOpenHistory() }
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                                .padding(horizontal = 5.dp, vertical = 2.dp)
                         )
                     }
                 }
             }
 
-            // Row 2: Distance + Duration & Max Speed (compact single line)
+            // Row 2: Distance + Duration & Max Speed
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -1398,8 +1440,8 @@ private fun TripCompactCard(
                 Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         String.format(Locale.US, "%.1f", trip.distanceKm),
-                        fontSize = if (isCompactH) 21.sp else 24.5.sp,
-                        lineHeight = if (isCompactH) 22.sp else 26.sp,
+                        fontSize = if (isCompactH) 20.sp else 23.5.sp,
+                        lineHeight = if (isCompactH) 21.sp else 25.sp,
                         fontWeight = FontWeight.ExtraBold,
                         color = p.textPrimary,
                         style = TabularNum,
@@ -1407,7 +1449,7 @@ private fun TripCompactCard(
                     )
                     Text(
                         "กม.",
-                        fontSize = 12.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = p.textSecondary,
                         modifier = Modifier.padding(bottom = 2.dp)
@@ -1415,7 +1457,7 @@ private fun TripCompactCard(
                 }
                 Text(
                     "⏱ ${formatDurationCompact(trip.durationSec)} • 🚀 ${trip.maxSpeedKmh}",
-                    fontSize = 10.5.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     color = p.textSecondary,
                     style = TabularNum,
@@ -1424,19 +1466,22 @@ private fun TripCompactCard(
                 )
             }
 
-            // Row 3: Electricity Used (% + kWh) & Trip Efficiency Pill
+            // Row 3: Electricity Used (% + kWh + km/kWh) & Trip Cost (THB + THB/km)
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(10.dp))
                     .background(p.surfaceLowest)
                     .border(1.dp, p.outline.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                    .padding(horizontal = 8.dp, vertical = if (isCompactH) 3.dp else 5.dp),
+                    .clickable { onOpenTariffSettings() }
+                    .padding(horizontal = 7.dp, vertical = if (isCompactH) 3.dp else 4.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(
-                    "🔋 ใช้แบต ${String.format(Locale.US, "%.1f", trip.effectiveSocPct)}%  •  ⚡ ${String.format(Locale.US, "%.1f", trip.effectiveEnergyKwh)} kWh",
-                    fontSize = if (isCompactH) 10.sp else 11.sp,
+                    "🔋 ${String.format(Locale.US, "%.1f", trip.effectiveSocPct)}% • ⚡ ${String.format(Locale.US, "%.1f", trip.effectiveEnergyKwh)} kWh" +
+                        if (trip.distanceKm >= 0.1) " • 📊 ${String.format(Locale.US, "%.1f", trip.tripKmPerKwh)} กม./kWh" else "",
+                    fontSize = if (isCompactH) 9.8.sp else 10.5.sp,
+                    lineHeight = 12.sp,
                     fontWeight = FontWeight.Bold,
                     color = p.primary,
                     style = TabularNum,
@@ -1444,14 +1489,12 @@ private fun TripCompactCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    if (trip.distanceKm >= 0.1) {
-                        "📊 กินไฟ ${String.format(Locale.US, "%.1f", trip.tripKmPerKwh)} กม./kWh (${String.format(Locale.US, "%.1f", trip.tripKwhPer100Km)} kWh/100)"
-                    } else {
-                        "🌱 พร้อมคำนวณการใช้ไฟเมื่อรถเริ่มวิ่ง"
-                    },
-                    fontSize = if (isCompactH) 9.sp else 9.8.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = p.textSecondary,
+                    "💰 ค่าไฟ ${String.format(Locale.US, "%.2f", costBaht)} บาท" +
+                        if (trip.distanceKm >= 0.1) " (${String.format(Locale.US, "%.2f", costPerKm)} ฿/กม.)" else " (${tariff.modeLabel})",
+                    fontSize = if (isCompactH) 9.8.sp else 10.6.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = p.success,
                     style = TabularNum,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -1461,24 +1504,24 @@ private fun TripCompactCard(
             // Row 4: Friendly Action Buttons
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (isCompactH) 28.dp else 33.dp)
+                        .height(if (isCompactH) 27.dp else 32.dp)
                         .clip(RoundedCornerShape(9.dp))
                         .background(p.surface)
                         .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(9.dp))
                         .clickable { onReset() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("🔄 เริ่มใหม่", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, maxLines = 1, softWrap = false)
+                    Text("↺ เริ่มใหม่", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, maxLines = 1, softWrap = false)
                 }
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (isCompactH) 28.dp else 33.dp)
+                        .height(if (isCompactH) 27.dp else 32.dp)
                         .clip(RoundedCornerShape(9.dp))
                         .background(p.primary)
                         .clickable { onSave() },
@@ -1505,6 +1548,13 @@ internal fun efficiencyBadgeText(kwh100: Double): String = when {
     else -> "🔥 กินไฟสูง"
 }
 
+internal fun efficiencyIconOnly(kwh100: Double): String = when {
+    kwh100 <= 0.0 -> "🌱"
+    kwh100 <= 14.5 -> "🌿"
+    kwh100 <= 18.0 -> "👍"
+    else -> "🔥"
+}
+
 internal fun cabinTempFeelText(tempC: Double): String = when {
     tempC <= 23.0 -> "🧊 เย็นฉ่ำ"
     tempC <= 26.0 -> "😊 เย็นสบาย"
@@ -1515,6 +1565,12 @@ internal fun outsideTempFeelText(tempC: Double): String = when {
     tempC >= 34.0 -> "🔥 อากาศร้อน"
     tempC >= 29.0 -> "☀️ อบอุ่น"
     else -> "🍃 เย็นสบาย"
+}
+
+internal fun outsideTempFeelShortText(tempC: Double): String = when {
+    tempC >= 34.0 -> "🔥 ร้อน"
+    tempC >= 29.0 -> "☀️ อบอุ่น"
+    else -> "🍃 เย็น"
 }
 
 internal fun tireHealthText(tire: TireData): String = when {

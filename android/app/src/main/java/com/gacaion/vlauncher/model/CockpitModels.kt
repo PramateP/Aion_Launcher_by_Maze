@@ -6,6 +6,40 @@ const val SELF_LAUNCHER_PKG = "com.gacaion.vlauncher"
 const val SELF_LAUNCHER_LABEL = "AION V ข้อมูลรถ"
 const val AION_V_BATTERY_CAPACITY_KWH = 75.3
 
+const val TARIFF_TOU_OFF_PEAK = "tou_offpeak" // ~3.00 THB/kWh (2.6369 + Ft 0.1623 + VAT 7%)
+const val TARIFF_TOU_ON_PEAK = "tou_onpeak"   // ~6.38 THB/kWh (5.7982 + Ft 0.1623 + VAT 7%)
+const val TARIFF_DC_FAST = "dc_fast"          // ~8.00 THB/kWh (Thai DC public avg 7.50-9.50)
+const val TARIFF_CUSTOM = "custom"
+
+data class ElectricityTariffState(
+    val mode: String = TARIFF_TOU_OFF_PEAK,
+    val customRateBaht: Double = 4.50
+) {
+    val rateBahtPerKwh: Double
+        get() = when (mode) {
+            TARIFF_TOU_OFF_PEAK -> 3.00
+            TARIFF_TOU_ON_PEAK -> 6.38
+            TARIFF_DC_FAST -> 8.00
+            else -> customRateBaht.coerceIn(0.50, 30.00)
+        }
+
+    val modeLabel: String
+        get() = when (mode) {
+            TARIFF_TOU_OFF_PEAK -> "TOU Off-Peak"
+            TARIFF_TOU_ON_PEAK -> "TOU On-Peak"
+            TARIFF_DC_FAST -> "DC Fast Charge"
+            else -> "กำหนดเอง"
+        }
+
+    val shortChipLabel: String
+        get() = when (mode) {
+            TARIFF_TOU_OFF_PEAK -> "🌙 ${String.format(java.util.Locale.US, "%.2f", rateBahtPerKwh)}฿"
+            TARIFF_TOU_ON_PEAK -> "☀️ ${String.format(java.util.Locale.US, "%.2f", rateBahtPerKwh)}฿"
+            TARIFF_DC_FAST -> "⚡ ${String.format(java.util.Locale.US, "%.2f", rateBahtPerKwh)}฿"
+            else -> "✏️ ${String.format(java.util.Locale.US, "%.2f", rateBahtPerKwh)}฿"
+        }
+}
+
 data class SelfSplitUiState(
     val activeInMainActivity: Boolean = false,
     val splitActivityForeground: Boolean = false,
@@ -108,6 +142,11 @@ data class TripSlot(
         get() = if (effectiveEnergyKwh > 0.005 && distanceKm >= 0.1) {
             (distanceKm / effectiveEnergyKwh).coerceIn(1.0, 20.0)
         } else 0.0
+
+    fun estimatedCostBaht(rateBahtPerKwh: Double): Double = effectiveEnergyKwh * rateBahtPerKwh
+
+    fun costPerKmBaht(rateBahtPerKwh: Double): Double =
+        if (distanceKm >= 0.1) (estimatedCostBaht(rateBahtPerKwh) / distanceKm) else 0.0
 }
 
 data class SavedTripEntry(
@@ -118,7 +157,10 @@ data class SavedTripEntry(
     val consumptionKwh100: Double,
     val savedAt: String,
     val usedSocPct: Double = 0.0,
-    val usedEnergyKwh: Double = 0.0
+    val usedEnergyKwh: Double = 0.0,
+    val tripCostBaht: Double = 0.0,
+    val rateBahtPerKwh: Double = 3.00,
+    val tariffLabel: String = "TOU Off-Peak"
 )
 
 data class VehicleState(
@@ -217,7 +259,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.9.0",
+    val currentVersion: String = "2.10.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
@@ -255,5 +297,6 @@ enum class ActiveDialog {
     SETUP_WIZARD,
     GIT_UPDATER,
     SYSTEM_TOOLS,
-    SELF_SPLIT_PICKER
+    SELF_SPLIT_PICKER,
+    TARIFF_SETTINGS
 }

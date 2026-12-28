@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.10.0] - 2026-12-28
+
+### Fixed & Added (Split-Screen Zero-Clip Rebalance + Trip A/B Cost Estimator 2569)
+- **แก้ปัญหาข้อมูลโดนตัด/หายในโหมด Split-Screen (`GacVehicleSplitScreen.kt`, `RightVehicleColumn.kt`, `web/css/cockpit.css`)**:
+  - **ส่วนหัว (Top Status Strip):** ลดความสูงโลโก้เป็น `13–16.5 dp` / `clamp(13px, 1.55vw, 16.5px)` และย่อข้อความซิงค์เป็นเวลาสั้น (`HH:mm` / `Demo`) ทำให้ป้ายสถานะ **`🔓 ไม่ล็อก` / `🔒 ล็อก` / `🚪 เปิด!`** ไม่โดนตัดเป็น `ไม่ล...`
+  - **สัดส่วน 4 ชั้นแนวตั้ง:** ปรับเป็น **`30%` (Twin Gauges) : `35%` (ตัวรถ & ลมยาง) : `13%` (4 สถิติย่อย) : `22%` (ทริป A/B + ค่าไฟ)** ลด `padding` แนวตั้ง ย่อผังรถเป็น `88%` และใส่ **`Modifier.weight(1f)`** / `flex: 1 1 0` ให้กล่องยางคู่หน้า–หลังแบ่งความสูง `50:50` เท่ากัน ทำให้บรรทัดสถานะและอุณหภูมิของ **หลังซ้าย / หลังขวา** แสดงครบ 100%
+  - **แถวการ์ดย่อย 4 ช่อง:** ย่อหัวข้อเป็น **`🛣️ ไมล์สะสม` | `⚡ กินไฟ` | `❄️ ในรถ` | `🌤️ ภายนอก`** พร้อมบรรทัดรองกระชับ (`วิ่งรวม`, `🌿 X.X กม./kWh`, `🌤️ อุ่น`, `🔥 ร้อน`) ไม่ขึ้น `...`
+  - **Fallback Scroll:** เปิด Vertical Scroll แบบซ่อน Scrollbar อัตโนมัติเมื่อหน้าต่าง Split เตี้ยกว่า `490 dp` (`500 px` บน Web)
+- **เพิ่มฟีเจอร์คำนวณค่าเดินทางใน Trip A / Trip B (`CockpitModels.kt`, `CockpitViewModel.kt`, `CockpitDialogs.kt`, `web/`)**:
+  - แสดง **`💰 ค่าไฟ X.XX บาท (X.XX ฿/กม.)`** แบบ `tabular-nums` ในการ์ดทริป A/B ทั้งโหมดเต็มจอและ Split-Screen
+  - เพิ่มหน้าต่างตั้งค่าเรทค่าไฟปี 2569 (`ActiveDialog.TARIFF_SETTINGS` / `#tariff-settings-modal`) รองรับ 4 โหมด: **`🌙 TOU Off-Peak (3.00 ฿/kWh)`**, **`☀️ TOU On-Peak (6.38 ฿/kWh)`**, **`⚡ DC Fast Charge (8.00 ฿/kWh)`** และ **`✏️ กำหนดเอง (Custom)`** บันทึกถาวรลง `SharedPreferences` / `localStorage`, แนบยอดเงิน+เรทลง **ประวัติทริป (Trip Archive)** และรวมใน `Backup & Restore JSON`
+
+---
+
 ## [2.9.0] - 2026-12-27
 
 ### Added & Changed (Trip A/B Electricity & Efficiency Calculator + Friendly Thai EV Labels)

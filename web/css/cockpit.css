@@ -6197,7 +6197,7 @@ button, input, select {
 
 .vehicle-right-stack {
   display: grid;
-  grid-template-rows: 58fr 42fr;
+  grid-template-rows: 56fr 44fr;
   gap: 9px;
   min-height: 0;
   min-width: 0;
@@ -6582,7 +6582,20 @@ button, input, select {
 .trip-head-right {
   display: flex;
   align-items: center;
-  gap: 5px;
+  gap: 4px;
+}
+
+.trip-tariff-chip {
+  padding: 2px 6px;
+  border-radius: 7px;
+  border: 1px solid color-mix(in srgb, var(--md-primary) 45%, transparent);
+  background: var(--md-surface);
+  color: var(--md-primary);
+  font-size: 0.62rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .trip-label {
@@ -6671,16 +6684,27 @@ button, input, select {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 5px 8px;
+  padding: 4px 7px;
   border-radius: 10px;
   background: var(--md-surface-lowest);
   border: 1px solid color-mix(in srgb, var(--md-outline-variant) 75%, transparent);
+  cursor: pointer;
 }
 
 .trip-energy-main {
-  font-size: 0.7rem;
+  font-size: 0.68rem;
   font-weight: 700;
   color: var(--md-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-cost-line {
+  font-size: 0.69rem;
+  font-weight: 800;
+  color: var(--md-success);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -7015,14 +7039,14 @@ button, input, select {
 
 /* Re-flow Vehicle Telemetry Card into Zero-Scroll 4-Tier Vertical GAC Stack in Split Mode */
 #cockpit-app.self-split-active .veh-brand-logo {
-  height: clamp(15px, 1.9vw, 19px);
+  height: clamp(13px, 1.55vw, 16.5px);
 }
 
 #cockpit-app.self-split-active .vehicle-telemetry-zone {
   display: flex !important;
   flex-direction: column !important;
-  gap: 8px !important;
-  padding: 10px 12px !important;
+  gap: 6px !important;
+  padding: 7px 8px !important;
   min-height: 0 !important;
   min-width: 0 !important;
 }
@@ -7030,10 +7054,16 @@ button, input, select {
 #cockpit-app.self-split-active .vehicle-main-grid {
   display: grid !important;
   grid-template-columns: 1fr !important;
-  grid-template-rows: 34fr 35fr 12fr 19fr !important;
-  gap: 7px !important;
+  grid-template-rows: 30fr 35fr 13fr 22fr !important;
+  gap: 6px !important;
   min-height: 0 !important;
   flex: 1 1 auto !important;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+#cockpit-app.self-split-active .vehicle-main-grid::-webkit-scrollbar {
+  display: none;
 }
 
 #cockpit-app.self-split-active .vehicle-center-col,
@@ -7049,18 +7079,56 @@ button, input, select {
 
 #cockpit-app.self-split-active .blueprint-tpms-card {
   order: 2;
-  padding: 7px 10px;
-  gap: 4px;
+  padding: 5px 8px;
+  gap: 3px;
+}
+
+#cockpit-app.self-split-active .blueprint-tpms-card .topdown-svg {
+  height: 86% !important;
+}
+
+#cockpit-app.self-split-active .tpms-col {
+  gap: 5px;
+  justify-content: stretch;
+}
+
+#cockpit-app.self-split-active .tpms-pod {
+  flex: 1 1 0;
+  justify-content: space-evenly;
+  padding: 3px 7px;
+  gap: 1px;
+}
+
+#cockpit-app.self-split-active .tpms-val-row strong {
+  font-size: 1.02rem;
+}
+
+#cockpit-app.self-split-active .tpms-temp-row {
+  font-size: 0.62rem;
+  white-space: nowrap;
 }
 
 #cockpit-app.self-split-active .sub-metrics-row {
   order: 3;
-  gap: 6px;
+  gap: 5px;
+}
+
+#cockpit-app.self-split-active .sub-metric-label {
+  font-size: 0.62rem;
+}
+
+#cockpit-app.self-split-active .sub-metric-val-row strong {
+  font-size: 0.92rem;
+}
+
+#cockpit-app.self-split-active .sub-metric-hint {
+  display: block !important;
+  font-size: 0.54rem;
 }
 
 #cockpit-app.self-split-active .trip-pair-row {
   order: 4;
-  gap: 8px;
+  gap: 6px;
 }
 
 #cockpit-app.self-split-active .soc-ring-wrap.soc-ring-lg {
@@ -7089,31 +7157,138 @@ button, input, select {
 }
 
 #cockpit-app.self-split-active .trip-compact-card {
-  padding: 5px 8px;
+  padding: 4px 7px;
   gap: 2px;
 }
 
 #cockpit-app.self-split-active .trip-dist-line strong {
-  font-size: 1.15rem;
+  font-size: 1.05rem;
 }
 
 #cockpit-app.self-split-active .trip-energy-box {
-  padding: 2px 6px;
+  padding: 2px 5px;
+  gap: 0;
 }
 
 #cockpit-app.self-split-active .trip-energy-main {
-  font-size: 0.61rem;
+  font-size: 0.59rem;
+}
+
+#cockpit-app.self-split-active .trip-cost-line {
+  font-size: 0.62rem;
 }
 
 #cockpit-app.self-split-active .trip-energy-rate,
-#cockpit-app.self-split-active .trip-meta-line,
-#cockpit-app.self-split-active .sub-metric-hint {
+#cockpit-app.self-split-active .trip-meta-line {
   display: none;
 }
 
 #cockpit-app.self-split-active .trip-act-btn {
-  height: 24px;
-  font-size: 0.66rem;
+  height: 22px;
+  font-size: 0.64rem;
+}
+
+/* Electricity Tariff Settings Modal */
+.tariff-modal-window {
+  width: min(640px, 92vw);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.tariff-options-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.tariff-option-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-high);
+  color: var(--md-on-surface);
+  text-align: left;
+  cursor: pointer;
+}
+
+.tariff-option-card strong {
+  display: block;
+  font-size: 0.86rem;
+}
+
+.tariff-option-card span {
+  display: block;
+  font-size: 0.7rem;
+  color: var(--md-on-surface-variant);
+}
+
+.tariff-option-card.active {
+  border-color: var(--md-primary);
+  background: color-mix(in srgb, var(--md-primary-container) 55%, var(--md-surface));
+}
+
+.tariff-radio-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 2px solid var(--md-outline);
+  flex-shrink: 0;
+}
+
+.tariff-option-card.active .tariff-radio-dot {
+  border-color: var(--md-primary);
+  background: var(--md-primary);
+  box-shadow: inset 0 0 0 3px var(--md-surface);
+}
+
+.tariff-custom-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-high);
+}
+
+.tariff-custom-card.active {
+  border-color: var(--md-primary);
+  background: color-mix(in srgb, var(--md-primary-container) 45%, var(--md-surface));
+}
+
+.tariff-custom-row {
+  display: grid;
+  grid-template-columns: auto 1fr auto auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.tariff-custom-row input {
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 10px;
+  border: 1px solid var(--md-outline-variant);
+  background: var(--md-surface-lowest);
+  color: var(--md-on-surface);
+  font-size: 0.88rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.tariff-live-preview {
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--md-surface-lowest);
+  border: 1px solid color-mix(in srgb, var(--md-success) 55%, transparent);
+  color: var(--md-success);
+  font-size: 0.76rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Simulated Partner App Pane */

@@ -58,6 +58,7 @@ fun CockpitDialogsHost(controller: CockpitController) {
         ActiveDialog.GIT_UPDATER -> GitUpdaterDialog(controller)
         ActiveDialog.SYSTEM_TOOLS -> SystemToolsDialog(controller)
         ActiveDialog.SELF_SPLIT_PICKER -> SelfSplitPartnerDialog(controller)
+        ActiveDialog.TARIFF_SETTINGS -> TariffSettingsDialog(controller)
         ActiveDialog.NONE -> Unit
     }
 
@@ -863,6 +864,8 @@ private fun TripHistoryDialog(controller: CockpitController) {
                     val kwh = if (e.usedEnergyKwh > 0.001) e.usedEnergyKwh else (e.distanceKm * e.consumptionKwh100 / 100.0)
                     val soc = if (e.usedSocPct > 0.001) e.usedSocPct else ((kwh / AION_V_BATTERY_CAPACITY_KWH) * 100.0)
                     val kmPerKwh = if (kwh > 0.005) e.distanceKm / kwh else 0.0
+                    val cost = if (e.tripCostBaht > 0.001) e.tripCostBaht else (kwh * e.rateBahtPerKwh)
+                    val perKm = if (e.distanceKm >= 0.1) cost / e.distanceKm else 0.0
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -879,12 +882,20 @@ private fun TripHistoryDialog(controller: CockpitController) {
                                 color = p.textPrimary
                             )
                             Text(
-                                "🔋 ใช้แบต ${String.format(Locale.US, "%.1f", soc)}% (⚡ ${String.format(Locale.US, "%.1f", kwh)} kWh) • 📊 กินไฟ ${String.format(Locale.US, "%.1f", kmPerKwh)} กม./kWh (${String.format(Locale.US, "%.1f", e.consumptionKwh100)} kWh/100) • ⏱ ${e.durationSec / 60} นาที",
-                                fontSize = 11.sp,
+                                "🔋 ${String.format(Locale.US, "%.1f", soc)}% (⚡ ${String.format(Locale.US, "%.1f", kwh)} kWh) • 📊 ${String.format(Locale.US, "%.1f", kmPerKwh)} กม./kWh • ${String.format(Locale.US, "%.2f", perKm)} ฿/กม. [${e.tariffLabel} ${String.format(Locale.US, "%.2f", e.rateBahtPerKwh)}฿] • ⏱ ${e.durationSec / 60} นาที",
+                                fontSize = 10.5.sp,
                                 color = p.textSecondary
                             )
                         }
-                        Text(e.savedAt, fontSize = 11.sp, color = p.textMuted)
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                "💰 ${String.format(Locale.US, "%.2f", cost)} บาท",
+                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = 13.sp,
+                                color = p.success
+                            )
+                            Text(e.savedAt, fontSize = 10.5.sp, color = p.textMuted)
+                        }
                     }
                 }
             }
@@ -892,6 +903,130 @@ private fun TripHistoryDialog(controller: CockpitController) {
                 OutlinedButton(onClick = { controller.clearTripHistory() }) {
                     Text("ล้างประวัติทั้งหมด")
                 }
+            }
+        }
+    }
+}
+
+// ==================== 4B. ELECTRICITY TARIFF & TRIP COST SETTINGS (2569 / 2026) ====================
+@Composable
+private fun TariffSettingsDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val tariff by controller.tariff.collectAsState()
+    val tripA by controller.tripA.collectAsState()
+    val tripB by controller.tripB.collectAsState()
+    var customText by remember(tariff.customRateBaht) {
+        mutableStateOf(String.format(Locale.US, "%.2f", tariff.customRateBaht))
+    }
+
+    val presets = listOf(
+        Triple(TARIFF_TOU_OFF_PEAK, "🌙 TOU Off-Peak (2569) — 3.00 บาท/kWh", "ชาร์จบ้าน 22:00–09:00 น. & วันหยุด • ฐาน 2.6369 + Ft 0.1623 + VAT 7%"),
+        Triple(TARIFF_TOU_ON_PEAK, "☀️ TOU On-Peak (2569) — 6.38 บาท/kWh", "ชาร์จบ้าน 09:00–22:00 น. จันทร์–ศุกร์ • ฐาน 5.7982 + Ft 0.1623 + VAT 7%"),
+        Triple(TARIFF_DC_FAST, "⚡ DC Fast Charge เฉลี่ย (2569) — 8.00 บาท/kWh", "ช่วงเฉลี่ยตู้ชาร์จเร็ว DC สาธารณะในไทย 7.50–9.50 บาท/kWh")
+    )
+
+    CockpitDialogShell(
+        title = "💰 ตั้งค่าเรทค่าไฟคำนวณค่าเดินทาง (ปี 2569)",
+        subtitle = "เลือกอัตราค่าไฟสำหรับคำนวณต้นทุนในทริป A / ทริป B และบันทึกแนบลงประวัติทริปถาวร",
+        widthFraction = 0.78f,
+        maxHeightDp = 620,
+        onDismiss = controller::closeDialogs
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            presets.forEach { (modeKey, title, desc) ->
+                val selected = tariff.mode == modeKey
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .clickable { controller.setElectricityTariff(modeKey) },
+                    shape = RoundedCornerShape(14.dp),
+                    color = if (selected) p.primaryContainer.copy(alpha = 0.55f) else p.surfaceHigh,
+                    border = androidx.compose.foundation.BorderStroke(
+                        width = if (selected) 1.5.dp else 1.dp,
+                        color = if (selected) p.primary else p.outline.copy(alpha = 0.6f)
+                    )
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(title, fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                            Text(desc, fontSize = 11.sp, color = p.textSecondary)
+                        }
+                        RadioButton(selected = selected, onClick = { controller.setElectricityTariff(modeKey) })
+                    }
+                }
+            }
+
+            // Custom Rate Card
+            val customSelected = tariff.mode == TARIFF_CUSTOM
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                color = if (customSelected) p.primaryContainer.copy(alpha = 0.45f) else p.surfaceHigh,
+                border = androidx.compose.foundation.BorderStroke(
+                    width = if (customSelected) 1.5.dp else 1.dp,
+                    color = if (customSelected) p.primary else p.outline.copy(alpha = 0.6f)
+                )
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("✏️ กำหนดราคาเอง (Custom บาท/kWh)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(onClick = {
+                            val v = ((customText.toDoubleOrNull() ?: tariff.customRateBaht) - 0.25).coerceIn(0.50, 30.00)
+                            customText = String.format(Locale.US, "%.2f", v)
+                            controller.setElectricityTariff(TARIFF_CUSTOM, v)
+                        }) { Text("-0.25") }
+                        OutlinedTextField(
+                            value = customText,
+                            onValueChange = { customText = it },
+                            label = { Text("บาท/kWh") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        OutlinedButton(onClick = {
+                            val v = ((customText.toDoubleOrNull() ?: tariff.customRateBaht) + 0.25).coerceIn(0.50, 30.00)
+                            customText = String.format(Locale.US, "%.2f", v)
+                            controller.setElectricityTariff(TARIFF_CUSTOM, v)
+                        }) { Text("+0.25") }
+                        Button(onClick = {
+                            val parsed = customText.toDoubleOrNull()?.coerceIn(0.50, 30.00) ?: tariff.customRateBaht
+                            customText = String.format(Locale.US, "%.2f", parsed)
+                            controller.setElectricityTariff(TARIFF_CUSTOM, parsed)
+                        }) { Text("ใช้เรทนี้") }
+                    }
+                }
+            }
+
+            // Live Cost Preview Banner
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = p.surfaceLowest,
+                border = androidx.compose.foundation.BorderStroke(1.dp, p.success.copy(alpha = 0.55f))
+            ) {
+                Text(
+                    "ตัวอย่างคำนวณตอนนี้ (${tariff.modeLabel} ${String.format(Locale.US, "%.2f", tariff.rateBahtPerKwh)}฿): " +
+                        "ทริป A = ${String.format(Locale.US, "%.2f", tripA.estimatedCostBaht(tariff.rateBahtPerKwh))} บาท (${String.format(Locale.US, "%.2f", tripA.costPerKmBaht(tariff.rateBahtPerKwh))} ฿/กม.) • " +
+                        "ทริป B = ${String.format(Locale.US, "%.2f", tripB.estimatedCostBaht(tariff.rateBahtPerKwh))} บาท",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = p.success,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp)
+                )
             }
         }
     }
