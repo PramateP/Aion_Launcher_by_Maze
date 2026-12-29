@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,14 +26,11 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,6 +42,8 @@ import com.gacaion.vlauncher.model.GpsDriveState
 import com.gacaion.vlauncher.model.TireData
 import com.gacaion.vlauncher.model.TripSlot
 import com.gacaion.vlauncher.model.VehicleState
+import com.gacaion.vlauncher.model.OwnerVehicleProfile
+import com.gacaion.vlauncher.model.VehicleBrandProfiles
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -67,6 +65,7 @@ internal const val GAC_AION_V_LOGO_ASPECT = 1520f / 173f
 fun RightVehicleColumn(
     modifier: Modifier = Modifier,
     vehicle: VehicleState,
+    ownerProfile: OwnerVehicleProfile = OwnerVehicleProfile(modelId = VehicleBrandProfiles.match(vehicle.modelName).modelId),
     gps: GpsDriveState,
     tripA: TripSlot,
     tripB: TripSlot,
@@ -101,6 +100,7 @@ fun RightVehicleColumn(
                     // Header Strip (36.dp — aligned on exact same plane as MediaSourceHeaderBar)
                     VehicleHeaderStrip(
                         vehicle = vehicle,
+                        ownerProfile = ownerProfile,
                         p = p,
                         onSyncNow = onSyncNow,
                         onOpenGacLogin = onOpenGacLogin
@@ -120,10 +120,15 @@ fun RightVehicleColumn(
                                 .fillMaxHeight(),
                             verticalArrangement = Arrangement.spacedBy(9.dp)
                         ) {
+                            VehicleShowroomStage(
+                                modifier = Modifier.fillMaxWidth().weight(0.32f),
+                                profile = ownerProfile,
+                                isCharging = vehicle.isCharging
+                            )
                             ChassisTpmsBlueprintCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(0.78f),
+                                    .weight(0.46f),
                                 vehicle = vehicle,
                                 p = p,
                                 onCycleTpmsUnit = onCycleTpmsUnit
@@ -182,9 +187,15 @@ fun RightVehicleColumn(
                 ) {
                     VehicleHeaderStrip(
                         vehicle = vehicle,
+                        ownerProfile = ownerProfile,
                         p = p,
                         onSyncNow = onSyncNow,
                         onOpenGacLogin = onOpenGacLogin
+                    )
+                    VehicleShowroomStage(
+                        modifier = Modifier.fillMaxWidth().height(142.dp),
+                        profile = ownerProfile,
+                        isCharging = vehicle.isCharging
                     )
                     ChassisTpmsBlueprintCard(
                         modifier = Modifier
@@ -232,10 +243,12 @@ fun RightVehicleColumn(
 @Composable
 private fun VehicleHeaderStrip(
     vehicle: VehicleState,
+    ownerProfile: OwnerVehicleProfile,
     p: CockpitPalette,
     onSyncNow: () -> Unit,
     onOpenGacLogin: () -> Unit
 ) {
+    val features = VehicleBrandProfiles.byId(ownerProfile.modelId).supportedFeatures
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -250,15 +263,13 @@ private fun VehicleHeaderStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Image(
-                painter = painterResource(R.drawable.gac_aion_v_602_luxury_logo),
-                contentDescription = vehicle.modelName,
-                contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.tint(p.textPrimary),
-                modifier = Modifier
-                    .height(23.dp)
-                    .aspectRatio(GAC_AION_V_LOGO_ASPECT)
+            VehicleModelWordmark(
+                model = VehicleBrandProfiles.byId(ownerProfile.modelId),
+                trimText = ownerProfile.trimText,
+                palette = p
             )
+            OwnerNickname(ownerProfile, p)
+            OwnerPlateBadge(ownerProfile, p)
             Text(
                 vehicle.vin.takeLast(6),
                 fontSize = 11.sp,
@@ -272,24 +283,26 @@ private fun VehicleHeaderStrip(
                     .background(p.primaryContainer.copy(alpha = 0.7f))
                     .padding(horizontal = 7.dp, vertical = 3.dp)
             )
-            StatusChip(
-                label = when {
-                    vehicle.anyDoorOpen -> "🚪 ประตูเปิด!"
-                    vehicle.isLocked -> "🔒 รถล็อกอยู่"
-                    else -> "🔓 ยังไม่ล็อก"
-                },
-                warn = vehicle.anyDoorOpen || !vehicle.isLocked,
-                p = p
-            )
-            if (vehicle.trunkOpen) {
+            if (features.doors) {
+                StatusChip(
+                    label = when {
+                        vehicle.anyDoorOpen -> "🚪 ประตูเปิด!"
+                        vehicle.isLocked -> "🔒 รถล็อกอยู่"
+                        else -> "🔓 ยังไม่ล็อก"
+                    },
+                    warn = vehicle.anyDoorOpen || !vehicle.isLocked,
+                    p = p
+                )
+            }
+            if (features.trunk && vehicle.trunkOpen) {
                 StatusChip("🧳 ฝาท้ายเปิด!", warn = true, p = p)
             }
-            if (vehicle.acOn) {
+            if (features.remoteClimate && vehicle.acOn) {
                 StatusChip("❄️ แอร์เย็น", warn = false, p = p)
             }
-            if (vehicle.isCharging) {
+            if (features.charging && vehicle.isCharging) {
                 StatusChip("⚡ กำลังชาร์จ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)} kW", warn = false, p = p)
-            } else if (vehicle.pluggedIn) {
+            } else if (features.charging && vehicle.pluggedIn) {
                 StatusChip("🔌 เสียบสายชาร์จ", warn = false, p = p)
             }
             if (vehicle.gacSessionState == "auth_expired") {
@@ -371,9 +384,11 @@ internal fun StatusChip(label: String, warn: Boolean, p: CockpitPalette) {
 private fun ChassisTpmsBlueprintCard(
     modifier: Modifier,
     vehicle: VehicleState,
+    ownerProfile: OwnerVehicleProfile = OwnerVehicleProfile(modelId = VehicleBrandProfiles.match(vehicle.modelName).modelId),
     p: CockpitPalette,
     onCycleTpmsUnit: () -> Unit
 ) {
+    val features = VehicleBrandProfiles.byId(ownerProfile.modelId).supportedFeatures
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
@@ -681,12 +696,14 @@ internal fun StructuralChassisCanvas(
         )
 
         // Door lock accent bars
-        val doorColor = if (vehicle.anyDoorOpen) p.warning else if (vehicle.isLocked) p.primary else p.textMuted
-        drawLine(doorColor, Offset(bodyLeft + 3f, bodyTop + bodyH * 0.30f), Offset(bodyLeft + 3f, bodyTop + bodyH * 0.68f), strokeWidth = 4f, cap = StrokeCap.Round)
-        drawLine(doorColor, Offset(bodyRight - 3f, bodyTop + bodyH * 0.30f), Offset(bodyRight - 3f, bodyTop + bodyH * 0.68f), strokeWidth = 4f, cap = StrokeCap.Round)
+        if (features.doors) {
+            val doorColor = if (vehicle.anyDoorOpen) p.warning else if (vehicle.isLocked) p.primary else p.textMuted
+            drawLine(doorColor, Offset(bodyLeft + 3f, bodyTop + bodyH * 0.30f), Offset(bodyLeft + 3f, bodyTop + bodyH * 0.68f), strokeWidth = 4f, cap = StrokeCap.Round)
+            drawLine(doorColor, Offset(bodyRight - 3f, bodyTop + bodyH * 0.30f), Offset(bodyRight - 3f, bodyTop + bodyH * 0.68f), strokeWidth = 4f, cap = StrokeCap.Round)
+        }
 
         // Charge port dot (front-right fender)
-        if (vehicle.isCharging || vehicle.pluggedIn) {
+        if (features.charging && (vehicle.isCharging || vehicle.pluggedIn)) {
             drawCircle(
                 color = if (vehicle.isCharging) p.success else p.warning,
                 radius = 6f,
@@ -699,8 +716,10 @@ internal fun StructuralChassisCanvas(
         drawLine(p.primary, Offset(bodyRight - bodyW * 0.14f, bodyTop + 5f), Offset(bodyRight - bodyW * 0.36f, bodyTop + 5f), strokeWidth = 4f, cap = StrokeCap.Round)
 
         // Rear trunk & tail-light bar
-        val tailColor = if (vehicle.trunkOpen) p.warning else p.error
-        drawLine(tailColor, Offset(bodyLeft + bodyW * 0.16f, bodyTop + bodyH - 5f), Offset(bodyRight - bodyW * 0.16f, bodyTop + bodyH - 5f), strokeWidth = 4.5f, cap = StrokeCap.Round)
+        if (features.trunk) {
+            val tailColor = if (vehicle.trunkOpen) p.warning else p.error
+            drawLine(tailColor, Offset(bodyLeft + bodyW * 0.16f, bodyTop + bodyH - 5f), Offset(bodyRight - bodyW * 0.16f, bodyTop + bodyH - 5f), strokeWidth = 4.5f, cap = StrokeCap.Round)
+        }
     }
 }
 

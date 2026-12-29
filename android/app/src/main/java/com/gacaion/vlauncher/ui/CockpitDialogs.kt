@@ -1,5 +1,7 @@
 package com.gacaion.vlauncher.ui
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -28,6 +30,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -54,6 +57,8 @@ fun CockpitDialogsHost(controller: CockpitController) {
         ActiveDialog.TRIP_HISTORY -> TripHistoryDialog(controller)
         ActiveDialog.NETWORK_SWITCHER -> NetworkSwitcherDialog(controller)
         ActiveDialog.GAC_LOGIN -> GacSnapCaptchaLoginDialog(controller)
+        ActiveDialog.VEHICLE_CONFIRMATION -> VehicleConfirmationDialog(controller)
+        ActiveDialog.SETTINGS -> SettingsDialog(controller)
         ActiveDialog.SETUP_WIZARD -> SetupWizardDialog(controller)
         ActiveDialog.GIT_UPDATER -> GitUpdaterDialog(controller)
         ActiveDialog.SYSTEM_TOOLS -> SystemToolsDialog(controller)
@@ -145,6 +150,265 @@ private fun CockpitDialogShell(
                         }
                     }
                     content()
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VehicleConfirmationDialog(controller: CockpitController) {
+        val p = LocalCockpitPalette.current
+        val context = LocalContext.current
+        val savedProfile by controller.ownerVehicleProfile.collectAsState()
+        val themeMode by controller.themeMode.collectAsState()
+        var draft by remember(savedProfile.vin, savedProfile.confirmed) { mutableStateOf(savedProfile) }
+        var modelMenu by remember { mutableStateOf(false) }
+        var trimMenu by remember { mutableStateOf(false) }
+        val model = VehicleBrandProfiles.byId(draft.modelId)
+        val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) {
+                runCatching {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                }
+                draft = draft.copy(customVehicleImage = uri.toString())
+            }
+        }
+
+        CockpitDialogShell(
+            title = "Confirm & Personalize Your GAC Vehicle",
+            subtitle = "ยืนยันรุ่นรถและข้อมูลส่วนตัว • VIN ${draft.vin.takeLast(6).ifBlank { "Offline" }}",
+            widthFraction = 0.72f,
+            maxHeightDp = 680,
+            onDismiss = controller::closeDialogs
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(Modifier.fillMaxWidth().height(156.dp)) {
+                    VehicleShowroomStage(
+                        modifier = Modifier.fillMaxSize(),
+                        profile = draft
+                    )
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+                        color = p.surface.copy(alpha = 0.84f),
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Column(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(model.brandLine.name, color = p.primary, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Text("${model.displayName} ${draft.trimText}".trim(), color = p.textPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(
+                            draft.carNickname.ifBlank { "Showroom preview" } +
+                                if (draft.licensePlate.isBlank()) "" else " • ${draft.licensePlate} ${draft.plateProvince}".trim(),
+                            color = p.textSecondary,
+                            fontSize = 10.sp
+                        )
+                        }
+                    }
+                }
+
+                Text("รุ่นและรุ่นย่อย", color = p.textSecondary, fontWeight = FontWeight.SemiBold)
+                Box {
+                    OutlinedButton(onClick = { modelMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("${model.displayName} • ${draft.trimText}", modifier = Modifier.weight(1f), maxLines = 1)
+                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                    }
+                    DropdownMenu(expanded = modelMenu, onDismissRequest = { modelMenu = false }) {
+                        VehicleBrandProfiles.all.forEach { item ->
+                            DropdownMenuItem(
+                                text = { Text("${item.brandLine.name} • ${item.displayName}") },
+                                onClick = {
+                                    draft = draft.copy(modelId = item.modelId, trimText = item.defaultTrimText)
+                                    modelMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+                Box {
+                    OutlinedButton(onClick = { trimMenu = true }, modifier = Modifier.fillMaxWidth()) {
+                        Text("Trim: ${draft.trimText}", modifier = Modifier.weight(1f), maxLines = 1)
+                        Icon(Icons.Rounded.ArrowDropDown, contentDescription = null)
+                    }
+                    DropdownMenu(expanded = trimMenu, onDismissRequest = { trimMenu = false }) {
+                        model.defaultTrimBadges.forEach { trim ->
+                            DropdownMenuItem(
+                                text = { Text(trim) },
+                                onClick = {
+                                    draft = draft.copy(trimText = trim)
+                                    trimMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = draft.trimText,
+                    onValueChange = { draft = draft.copy(trimText = it) },
+                    label = { Text("ข้อความ Trim ที่แสดง") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                Text("สีรถ", color = p.textSecondary, fontWeight = FontWeight.SemiBold)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("Volcano Orange", "Iceland Grey", "Alpine White", "Onyx Black").forEach { color ->
+                        FilterChip(
+                            selected = draft.vehicleColor == color,
+                            onClick = { draft = draft.copy(vehicleColor = color) },
+                            label = { Text(color, maxLines = 1) }
+                        )
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        if (draft.customVehicleImage.isBlank()) "ใช้ภาพมาตรฐานของรุ่นรถ" else "เลือกรูปภาพรถส่วนตัวแล้ว",
+                        color = p.textSecondary,
+                        fontSize = 11.sp
+                    )
+                    OutlinedButton(onClick = { imagePicker.launch(arrayOf("image/*")) }) {
+                        Text("เลือกรูปรถ")
+                    }
+                }
+
+                Text("ธีมสี", color = p.textSecondary, fontWeight = FontWeight.SemiBold)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CockpitThemeSwatch.values().toList().chunked(4).forEach { row ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            row.forEach { swatch ->
+                                FilterChip(
+                                    selected = draft.themeSwatch == swatch,
+                                    onClick = {
+                                        draft = draft.copy(themeSwatch = swatch)
+                                        controller.setThemeSwatch(swatch)
+                                    },
+                                    label = {
+                                        Text(swatch.name.replace('_', ' '), maxLines = 1, fontSize = 10.sp)
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CockpitThemeMode.values().forEach { mode ->
+                        FilterChip(
+                            selected = themeMode == mode,
+                            onClick = { controller.setThemeMode(mode) },
+                            label = { Text(mode.name) }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = draft.carNickname,
+                    onValueChange = { draft = draft.copy(carNickname = it) },
+                    label = { Text("ชื่อเล่นรถ (ไม่บังคับ)") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = draft.licensePlate,
+                        onValueChange = { draft = draft.copy(licensePlate = it) },
+                        label = { Text("ทะเบียนรถ") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                    OutlinedTextField(
+                        value = draft.plateProvince,
+                        onValueChange = { draft = draft.copy(plateProvince = it) },
+                        label = { Text("จังหวัด") },
+                        singleLine = true,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                    Button(onClick = { controller.saveOwnerVehicleProfile(draft) }) {
+                        Text("ยืนยันและบันทึก")
+                    }
+                }
+            }
+        }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val themeMode by controller.themeMode.collectAsState()
+    val themeSwatch by controller.themeSwatch.collectAsState()
+
+    CockpitDialogShell(
+        title = "Settings",
+        subtitle = "บัญชีรถ • โปรไฟล์ • ธีม • การอัปเดต • เครื่องมือระบบ",
+        widthFraction = 0.68f,
+        maxHeightDp = 600,
+        onDismiss = controller::closeDialogs
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text("โหมดแสง", color = p.textSecondary, fontWeight = FontWeight.SemiBold)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                CockpitThemeMode.values().forEach { mode ->
+                    FilterChip(
+                        selected = themeMode == mode,
+                        onClick = { controller.setThemeMode(mode) },
+                        label = { Text(mode.name) }
+                    )
+                }
+            }
+            Text("Theme swatch", color = p.textSecondary, fontWeight = FontWeight.SemiBold)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                CockpitThemeSwatch.values().forEach { swatch ->
+                    FilterChip(
+                        selected = themeSwatch == swatch,
+                        onClick = { controller.setThemeSwatch(swatch) },
+                        label = { Text(swatch.name.replace('_', ' '), maxLines = 1) }
+                    )
+                }
+            }
+            HorizontalDivider(color = p.outline)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                FilledTonalButton(onClick = { controller.openDialog(ActiveDialog.GAC_LOGIN) }) {
+                    Text("บัญชี GAC")
+                }
+                FilledTonalButton(onClick = { controller.openVehicleConfirmation() }) {
+                    Text("รถ / โลโก้ / ทะเบียน")
+                }
+                FilledTonalButton(onClick = { controller.openDialog(ActiveDialog.GIT_UPDATER) }) {
+                    Text("OTA Updater")
+                }
+                FilledTonalButton(onClick = { controller.openDialog(ActiveDialog.SETUP_WIZARD) }) {
+                    Text("ตั้งค่าสิทธิ์")
+                }
+                FilledTonalButton(onClick = { controller.openDialog(ActiveDialog.NETWORK_SWITCHER) }) {
+                    Text("เครือข่าย")
+                }
+                FilledTonalButton(onClick = { controller.openDialog(ActiveDialog.SYSTEM_TOOLS) }) {
+                    Text("Diagnostics & Tools")
                 }
             }
         }

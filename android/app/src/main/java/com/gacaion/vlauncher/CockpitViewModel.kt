@@ -68,6 +68,16 @@ class CockpitController(
 
     private val _darkTheme = MutableStateFlow((prefs.getString("theme_mode", "dark") ?: "dark") != "light")
     val darkTheme: StateFlow<Boolean> = _darkTheme.asStateFlow()
+    private val _themeMode = MutableStateFlow(
+        runCatching { CockpitThemeMode.valueOf(prefs.getString("theme_mode", "DARK")!!.uppercase(Locale.US)) }
+            .getOrDefault(CockpitThemeMode.DARK)
+    )
+    val themeMode: StateFlow<CockpitThemeMode> = _themeMode.asStateFlow()
+    private val _themeSwatch = MutableStateFlow(
+        runCatching { CockpitThemeSwatch.valueOf(prefs.getString("theme_swatch", "AUTO_MODEL")!!) }
+            .getOrDefault(CockpitThemeSwatch.AUTO_MODEL)
+    )
+    val themeSwatch: StateFlow<CockpitThemeSwatch> = _themeSwatch.asStateFlow()
 
     private val _dockVisible = MutableStateFlow(prefs.getBoolean("bottom_dock_visible", true))
     val dockVisible: StateFlow<Boolean> = _dockVisible.asStateFlow()
@@ -154,6 +164,14 @@ class CockpitController(
     private val _gacAuth = MutableStateFlow(loadInitialGacAuth())
     val gacAuth: StateFlow<GacAuthUiState> = _gacAuth.asStateFlow()
 
+    private val _ownerVehicleProfile = MutableStateFlow(
+        loadOwnerVehicleProfile(
+            _gacAuth.value.activeVin,
+            _gacAuth.value.vehicles.firstOrNull { it.vin == _gacAuth.value.activeVin }?.model
+        )
+    )
+    val ownerVehicleProfile: StateFlow<OwnerVehicleProfile> = _ownerVehicleProfile.asStateFlow()
+
     private val _updater = MutableStateFlow(loadInitialUpdaterState())
     val updater: StateFlow<GitUpdaterUiState> = _updater.asStateFlow()
 
@@ -188,6 +206,11 @@ class CockpitController(
     }
 
     fun start() {
+        setThemeMode(_themeMode.value)
+        syncGacSessionToUi()
+        if (gacClient.isAuthenticated() && !_ownerVehicleProfile.value.confirmed) {
+            openVehicleConfirmation()
+        }
         loadInstalledAppsAsync()
         registerPackageReceiver()
         refreshWizardStatus()
@@ -257,9 +280,51 @@ class CockpitController(
     }
 
     fun toggleTheme() {
-        val next = !_darkTheme.value
-        _darkTheme.value = next
-        prefs.edit().putString("theme_mode", if (next) "dark" else "light").apply()
+        setThemeMode(if (_darkTheme.value) CockpitThemeMode.LIGHT else CockpitThemeMode.DARK)
+    }
+
+    fun setThemeMode(mode: CockpitThemeMode) {
+        _themeMode.value = mode
+        val dark = when (mode) {
+            CockpitThemeMode.DARK -> true
+            CockpitThemeMode.LIGHT -> false
+            CockpitThemeMode.AUTO -> Calendar.getInstance().get(Calendar.HOUR_OF_DAY) !in 7..18
+        }
+        _darkTheme.value = dark
+        prefs.edit().putString("theme_mode", mode.name.lowercase(Locale.US)).apply()
+    }
+
+    fun setThemeSwatch(swatch: CockpitThemeSwatch) {
+        _themeSwatch.value = swatch
+        prefs.edit().putString("theme_swatch", swatch.name).apply()
+        _ownerVehicleProfile.update {
+            it.copy(themeSwatch = swatch).also { profile ->
+                prefs.edit()
+                    .putString(profilePreferenceKey(profile.vin), encodeOwnerVehicleProfile(profile))
+                    .apply()
+            }
+        }
+    }
+
+    fun saveOwnerVehicleProfile(profile: OwnerVehicleProfile) {
+        val vin = _gacAuth.value.activeVin.ifBlank { _vehicle.value.vin }
+        val updated = profile.copy(vin = vin, confirmed = true)
+        val model = VehicleBrandProfiles.byId(updated.modelId)
+        _ownerVehicleProfile.value = updated
+        _themeSwatch.value = updated.themeSwatch
+        prefs.edit().putString("theme_swatch", updated.themeSwatch.name).apply()
+        prefs.edit()
+            .putString(profilePreferenceKey(vin), encodeOwnerVehicleProfile(updated))
+            .apply()
+        _vehicle.update {
+            it.copy(modelName = "${model.displayName} ${updated.trimText}".trim())
+        }
+        closeDialogs()
+    }
+
+    fun openVehicleConfirmation() {
+        _ownerVehicleProfile.update { it.copy(vin = _gacAuth.value.activeVin.ifBlank { _vehicle.value.vin }) }
+        openDialog(ActiveDialog.VEHICLE_CONFIRMATION)
     }
 
     fun toggleBottomDock() {
@@ -282,6 +347,10 @@ class CockpitController(
                 val hh = cal.get(Calendar.HOUR_OF_DAY).toString().padStart(2, '0')
                 val mm = cal.get(Calendar.MINUTE).toString().padStart(2, '0')
                 _clockTime.value = "$hh:$mm"
+                if (_themeMode.value == CockpitThemeMode.AUTO) {
+                    val autoDark = cal.get(Calendar.HOUR_OF_DAY) !in 7..18
+                    if (_darkTheme.value != autoDark) _darkTheme.value = autoDark
+                }
                 val dow = cal.get(Calendar.DAY_OF_WEEK) - 1
                 val dom = cal.get(Calendar.DAY_OF_MONTH)
                 val mon = cal.get(Calendar.MONTH)
@@ -1801,10 +1870,19 @@ class CockpitController(
             )
         }
         val activeVehicle = vehicles.firstOrNull { it.vin == activeVin } ?: vehicles.firstOrNull()
+        if (_ownerVehicleProfile.value.vin != activeVin) {
+            _ownerVehicleProfile.value = loadOwnerVehicleProfile(activeVin, activeVehicle?.model)
+        }
+        val activeProfile = _ownerVehicleProfile.value
+        val displayName = if (activeProfile.confirmed) {
+            "${VehicleBrandProfiles.byId(activeProfile.modelId).displayName} ${activeProfile.trimText}".trim()
+        } else {
+            formatAionModelDisplayName(activeVehicle?.model)
+        }
         _vehicle.update {
             it.copy(
                 vin = activeVin.ifBlank { it.vin },
-                modelName = formatAionModelDisplayName(activeVehicle?.model),
+                modelName = displayName,
                 isCloudConnected = authed,
                 modeLabel = if (authed) "GAC Cloud" else "Demo",
                 gacSessionState = if (authed) "connected" else "demo"
@@ -1819,9 +1897,59 @@ class CockpitController(
         return when {
             upper == "AION V" || upper == "GAC AION V" || upper == "AIONV" -> "AION V 602 Luxury"
             upper.startsWith("602") -> "AION V $clean"
-            else -> clean
+            else -> {
+                val profile = VehicleBrandProfiles.match(clean)
+                val matchedTrim = profile.defaultTrimBadges.firstOrNull {
+                    upper.contains(it.uppercase(Locale.US))
+                } ?: profile.defaultTrimText
+                "${profile.displayName} $matchedTrim".trim()
+            }
         }
     }
+
+    private fun profilePreferenceKey(vin: String): String =
+        "vehicle_profile_${vin.ifBlank { "offline" }}"
+
+    private fun loadOwnerVehicleProfile(vin: String, modelName: String?): OwnerVehicleProfile {
+        val baseModel = VehicleBrandProfiles.match(modelName)
+        val saved = prefs.getString(profilePreferenceKey(vin), null)
+            ?.let { runCatching { JSONObject(it) }.getOrNull() }
+        if (saved == null) {
+            return OwnerVehicleProfile(
+                vin = vin,
+                modelId = baseModel.modelId,
+                trimText = baseModel.defaultTrimText,
+                themeSwatch = _themeSwatch.value
+            )
+        }
+        return OwnerVehicleProfile(
+            vin = vin,
+            modelId = saved.optString("modelId", baseModel.modelId),
+            trimText = saved.optString("trimText", baseModel.defaultTrimText),
+            carNickname = saved.optString("carNickname", ""),
+            licensePlate = saved.optString("licensePlate", ""),
+            plateProvince = saved.optString("plateProvince", ""),
+            vehicleColor = saved.optString("vehicleColor", ""),
+            customVehicleImage = saved.optString("customVehicleImage", ""),
+            themeSwatch = runCatching {
+                CockpitThemeSwatch.valueOf(saved.optString("themeSwatch", _themeSwatch.value.name))
+            }.getOrDefault(_themeSwatch.value),
+            confirmed = saved.optBoolean("confirmed", false)
+        )
+    }
+
+    private fun encodeOwnerVehicleProfile(profile: OwnerVehicleProfile): String =
+        JSONObject().apply {
+            put("modelId", profile.modelId)
+            put("trimText", profile.trimText)
+            put("carNickname", profile.carNickname)
+            put("licensePlate", profile.licensePlate)
+            put("plateProvince", profile.plateProvince)
+            put("vehicleColor", profile.vehicleColor)
+            put("customVehicleImage", profile.customVehicleImage)
+            put("themeSwatch", profile.themeSwatch.name)
+            put("confirmed", profile.confirmed)
+        }.toString()
 
     fun updateGacRegion(region: String) {
         val cfg = gacClient.getRegionInfo(region)
@@ -1988,6 +2116,7 @@ class CockpitController(
                 }
                 refreshWizardStatus()
                 fetchGacVehicleStatusNow()
+                openVehicleConfirmation()
                 showToast("เชื่อมต่อ GAC AION Cloud สำเร็จแล้ว")
             } else {
                 _gacAuth.update {
@@ -2005,13 +2134,20 @@ class CockpitController(
         gacClient.selectVin(vin)
         val picked = _gacAuth.value.vehicles.firstOrNull { it.vin == vin }
         _gacAuth.update { it.copy(activeVin = vin) }
+        _ownerVehicleProfile.value = loadOwnerVehicleProfile(vin, picked?.model)
+        val ownerProfile = _ownerVehicleProfile.value
         _vehicle.update { cur ->
             cur.copy(
                 vin = vin,
-                modelName = formatAionModelDisplayName(picked?.model)
+                modelName = if (ownerProfile.confirmed) {
+                    "${VehicleBrandProfiles.byId(ownerProfile.modelId).displayName} ${ownerProfile.trimText}".trim()
+                } else {
+                    formatAionModelDisplayName(picked?.model)
+                }
             )
         }
         fetchGacVehicleStatusNow()
+        if (!_ownerVehicleProfile.value.confirmed) openVehicleConfirmation()
     }
 
     fun logoutGac() {
@@ -2430,7 +2566,8 @@ class CockpitController(
             if (root.has("darkTheme")) {
                 val dt = root.optBoolean("darkTheme", true)
                 _darkTheme.value = dt
-                prefs.edit().putString("theme_mode", if (dt) "dark" else "light").apply()
+                _themeMode.value = if (dt) CockpitThemeMode.DARK else CockpitThemeMode.LIGHT
+                prefs.edit().putString("theme_mode", _themeMode.value.name.lowercase(Locale.US)).apply()
             }
             val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
             val msg = "กู้คืนค่าตั้งค่าจาก $sourceLabel สำเร็จแล้ว ($stamp)"

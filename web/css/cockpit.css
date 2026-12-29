@@ -13,7 +13,7 @@
   --md-surface-high: #1D2834;
   --md-surface-highest: #283747;
 
-  --md-primary: #67D4F0;
+  --md-primary: var(--model-accent, #67D4F0);
   --md-on-primary: #003544;
   --md-primary-container: #064A5C;
   --md-on-primary-container: #BDEEFF;
@@ -91,7 +91,7 @@
   --md-surface-high: #E6EFF3;
   --md-surface-highest: #DAE2E6;
 
-  --md-primary: #00677E;
+  --md-primary: var(--model-accent, #00677E);
   --md-on-primary: #FFFFFF;
   --md-primary-container: #BFEBFF;
   --md-on-primary-container: #002029;
@@ -6189,7 +6189,7 @@ button, input, select {
 /* Right Telemetry 2-Pane Stack (51%: 62% Twin Gauges | 38% Trip A/B) */
 .vehicle-center-col {
   display: grid;
-  grid-template-rows: 78fr 22fr;
+  grid-template-rows: 28fr 56fr 16fr;
   gap: 9px;
   min-height: 0;
   min-width: 0;
@@ -7054,7 +7054,7 @@ button, input, select {
 #cockpit-app.self-split-active .vehicle-main-grid {
   display: grid !important;
   grid-template-columns: 1fr !important;
-  grid-template-rows: 30fr 35fr 13fr 22fr !important;
+  grid-template-rows: 16fr 25fr 27fr 12fr 20fr !important;
   gap: 6px !important;
   min-height: 0 !important;
   flex: 1 1 auto !important;
@@ -7072,13 +7072,13 @@ button, input, select {
 }
 
 #cockpit-app.self-split-active .twin-gauges-card {
-  order: 1;
+  order: 2;
   padding: 7px 8px;
   gap: 8px;
 }
 
 #cockpit-app.self-split-active .blueprint-tpms-card {
-  order: 2;
+  order: 3;
   padding: 5px 8px;
   gap: 3px;
 }
@@ -7496,4 +7496,229 @@ button, input, select {
   color: var(--md-on-surface);
   font-size: 0.72rem;
   cursor: pointer;
+}
+
+.owner-car-nickname {
+  color: var(--md-on-surface-variant);
+  font-size: 0.68rem;
+  white-space: nowrap;
+}
+
+.owner-plate-badge {
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 999px;
+  background: var(--md-surface-high);
+  color: var(--md-on-surface-variant);
+  padding: 3px 8px;
+  font-size: 0.65rem;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vehicle-profile-window {
+  width: min(680px, 94vw);
+  max-height: 90vh;
+  overflow-y: auto;
+}
+
+.settings-quick-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 12px;
+  background: var(--md-surface-lowest);
+}
+
+.vehicle-profile-body {
+  display: grid;
+  gap: 12px;
+  padding: 4px 18px 18px;
+}
+
+.vehicle-profile-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.vehicle-profile-preview {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 112px;
+  padding: 12px;
+  overflow: hidden;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 14px;
+  background: var(--md-stage-bg);
+}
+
+.vehicle-profile-preview img {
+  width: min(46%, 280px);
+  height: 96px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 8px rgba(0, 0, 0, 0.2));
+}
+
+.vehicle-profile-preview div {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.vehicle-profile-preview strong {
+  color: var(--md-on-surface);
+}
+
+.vehicle-profile-preview span {
+  color: var(--md-on-surface-variant);
+  font-size: 0.78rem;
+}
+
+[data-theme-swatch="PURE_MINIMAL"][data-theme="dark"] {
+  --md-bg: #09090B;
+  --md-surface-lowest: #09090B;
+  --md-surface-low: #101012;
+  --md-surface: #09090B;
+  --md-surface-high: #27272A;
+  --md-surface-highest: #27272A;
+  --md-primary: #E4E4E7;
+  --md-on-primary: #09090B;
+  --md-primary-container: #27272A;
+  --md-on-primary-container: #E4E4E7;
+  --md-on-surface: #E4E4E7;
+  --md-on-surface-variant: #A1A1AA;
+  --md-outline-variant: #27272A;
+  --md-stage-bg: linear-gradient(160deg, #09090B 0%, #121215 100%);
+  --md-elevation-1: none;
+  --md-elevation-2: none;
+}
+
+[data-theme-swatch="PURE_MINIMAL"][data-theme="light"] {
+  --md-bg: #FAFAFA;
+  --md-surface-lowest: #FFFFFF;
+  --md-surface-low: #F4F4F5;
+  --md-surface: #FAFAFA;
+  --md-surface-high: #E4E4E7;
+  --md-surface-highest: #E4E4E7;
+  --md-primary: #18181B;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #E4E4E7;
+  --md-on-primary-container: #18181B;
+  --md-on-surface: #18181B;
+  --md-on-surface-variant: #52525B;
+  --md-outline-variant: #D4D4D8;
+  --md-stage-bg: linear-gradient(160deg, #FAFAFA 0%, #F4F4F5 100%);
+  --md-elevation-1: none;
+  --md-elevation-2: none;
+}
+
+[data-theme-swatch="PURE_MINIMAL"] .panel-card,
+[data-theme-swatch="PURE_MINIMAL"] .media-card,
+[data-theme-swatch="PURE_MINIMAL"] .trip-card,
+[data-theme-swatch="PURE_MINIMAL"] .tpms-card {
+  box-shadow: none;
+  border-color: var(--md-outline-variant);
+}
+
+@media (max-width: 720px) {
+  .vehicle-profile-fields {
+    grid-template-columns: 1fr;
+  }
+}
+
+.vehicle-showroom-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 0;
+  overflow: hidden;
+  isolation: isolate;
+  border: 1px solid var(--md-outline-variant);
+  border-radius: 16px;
+  background: var(--md-stage-bg);
+}
+
+.vehicle-showroom-stage::before {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: "";
+  background: radial-gradient(ellipse at 50% 38%, color-mix(in srgb, var(--md-primary) 20%, transparent), transparent 62%);
+}
+
+.vehicle-showroom-stage .stage-horizon {
+  position: absolute;
+  top: 72%;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: color-mix(in srgb, var(--md-outline-variant) 70%, transparent);
+}
+
+.vehicle-showroom-stage .stage-contact-shadow {
+  position: absolute;
+  bottom: 12%;
+  width: 62%;
+  height: 18%;
+  border-radius: 50%;
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.28), transparent 72%);
+}
+
+.vehicle-showroom-stage .stage-podium-ring {
+  position: absolute;
+  bottom: 11%;
+  width: 54%;
+  height: 28%;
+  border: 1px solid color-mix(in srgb, var(--md-primary) 58%, transparent);
+  border-radius: 50%;
+  transform: scaleY(0.35);
+}
+
+.vehicle-showroom-stage img {
+  z-index: 1;
+  width: 92%;
+  height: 90%;
+  object-fit: contain;
+  filter: drop-shadow(0 8px 5px rgba(0, 0, 0, 0.18));
+}
+
+.vehicle-showroom-stage.charging .stage-podium-ring {
+  border-color: #34D399;
+  box-shadow: 0 0 12px rgba(52, 211, 153, 0.3);
+}
+
+[data-theme-swatch="PURE_MINIMAL"] .vehicle-showroom-stage::before,
+[data-theme-swatch="PURE_MINIMAL"] .vehicle-showroom-stage .stage-podium-ring {
+  display: none;
+}
+
+[data-theme-swatch="PURE_MINIMAL"] .vehicle-showroom-stage .stage-contact-shadow {
+  background: radial-gradient(ellipse, rgba(0, 0, 0, 0.12), transparent 72%);
+}
+
+[data-theme-swatch="PURE_MINIMAL"] .vehicle-showroom-stage.charging::after {
+  position: absolute;
+  bottom: 11%;
+  width: 28%;
+  height: 1px;
+  content: "";
+  background: #34D399;
+  opacity: 0.55;
+}
+
+#cockpit-app.self-split-active #vehicle-showroom-stage {
+  order: 1;
+}
+
+#cockpit-app.self-split-active .sub-metrics-row {
+  order: 4;
+}
+
+#cockpit-app.self-split-active .trip-pair-row {
+  order: 5;
 }

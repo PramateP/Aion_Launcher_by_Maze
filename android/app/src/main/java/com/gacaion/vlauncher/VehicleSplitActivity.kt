@@ -12,9 +12,11 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
 import com.gacaion.vlauncher.model.ActiveDialog
 import com.gacaion.vlauncher.ui.AionCockpitTheme
 import com.gacaion.vlauncher.ui.GacVehicleSplitScreen
+import com.gacaion.vlauncher.model.VehicleBrandProfiles
 
 /**
  * Standard resizable Activity (`ACTIVITY_TYPE_STANDARD`) dedicated to hosting
@@ -100,7 +102,13 @@ class VehicleSplitActivity : ComponentActivity() {
 
         setContent {
             val isDark by controller.darkTheme.collectAsState()
-            AionCockpitTheme(darkTheme = isDark) {
+            val themeSwatch by controller.themeSwatch.collectAsState()
+            val ownerProfile by controller.ownerVehicleProfile.collectAsState()
+            AionCockpitTheme(
+                darkTheme = isDark,
+                themeSwatch = themeSwatch,
+                modelAccent = Color(VehicleBrandProfiles.byId(ownerProfile.modelId).defaultAccentPalette)
+            ) {
                 GacVehicleSplitScreen(
                     controller = controller,
                     hostActivity = this@VehicleSplitActivity,

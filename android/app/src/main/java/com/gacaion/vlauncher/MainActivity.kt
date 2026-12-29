@@ -14,6 +14,8 @@ import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.graphics.Color
+import com.gacaion.vlauncher.model.VehicleBrandProfiles
 import com.gacaion.vlauncher.model.ActiveDialog
 import com.gacaion.vlauncher.ui.AionCockpitTheme
 import com.gacaion.vlauncher.ui.CockpitScreen
@@ -77,8 +79,14 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val isDark by controller.darkTheme.collectAsState()
+            val themeSwatch by controller.themeSwatch.collectAsState()
+            val ownerProfile by controller.ownerVehicleProfile.collectAsState()
             val selfSplit by controller.selfSplit.collectAsState()
-            AionCockpitTheme(darkTheme = isDark) {
+            AionCockpitTheme(
+                darkTheme = isDark,
+                themeSwatch = themeSwatch,
+                modelAccent = Color(VehicleBrandProfiles.byId(ownerProfile.modelId).defaultAccentPalette)
+            ) {
                 if (selfSplit.activeInMainActivity) {
                     GacVehicleSplitScreen(
                         controller = controller,

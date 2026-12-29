@@ -1124,24 +1124,50 @@ export class AndroidBoxBridge {
     if (this.isNativeApk && typeof window.AionAndroid.getThemeMode === 'function') {
       try {
         const nativeMode = window.AionAndroid.getThemeMode();
-        if (nativeMode === 'light' || nativeMode === 'dark') return nativeMode;
+        if (nativeMode === 'light' || nativeMode === 'dark' || nativeMode === 'auto') return nativeMode;
       } catch (_) {}
     }
     try {
-      return localStorage.getItem('aion_v_theme_mode') === 'light' ? 'light' : 'dark';
+      const savedMode = localStorage.getItem('aion_v_theme_mode');
+      return ['light', 'dark', 'auto'].includes(savedMode) ? savedMode : 'dark';
     } catch (_) {
       return 'dark';
     }
   }
 
   saveThemeMode(mode) {
-    const normalized = mode === 'light' ? 'light' : 'dark';
+    const normalized = ['light', 'dark', 'auto'].includes(mode) ? mode : 'dark';
     try {
       localStorage.setItem('aion_v_theme_mode', normalized);
     } catch (_) {}
     if (this.isNativeApk && typeof window.AionAndroid.saveThemeMode === 'function') {
       try {
         window.AionAndroid.saveThemeMode(normalized);
+      } catch (_) {}
+    }
+    return normalized;
+  }
+
+  getThemeSwatch() {
+    try {
+      return localStorage.getItem('aion_v_theme_swatch') || 'AUTO_MODEL';
+    } catch (_) {
+      return 'AUTO_MODEL';
+    }
+  }
+
+  saveThemeSwatch(swatch) {
+    const allowed = [
+      'AUTO_MODEL', 'PURE_MINIMAL', 'AION_CYAN', 'SUNSET_ORANGE',
+      'HYPTEC_CHAMPAGNE', 'EMERALD_MINT', 'TITANIUM_SLATE', 'NEBULA_PURPLE',
+    ];
+    const normalized = allowed.includes(swatch) ? swatch : 'AUTO_MODEL';
+    try {
+      localStorage.setItem('aion_v_theme_swatch', normalized);
+    } catch (_) {}
+    if (this.isNativeApk && typeof window.AionAndroid.saveThemeSwatch === 'function') {
+      try {
+        window.AionAndroid.saveThemeSwatch(normalized);
       } catch (_) {}
     }
     return normalized;
