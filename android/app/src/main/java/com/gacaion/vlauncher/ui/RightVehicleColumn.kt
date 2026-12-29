@@ -44,6 +44,7 @@ import com.gacaion.vlauncher.model.TripSlot
 import com.gacaion.vlauncher.model.VehicleState
 import com.gacaion.vlauncher.model.OwnerVehicleProfile
 import com.gacaion.vlauncher.model.VehicleBrandProfiles
+import com.gacaion.vlauncher.model.VehicleFeatureSupport
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -130,6 +131,7 @@ fun RightVehicleColumn(
                                     .fillMaxWidth()
                                     .weight(0.46f),
                                 vehicle = vehicle,
+                                ownerProfile = ownerProfile,
                                 p = p,
                                 onCycleTpmsUnit = onCycleTpmsUnit
                             )
@@ -202,6 +204,7 @@ fun RightVehicleColumn(
                             .fillMaxWidth()
                             .height(230.dp),
                         vehicle = vehicle,
+                        ownerProfile = ownerProfile,
                         p = p,
                         onCycleTpmsUnit = onCycleTpmsUnit
                     )
@@ -455,6 +458,7 @@ private fun ChassisTpmsBlueprintCard(
                         .fillMaxHeight(0.92f)
                         .aspectRatio(0.49f),
                     vehicle = vehicle,
+                    features = features,
                     p = p
                 )
             }
@@ -547,6 +551,7 @@ private fun TpmsWheelPod(
 internal fun StructuralChassisCanvas(
     modifier: Modifier,
     vehicle: VehicleState,
+    features: VehicleFeatureSupport,
     p: CockpitPalette
 ) {
     Canvas(modifier = modifier) {
