@@ -54,7 +54,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose AION V Cockpit Launcher (v2.10.0).
+ * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.11.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -66,8 +66,24 @@ class CockpitController(
     private val prefs = activity.getSharedPreferences("aion_v_launcher_prefs", Context.MODE_PRIVATE)
     private val mainHandler = Handler(Looper.getMainLooper())
 
-    private val _darkTheme = MutableStateFlow((prefs.getString("theme_mode", "dark") ?: "dark") != "light")
+    private val _themeBrightnessMode = MutableStateFlow(
+        ThemeBrightnessMode.fromId(prefs.getString("theme_brightness_mode", prefs.getString("theme_mode", "dark")))
+    )
+    val themeBrightnessMode: StateFlow<ThemeBrightnessMode> = _themeBrightnessMode.asStateFlow()
+
+    private val _darkTheme = MutableStateFlow(evaluateEffectiveDark(_themeBrightnessMode.value))
     val darkTheme: StateFlow<Boolean> = _darkTheme.asStateFlow()
+
+    private val vinProfilesMap: MutableMap<String, OwnerVehicleCustomization> = loadVinProfilesMap()
+
+    private val _ownerProfile = MutableStateFlow(loadInitialOwnerProfile())
+    val ownerProfile: StateFlow<OwnerVehicleCustomization> = _ownerProfile.asStateFlow()
+
+    private val _commandState = MutableStateFlow(RemoteCommandUiState())
+    val commandState: StateFlow<RemoteCommandUiState> = _commandState.asStateFlow()
+
+    val activeBrandProfile: VehicleBrandProfile
+        get() = GacVehicleCatalog.byId(_ownerProfile.value.modelId)
 
     private val _dockVisible = MutableStateFlow(prefs.getBoolean("bottom_dock_visible", true))
     val dockVisible: StateFlow<Boolean> = _dockVisible.asStateFlow()
@@ -190,6 +206,7 @@ class CockpitController(
     fun start() {
         loadInstalledAppsAsync()
         registerPackageReceiver()
+        syncGacSessionToUi(promptConfirmIfUnconfirmed = true)
         refreshWizardStatus()
         refreshMediaSnapshot()
         refreshNetworkFromJson(networkMonitor.getStatusJson())
@@ -257,9 +274,227 @@ class CockpitController(
     }
 
     fun toggleTheme() {
-        val next = !_darkTheme.value
-        _darkTheme.value = next
-        prefs.edit().putString("theme_mode", if (next) "dark" else "light").apply()
+        val nextMode = when (_themeBrightnessMode.value) {
+            ThemeBrightnessMode.DARK -> ThemeBrightnessMode.LIGHT
+            ThemeBrightnessMode.LIGHT -> ThemeBrightnessMode.AUTO
+            ThemeBrightnessMode.AUTO -> ThemeBrightnessMode.DARK
+        }
+        setThemeBrightnessMode(nextMode)
+    }
+
+    fun setThemeBrightnessMode(mode: ThemeBrightnessMode) {
+        _themeBrightnessMode.value = mode
+        val effDark = evaluateEffectiveDark(mode)
+        _darkTheme.value = effDark
+        prefs.edit()
+            .putString("theme_brightness_mode", mode.id)
+            .putString("theme_mode", if (effDark) "dark" else "light")
+            .apply()
+    }
+
+    private fun evaluateEffectiveDark(mode: ThemeBrightnessMode): Boolean {
+        return when (mode) {
+            ThemeBrightnessMode.DARK -> true
+            ThemeBrightnessMode.LIGHT -> false
+            ThemeBrightnessMode.AUTO -> {
+                val cal = Calendar.getInstance()
+                val minutes = cal.get(Calendar.HOUR_OF_DAY) * 60 + cal.get(Calendar.MINUTE)
+                // Daylight 06:30..18:29 -> Light, else Dark
+                minutes !in (6 * 60 + 30)..(18 * 60 + 29)
+            }
+        }
+    }
+
+    fun setThemeSwatch(swatch: CockpitThemeSwatch) {
+        val updated = _ownerProfile.value.copy(themeSwatch = swatch)
+        saveOwnerVehicleCustomization(updated, closeModal = false)
+    }
+
+    fun toggleLicensePlateMask() {
+        val updated = _ownerProfile.value.copy(plateMasked = !_ownerProfile.value.plateMasked)
+        _ownerProfile.value = updated
+        persistOwnerProfile(updated)
+    }
+
+    fun saveOwnerVehicleCustomization(updated: OwnerVehicleCustomization, closeModal: Boolean = true) {
+        val vinKey = updated.vin.ifBlank { activeProfileVinKey() }
+        val normalized = updated.copy(
+            vin = vinKey,
+            carNickname = updated.carNickname.trim(),
+            licensePlate = updated.licensePlate.trim(),
+            plateProvince = updated.plateProvince.trim().ifBlank { "กรุงเทพมหานคร" }
+        )
+        _ownerProfile.value = normalized
+        persistOwnerProfile(normalized)
+
+        val brand = GacVehicleCatalog.byId(normalized.modelId)
+        val displayTitle = buildString {
+            append(brand.displayName)
+            if (normalized.trimBadge.isNotBlank()) {
+                append(" ")
+                append(normalized.trimBadge.trim())
+            }
+        }
+        _vehicle.update { it.copy(modelName = displayTitle) }
+        val newSelfLabel = "${brand.displayName} ข้อมูลรถ"
+        _selfLauncherApp.update { it.copy(label = newSelfLabel) }
+        _splitSelectableApps.update { list ->
+            list.map { if (it.packageName == SELF_LAUNCHER_PKG) it.copy(label = newSelfLabel) else it }
+        }
+        if (closeModal && _activeDialog.value == ActiveDialog.VEHICLE_PERSONALIZE) {
+            _activeDialog.value = ActiveDialog.NONE
+        }
+    }
+
+    fun importCustomCarImageFromUri(uri: Uri) {
+        val vinKey = activeProfileVinKey().replace(Regex("[^A-Za-z0-9_]"), "_")
+        scope.launch(Dispatchers.IO) {
+            try {
+                val outFile = File(activity.filesDir, "custom_car_$vinKey.png")
+                activity.contentResolver.openInputStream(uri)?.use { input ->
+                    val bmp = BitmapFactory.decodeStream(input)
+                    if (bmp != null) {
+                        val maxW = 1280
+                        val scaled = if (bmp.width > maxW) {
+                            val ratio = maxW.toFloat() / bmp.width.toFloat()
+                            Bitmap.createScaledBitmap(bmp, maxW, (bmp.height * ratio).roundToInt(), true)
+                        } else bmp
+                        outFile.outputStream().use { os ->
+                            scaled.compress(Bitmap.CompressFormat.PNG, 92, os)
+                        }
+                        if (scaled !== bmp) scaled.recycle()
+                        bmp.recycle()
+                    }
+                }
+                if (outFile.exists() && outFile.length() > 0L) {
+                    val pathWithStamp = outFile.absolutePath
+                    mainHandler.post {
+                        saveOwnerVehicleCustomization(
+                            _ownerProfile.value.copy(customCarImagePath = pathWithStamp),
+                            closeModal = false
+                        )
+                        showToast("บันทึกรูปรถของคุณเรียบร้อยแล้ว")
+                    }
+                }
+            } catch (_: Exception) {
+                mainHandler.post { showToast("ไม่สามารถโหลดรูปภาพนี้ได้") }
+            }
+        }
+    }
+
+    fun clearCustomCarImage() {
+        val cur = _ownerProfile.value
+        if (cur.customCarImagePath.isNotBlank()) {
+            try { File(cur.customCarImagePath).delete() } catch (_: Exception) {}
+        }
+        saveOwnerVehicleCustomization(cur.copy(customCarImagePath = ""), closeModal = false)
+    }
+
+    private fun activeProfileVinKey(): String =
+        _gacAuth.value.activeVin.ifBlank { "DEMO_LOCAL" }
+
+    private fun loadVinProfilesMap(): MutableMap<String, OwnerVehicleCustomization> {
+        val map = mutableMapOf<String, OwnerVehicleCustomization>()
+        val raw = prefs.getString("vin_owner_profiles_v1", null) ?: return map
+        try {
+            val root = JSONObject(raw)
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val vinKey = keys.next()
+                val o = root.optJSONObject(vinKey) ?: continue
+                map[vinKey] = OwnerVehicleCustomization(
+                    vin = vinKey,
+                    confirmed = o.optBoolean("confirmed", false),
+                    modelId = o.optString("modelId", "AION_V"),
+                    trimBadge = o.optString("trimBadge", "602 Luxury"),
+                    colorCode = o.optString("colorCode", "VOLCANO_ORANGE"),
+                    logoStyle = VehicleLogoStyle.fromId(o.optString("logoStyle", "official_lockup")),
+                    themeSwatch = CockpitThemeSwatch.fromId(o.optString("themeSwatch", "auto_model")),
+                    carNickname = o.optString("carNickname", ""),
+                    licensePlate = o.optString("licensePlate", ""),
+                    plateProvince = o.optString("plateProvince", "กรุงเทพมหานคร"),
+                    plateMasked = o.optBoolean("plateMasked", false),
+                    customCarImagePath = o.optString("customCarImagePath", "")
+                )
+            }
+        } catch (_: Exception) {}
+        return map
+    }
+
+    private fun loadInitialOwnerProfile(): OwnerVehicleCustomization {
+        val authVin = JSONObject(gacClient.getSessionStatusJson()).optString("vin", "").ifBlank { "DEMO_LOCAL" }
+        return vinProfilesMap[authVin] ?: vinProfilesMap["DEMO_LOCAL"] ?: OwnerVehicleCustomization(
+            vin = authVin,
+            confirmed = authVin == "DEMO_LOCAL",
+            modelId = "AION_V",
+            trimBadge = "602 Luxury",
+            colorCode = "VOLCANO_ORANGE"
+        )
+    }
+
+    private fun persistOwnerProfile(profile: OwnerVehicleCustomization) {
+        vinProfilesMap[profile.vin] = profile
+        val root = JSONObject()
+        for ((k, v) in vinProfilesMap) {
+            root.put(k, JSONObject().apply {
+                put("confirmed", v.confirmed)
+                put("modelId", v.modelId)
+                put("trimBadge", v.trimBadge)
+                put("colorCode", v.colorCode)
+                put("logoStyle", v.logoStyle.id)
+                put("themeSwatch", v.themeSwatch.id)
+                put("carNickname", v.carNickname)
+                put("licensePlate", v.licensePlate)
+                put("plateProvince", v.plateProvince)
+                put("plateMasked", v.plateMasked)
+                put("customCarImagePath", v.customCarImagePath)
+            })
+        }
+        prefs.edit().putString("vin_owner_profiles_v1", root.toString()).apply()
+    }
+
+    fun sendVehicleQuickCommand(command: String, labelTh: String) {
+        if (_commandState.value.phase == "sending") return
+        _commandState.value = RemoteCommandUiState(activeCommand = command, phase = "sending", label = "กำลังส่ง: $labelTh...")
+        scope.launch(Dispatchers.IO) {
+            val resultOk: Boolean
+            val doneLabel: String
+            if (gacClient.isAuthenticated()) {
+                val res = gacClient.sendCommand(_gacAuth.value.activeVin, command, null)
+                resultOk = res.optBoolean("ok", false)
+                doneLabel = if (resultOk) "สำเร็จ: $labelTh" else res.optString("error", "สั่งงานไม่สำเร็จ")
+            } else {
+                delay(450L)
+                resultOk = true
+                doneLabel = "จำลองสำเร็จ: $labelTh"
+                _vehicle.update { cur ->
+                    when (command) {
+                        "lock" -> cur.copy(isLocked = true)
+                        "unlock" -> cur.copy(isLocked = false)
+                        "aircon-on" -> cur.copy(acOn = true)
+                        "aircon-off" -> cur.copy(acOn = false)
+                        "tailgate-open" -> cur.copy(trunkOpen = true)
+                        "tailgate-close" -> cur.copy(trunkOpen = false)
+                        else -> cur
+                    }
+                }
+            }
+            mainHandler.post {
+                _commandState.value = RemoteCommandUiState(
+                    activeCommand = command,
+                    phase = if (resultOk) "done" else "error",
+                    label = doneLabel
+                )
+                if (resultOk && gacClient.isAuthenticated()) {
+                    mainHandler.postDelayed({ fetchGacVehicleStatusNow(silent = true) }, 1600L)
+                }
+                mainHandler.postDelayed({
+                    if (_commandState.value.activeCommand == command) {
+                        _commandState.value = RemoteCommandUiState()
+                    }
+                }, 2400L)
+            }
+        }
     }
 
     fun toggleBottomDock() {
@@ -287,6 +522,10 @@ class CockpitController(
                 val mon = cal.get(Calendar.MONTH)
                 val yearBe = cal.get(Calendar.YEAR) + 543
                 _clockDate.value = "วัน${thFullDays[dow.coerceIn(0, 6)]}ที่ $dom ${thFullMonths[mon.coerceIn(0, 11)]} $yearBe"
+                if (_themeBrightnessMode.value == ThemeBrightnessMode.AUTO) {
+                    val autoDark = evaluateEffectiveDark(ThemeBrightnessMode.AUTO)
+                    if (_darkTheme.value != autoDark) _darkTheme.value = autoDark
+                }
                 delay(1000L)
             }
         }
@@ -1288,8 +1527,9 @@ class CockpitController(
     private fun accumulateTrip(deltaKm: Double, deltaSec: Long, speedKmh: Int) {
         val safeKm = deltaKm.coerceAtLeast(0.0)
         val rateKwh100 = _vehicle.value.consumptionKwh100.takeIf { it in 5.0..45.0 } ?: 14.2
+        val capKwh = activeBrandProfile.batteryCapacityKwh.coerceAtLeast(10.0)
         val deltaKwh = safeKm * (rateKwh100 / 100.0)
-        val deltaSoc = (deltaKwh / AION_V_BATTERY_CAPACITY_KWH) * 100.0
+        val deltaSoc = (deltaKwh / capKwh) * 100.0
         gpsSocAccumSinceGacSyncA += deltaSoc
         gpsSocAccumSinceGacSyncB += deltaSoc
 
@@ -1325,7 +1565,7 @@ class CockpitController(
                 val realDrop = (slot.lastObservedSocPct - newSoc).coerceAtLeast(0.0)
                 if (realDrop in 0.1..25.0 && realDrop > gpsAccum) {
                     val extraSoc = realDrop - gpsAccum
-                    val extraKwh = (extraSoc / 100.0) * AION_V_BATTERY_CAPACITY_KWH
+                    val extraKwh = (extraSoc / 100.0) * activeBrandProfile.batteryCapacityKwh.coerceAtLeast(10.0)
                     return slot.copy(
                         usedSocPct = slot.effectiveSocPct + extraSoc,
                         usedEnergyKwh = slot.effectiveEnergyKwh + extraKwh,
@@ -1474,8 +1714,9 @@ class CockpitController(
 
     fun saveTrip(slot: String) {
         val src = if (slot == "A") _tripA.value else _tripB.value
+        val capKwh = activeBrandProfile.batteryCapacityKwh.coerceAtLeast(10.0)
         val usedKwh = src.effectiveEnergyKwh
-        val usedSoc = src.effectiveSocPct
+        val usedSoc = src.effectiveSocPctForCapacity(capKwh)
         val t = _tariff.value
         val costBaht = src.estimatedCostBaht(t.rateBahtPerKwh)
         val tripCons = if (src.tripKwhPer100Km > 0.0) src.tripKwhPer100Km else _vehicle.value.consumptionKwh100
@@ -1782,7 +2023,7 @@ class CockpitController(
         return out
     }
 
-    private fun syncGacSessionToUi() {
+    private fun syncGacSessionToUi(promptConfirmIfUnconfirmed: Boolean = false) {
         val s = JSONObject(gacClient.getSessionStatusJson())
         val authed = s.optBoolean("authenticated", false)
         val regCode = s.optString("region", _gacAuth.value.region)
@@ -1801,14 +2042,43 @@ class CockpitController(
             )
         }
         val activeVehicle = vehicles.firstOrNull { it.vin == activeVin } ?: vehicles.firstOrNull()
+        val effectiveVin = activeVin.ifBlank { if (authed) activeVehicle?.vin.orEmpty() else "DEMO_LOCAL" }
+        val existingProfile = vinProfilesMap[effectiveVin]
+        val resolvedProfile = if (existingProfile != null) {
+            existingProfile
+        } else {
+            val (matchedModel, matchedTrim) = GacVehicleCatalog.matchProfileFromApi(activeVehicle?.model, _vehicle.value.rangeKm)
+            val matchedColor = GacVehicleCatalog.matchColorFromApi(matchedModel, activeVehicle?.color)
+            OwnerVehicleCustomization(
+                vin = effectiveVin,
+                confirmed = !authed,
+                modelId = matchedModel.modelId,
+                trimBadge = matchedTrim,
+                colorCode = matchedColor,
+                logoStyle = VehicleLogoStyle.OFFICIAL_LOCKUP,
+                themeSwatch = _ownerProfile.value.themeSwatch,
+                licensePlate = activeVehicle?.plate.orEmpty()
+            )
+        }
+        _ownerProfile.value = resolvedProfile
+        val brand = GacVehicleCatalog.byId(resolvedProfile.modelId)
+        val displayTitle = "${brand.displayName} ${resolvedProfile.trimBadge}".trim()
+        val newSelfLabel = "${brand.displayName} ข้อมูลรถ"
+        _selfLauncherApp.update { it.copy(label = newSelfLabel) }
+        _splitSelectableApps.update { list ->
+            list.map { if (it.packageName == SELF_LAUNCHER_PKG) it.copy(label = newSelfLabel) else it }
+        }
         _vehicle.update {
             it.copy(
                 vin = activeVin.ifBlank { it.vin },
-                modelName = formatAionModelDisplayName(activeVehicle?.model),
+                modelName = displayTitle,
                 isCloudConnected = authed,
                 modeLabel = if (authed) "GAC Cloud" else "Demo",
                 gacSessionState = if (authed) "connected" else "demo"
             )
+        }
+        if (promptConfirmIfUnconfirmed && authed && effectiveVin.isNotBlank() && effectiveVin != "DEMO_LOCAL" && !resolvedProfile.confirmed) {
+            _activeDialog.value = ActiveDialog.VEHICLE_PERSONALIZE
         }
     }
 
@@ -1975,7 +2245,7 @@ class CockpitController(
         scope.launch(Dispatchers.IO) {
             val res = gacClient.loginSms(st.region, st.phone, st.otpCode)
             if (res.optBoolean("ok", false)) {
-                syncGacSessionToUi()
+                syncGacSessionToUi(promptConfirmIfUnconfirmed = true)
                 _gacAuth.update {
                     it.copy(
                         busy = false,
@@ -1987,8 +2257,8 @@ class CockpitController(
                     )
                 }
                 refreshWizardStatus()
-                fetchGacVehicleStatusNow()
-                showToast("เชื่อมต่อ GAC AION Cloud สำเร็จแล้ว")
+                fetchGacVehicleStatusNow(silent = true)
+                showToast("เชื่อมต่อ GAC Cloud สำเร็จ — กรุณายืนยันรุ่นรถและข้อมูลตกแต่ง")
             } else {
                 _gacAuth.update {
                     it.copy(
@@ -2003,15 +2273,8 @@ class CockpitController(
 
     fun selectGacVehicle(vin: String) {
         gacClient.selectVin(vin)
-        val picked = _gacAuth.value.vehicles.firstOrNull { it.vin == vin }
-        _gacAuth.update { it.copy(activeVin = vin) }
-        _vehicle.update { cur ->
-            cur.copy(
-                vin = vin,
-                modelName = formatAionModelDisplayName(picked?.model)
-            )
-        }
-        fetchGacVehicleStatusNow()
+        syncGacSessionToUi(promptConfirmIfUnconfirmed = true)
+        fetchGacVehicleStatusNow(silent = true)
     }
 
     fun logoutGac() {
@@ -2094,7 +2357,8 @@ class CockpitController(
                         fr = parseTire("fr", cur.fr),
                         rl = parseTire("rl", cur.rl),
                         rr = parseTire("rr", cur.rr),
-                        lastSyncText = "อัปเดต $stamp",
+                        lastSyncText = "Online • เมื่อสักครู่",
+                        lastUpdatedEpochMs = System.currentTimeMillis(),
                         isCloudConnected = true,
                         modeLabel = "GAC Cloud",
                         gacSessionState = "connected"
@@ -2105,24 +2369,23 @@ class CockpitController(
                 val stillAuthed = gacClient.isAuthenticated()
                 val authExpired = res.optBoolean("authExpired", false) || !stillAuthed
                 _vehicle.update { cur ->
+                    val elapsedMin = if (cur.lastUpdatedEpochMs > 0L) ((System.currentTimeMillis() - cur.lastUpdatedEpochMs) / 60_000L).coerceAtLeast(1L) else 0L
                     val text = when {
-                        authExpired -> "กรุณาล็อกอินใหม่ • $stamp"
-                        res.optBoolean("rateLimited", false) -> "จำกัดความถี่ • รอ ${res.optLong("retryAfterSec", 60)}วิ"
-                        else -> "รอกล่องต่อเน็ต • $stamp"
+                        authExpired -> "กรุณายืนยันบัญชีใหม่"
+                        elapsedMin > 0L -> "อัปเดต ${elapsedMin} นาทีที่แล้ว"
+                        else -> "ออฟไลน์ • $stamp"
                     }
                     cur.copy(
                         lastSyncText = text,
                         isCloudConnected = !authExpired,
                         modeLabel = when {
                             authExpired -> "หมดอายุ"
-                            else -> "รอเน็ต"
+                            else -> "ออฟไลน์"
                         },
                         gacSessionState = if (authExpired) "auth_expired" else "offline"
                     )
                 }
-                if (authExpired && !silent) {
-                    showToast("เซสชัน GAC Cloud หมดอายุ — แตะปุ่มยืนยันบัญชีใหม่เพื่อเข้าสู่ระบบ")
-                }
+                // Quiet inline status only — avoid intrusive error popups/toasts during background polling
             }
         }
     }
@@ -2159,7 +2422,25 @@ class CockpitController(
         root.put("appVersion", gitUpdater.getCurrentVersionName())
         root.put("exportedAt", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()))
         root.put("darkTheme", _darkTheme.value)
+        root.put("themeBrightnessMode", _themeBrightnessMode.value.id)
         root.put("dockVisible", _dockVisible.value)
+
+        val profilesObj = JSONObject()
+        for ((k, v) in vinProfilesMap) {
+            profilesObj.put(k, JSONObject().apply {
+                put("confirmed", v.confirmed)
+                put("modelId", v.modelId)
+                put("trimBadge", v.trimBadge)
+                put("colorCode", v.colorCode)
+                put("logoStyle", v.logoStyle.id)
+                put("themeSwatch", v.themeSwatch.id)
+                put("carNickname", v.carNickname)
+                put("licensePlate", v.licensePlate)
+                put("plateProvince", v.plateProvince)
+                put("plateMasked", v.plateMasked)
+            })
+        }
+        root.put("ownerProfiles", profilesObj)
 
         val quickArr = JSONArray()
         _quickAppSlots.value.take(8).forEach { quickArr.put(it) }
@@ -2427,10 +2708,35 @@ class CockpitController(
                 _dockVisible.value = dv
                 prefs.edit().putBoolean("bottom_dock_visible", dv).apply()
             }
-            if (root.has("darkTheme")) {
+            if (root.has("themeBrightnessMode")) {
+                setThemeBrightnessMode(ThemeBrightnessMode.fromId(root.optString("themeBrightnessMode", "dark")))
+            } else if (root.has("darkTheme")) {
                 val dt = root.optBoolean("darkTheme", true)
-                _darkTheme.value = dt
-                prefs.edit().putString("theme_mode", if (dt) "dark" else "light").apply()
+                setThemeBrightnessMode(if (dt) ThemeBrightnessMode.DARK else ThemeBrightnessMode.LIGHT)
+            }
+            root.optJSONObject("ownerProfiles")?.let { pObj ->
+                val keys = pObj.keys()
+                while (keys.hasNext()) {
+                    val vinKey = keys.next()
+                    val o = pObj.optJSONObject(vinKey) ?: continue
+                    val restored = OwnerVehicleCustomization(
+                        vin = vinKey,
+                        confirmed = o.optBoolean("confirmed", true),
+                        modelId = o.optString("modelId", "AION_V"),
+                        trimBadge = o.optString("trimBadge", "602 Luxury"),
+                        colorCode = o.optString("colorCode", "VOLCANO_ORANGE"),
+                        logoStyle = VehicleLogoStyle.fromId(o.optString("logoStyle", "official_lockup")),
+                        themeSwatch = CockpitThemeSwatch.fromId(o.optString("themeSwatch", "auto_model")),
+                        carNickname = o.optString("carNickname", ""),
+                        licensePlate = o.optString("licensePlate", ""),
+                        plateProvince = o.optString("plateProvince", "กรุงเทพมหานคร"),
+                        plateMasked = o.optBoolean("plateMasked", false)
+                    )
+                    persistOwnerProfile(restored)
+                    if (vinKey == activeProfileVinKey()) {
+                        saveOwnerVehicleCustomization(restored, closeModal = false)
+                    }
+                }
             }
             val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
             val msg = "กู้คืนค่าตั้งค่าจาก $sourceLabel สำเร็จแล้ว ($stamp)"

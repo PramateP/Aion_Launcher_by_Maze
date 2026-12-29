@@ -1,7 +1,7 @@
 {
-  "versionName": "2.10.0",
-  "versionCode": 27,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.10.0.apk",
-  "publishedAt": "2026-12-28",
-  "releaseNotes": "- แก้ปัญหา UI โดนตัดขอบในโหมด Split-Screen (หน้าต่างแคบ ~377×516 dp): ปรับป้ายสถานะข้างโลโก้ไม่ให้ตัดคำ (ไม่ล...), ลด padding/ย่อผังรถ 88% และใส่ weight(1f) ให้กล่องยางหน้า-หลังแบ่งสูง 50:50 เห็นอุณหภูมิคู่ล่างครบ, ย่อหัวข้อสถิติ 4 ช่อง (ในรถ/ภายนอก/กินไฟ) และเปิด Vertical Scroll แบบซ่อน Scrollbar เป็น Fallback\n- เพิ่มฟีเจอร์คำนวณค่าเดินทางใน ทริป A / ทริป B (บาท และ บาท/กม.) พร้อมตัวเลือกเรทค่าไฟปี 2569 ทั้ง TOU Off-Peak (3.00 ฿), TOU On-Peak (6.38 ฿), DC Fast Charge (8.00 ฿) และกำหนดเอง (Custom) บันทึกถาวรและแนบลงประวัติทริปทุกครั้ง"
+  "versionName": "2.11.0",
+  "versionCode": 28,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.11.0.apk",
+  "publishedAt": "2026-12-29",
+  "releaseNotes": "- อัปเกรดเป็น Universal GAC Multi-Model Cockpit Launcher รองรับ 7 รุ่นในไทย (AION V, AION Y Plus, AION UT, AION ES, HYPTEC HT, HYPTEC SSR, GAC M8) พร้อม Dynamic Brand Wordmark/Emblem, ชื่อเล่นรถ และป้ายทะเบียนไทยแตะเพื่อซ่อนเลข (Privacy Mask)\n- เพิ่มหน้าต่างยืนยันรุ่นรถ & ปรับแต่งอัตโนมัติหลังล็อกอิน GAC Cloud (Post-Login Confirmation Modal) พร้อม Live Showroom Preview Card และผูกค่ากับ VIN\n- เพิ่ม Material 3 Theme Engine (Light / Dark / Auto ตามเวลาจริง) พร้อม 8 Swatches รวมถึงโหมด Pure Minimal (Monochrome Zen) และฉาก VehicleShowroomStage (Daylight Studio / Night Cyber-Lounge / Architectural Matte Zen)\n- ลดปุ่มรบกวนหน้าจอหลัก (Decluttered Thai RHD Only) รวบการตั้งค่ารองเข้าเมนู ⚙️ ตั้งค่า จุดเดียว พร้อมปุ่มควบคุมหลักขนาดใหญ่ที่กรองตามความสามารถจริงของรถ และซิงค์ Split-Screen + Web Companion ครบ 100%"
 }

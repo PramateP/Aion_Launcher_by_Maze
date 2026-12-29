@@ -43,7 +43,8 @@ fun CockpitScreen(
     val weather by controller.weather.collectAsState()
     val network by controller.network.collectAsState()
     val vehicle by controller.vehicle.collectAsState()
-    val wizardSteps by controller.wizardSteps.collectAsState()
+    val ownerProfile by controller.ownerProfile.collectAsState()
+    val commandState by controller.commandState.collectAsState()
     val updater by controller.updater.collectAsState()
     val media by controller.media.collectAsState()
     val gps by controller.gps.collectAsState()
@@ -130,70 +131,34 @@ fun CockpitScreen(
                             VerticalDivider(modifier = Modifier.height(20.dp), color = p.outline)
 
                             val netLabel = when {
-                                !network.online || network.transport == "none" -> "Offline"
-                                network.transport == "wifi" -> network.networkName.ifBlank { "Wi-Fi" }
-                                network.transport == "cellular" -> network.cellularGen.ifBlank { "4G/5G" }
-                                else -> "Online"
+                                !network.online || network.transport == "none" -> "ออฟไลน์"
+                                vehicle.gacSessionState == "auth_expired" -> "ยืนยันบัญชี GAC"
+                                vehicle.gacSessionState == "connected" -> "Online"
+                                else -> network.networkName.ifBlank { if (network.transport == "cellular") network.cellularGen.ifBlank { "4G/5G" } else "Wi-Fi" }
+                            }
+                            val statusDotColor = when {
+                                !network.online || network.transport == "none" -> p.warning
+                                vehicle.gacSessionState == "auth_expired" -> p.error
+                                vehicle.gacSessionState == "connected" -> p.success
+                                else -> p.primary
                             }
                             TopStatusPill(
-                                dotColor = if (network.online && network.transport != "none") p.success else p.error,
+                                dotColor = statusDotColor,
                                 text = netLabel,
-                                bg = p.surfaceHigh,
-                                fg = p.textPrimary,
-                                onClick = { controller.openDialog(ActiveDialog.NETWORK_SWITCHER) }
-                            )
-
-                            val gacDot = when (vehicle.gacSessionState) {
-                                "connected" -> p.success
-                                "auth_expired" -> p.error
-                                else -> p.warning
-                            }
-                            val gacText = when (vehicle.gacSessionState) {
-                                "connected" -> "GAC Cloud"
-                                "offline" -> "GAC (รอเน็ต)"
-                                "auth_expired" -> "GAC ยืนยันใหม่!"
-                                else -> "GAC (Demo)"
-                            }
-                            val gacBg = when (vehicle.gacSessionState) {
-                                "auth_expired" -> p.errorContainer
-                                "offline" -> p.warningContainer
-                                else -> p.primaryContainer
-                            }
-                            val gacFg = when (vehicle.gacSessionState) {
-                                "auth_expired" -> p.error
-                                "offline" -> p.warning
-                                else -> p.onPrimaryContainer
-                            }
-                            TopStatusPill(
-                                dotColor = gacDot,
-                                text = gacText,
-                                bg = gacBg,
-                                fg = gacFg,
-                                onClick = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
-                            )
-
-                            val grantedCount = wizardSteps.count { it.granted }
-                            val allDone = wizardSteps.isNotEmpty() && grantedCount == wizardSteps.size
-                            TopStatusPill(
-                                dotColor = if (allDone) p.success else p.warning,
-                                text = "WI $grantedCount/${wizardSteps.size}",
-                                bg = if (allDone) p.successContainer else p.warningContainer,
-                                fg = if (allDone) p.success else p.warning,
-                                onClick = { controller.openDialog(ActiveDialog.SETUP_WIZARD) }
-                            )
-
-                            TopStatusPill(
-                                dotColor = if (updater.hasUpdate) p.success else p.primary,
-                                text = "v${updater.currentVersion}" + if (updater.hasUpdate) " • อัปเดต!" else "",
-                                bg = if (updater.hasUpdate) p.successContainer else p.surfaceHigh,
-                                fg = if (updater.hasUpdate) p.success else p.textSecondary,
-                                onClick = { controller.openDialog(ActiveDialog.GIT_UPDATER) }
+                                bg = if (vehicle.gacSessionState == "auth_expired") p.errorContainer else p.surfaceHigh,
+                                fg = if (vehicle.gacSessionState == "auth_expired") p.error else p.textPrimary,
+                                onClick = {
+                                    controller.openDialog(
+                                        if (vehicle.gacSessionState == "auth_expired") ActiveDialog.GAC_LOGIN
+                                        else ActiveDialog.SETTINGS_HUB
+                                    )
+                                }
                             )
                         }
 
                         Spacer(modifier = Modifier.width(8.dp))
 
-                        // RIGHT: Live Weather + Hide/Show Shortcuts Toggle + Theme Toggle
+                        // RIGHT: Live Weather + Self Split + Hide/Show Shortcuts + Single Consolidated Settings Hub
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -238,13 +203,13 @@ fun CockpitScreen(
                                 }
                             }
 
-                            // Self Split-Screen: One-Tap Partner Picker (GAC Vehicle-Only Split Mode)
+                            // Self Split-Screen: One-Tap Partner Picker
                             Row(
                                 modifier = Modifier
                                     .height(34.dp)
                                     .clip(RoundedCornerShape(99.dp))
                                     .background(p.primaryContainer)
-                                    .border(1.dp, p.primary, RoundedCornerShape(99.dp))
+                                    .border(1.dp, if (p.isPureMinimal) p.outline else p.primary.copy(alpha = 0.7f), RoundedCornerShape(99.dp))
                                     .clickable { controller.openDialog(ActiveDialog.SELF_SPLIT_PICKER) }
                                     .padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -252,7 +217,7 @@ fun CockpitScreen(
                             ) {
                                 Icon(
                                     Icons.Rounded.ViewColumn,
-                                    contentDescription = "แบ่งจอข้อมูลรถ",
+                                    contentDescription = "แบ่งจอ",
                                     tint = p.onPrimaryContainer,
                                     modifier = Modifier.size(16.dp)
                                 )
@@ -264,36 +229,6 @@ fun CockpitScreen(
                                     maxLines = 1,
                                     softWrap = false
                                 )
-                            }
-
-                            // System Tools: Quick Home, App Recovery & Backup/Restore
-                            Row(
-                                modifier = Modifier
-                                    .height(34.dp)
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .background(p.surfaceHigh)
-                                    .border(1.dp, p.outline, RoundedCornerShape(99.dp))
-                                    .clickable { controller.openDialog(ActiveDialog.SYSTEM_TOOLS) }
-                                    .padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Build,
-                                    contentDescription = "เครื่องมือกู้คืนและสำรองข้อมูล",
-                                    tint = p.primary,
-                                    modifier = Modifier.size(15.dp)
-                                )
-                                if (!isCompactWidth) {
-                                    Text(
-                                        "เครื่องมือ",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = p.textPrimary,
-                                        maxLines = 1,
-                                        softWrap = false
-                                    )
-                                }
                             }
 
                             // Hide / Show Bottom Shortcuts Dock Toggle
@@ -328,20 +263,47 @@ fun CockpitScreen(
                                 )
                             }
 
+                            // Single Consolidated Settings Hub (Account, Vehicle/Logo/Plate, M3 Theme & Pure Minimal, OTA, Wizard, Recovery/Backup)
+                            val showSettingsDot = updater.hasUpdate || vehicle.gacSessionState == "auth_expired"
                             Box(
                                 modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
+                                    .height(34.dp)
+                                    .clip(RoundedCornerShape(99.dp))
                                     .background(p.surfaceHigh)
-                                    .clickable { controller.toggleTheme() },
+                                    .border(1.dp, p.outline, RoundedCornerShape(99.dp))
+                                    .clickable { controller.openDialog(ActiveDialog.SETTINGS_HUB) }
+                                    .padding(horizontal = 11.dp),
                                 contentAlignment = Alignment.Center
                             ) {
-                                Icon(
-                                    if (p.isDark) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
-                                    contentDescription = "สลับธีม",
-                                    tint = p.textPrimary,
-                                    modifier = Modifier.size(18.dp)
-                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Rounded.Settings,
+                                        contentDescription = "ตั้งค่า",
+                                        tint = p.textPrimary,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    if (!isCompactWidth) {
+                                        Text(
+                                            "ตั้งค่า",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = p.textPrimary,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                    if (showSettingsDot) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(7.dp)
+                                                .clip(CircleShape)
+                                                .background(if (vehicle.gacSessionState == "auth_expired") p.error else p.success)
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -367,12 +329,16 @@ fun CockpitScreen(
                         RightVehicleColumn(
                             modifier = Modifier.weight(0.62f),
                             vehicle = vehicle,
+                            ownerProfile = ownerProfile,
+                            commandState = commandState,
                             gps = gps,
                             tripA = tripA,
                             tripB = tripB,
                             tripHistoryCount = tripHistory.size,
                             tariff = tariff,
                             onCycleTpmsUnit = controller::cycleTpmsUnit,
+                            onTogglePlateMask = controller::toggleLicensePlateMask,
+                            onSendQuickCommand = controller::sendVehicleQuickCommand,
                             onResetTrip = controller::resetTrip,
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
@@ -405,12 +371,16 @@ fun CockpitScreen(
                                 .fillMaxWidth()
                                 .height(580.dp),
                             vehicle = vehicle,
+                            ownerProfile = ownerProfile,
+                            commandState = commandState,
                             gps = gps,
                             tripA = tripA,
                             tripB = tripB,
                             tripHistoryCount = tripHistory.size,
                             tariff = tariff,
                             onCycleTpmsUnit = controller::cycleTpmsUnit,
+                            onTogglePlateMask = controller::toggleLicensePlateMask,
+                            onSendQuickCommand = controller::sendVehicleQuickCommand,
                             onResetTrip = controller::resetTrip,
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },

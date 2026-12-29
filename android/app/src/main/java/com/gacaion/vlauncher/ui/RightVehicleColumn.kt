@@ -4,7 +4,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -21,30 +20,33 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.gacaion.vlauncher.R
 import com.gacaion.vlauncher.model.ElectricityTariffState
+import com.gacaion.vlauncher.model.GacVehicleCatalog
 import com.gacaion.vlauncher.model.GpsDriveState
+import com.gacaion.vlauncher.model.OwnerVehicleCustomization
+import com.gacaion.vlauncher.model.RemoteCommandUiState
 import com.gacaion.vlauncher.model.TireData
 import com.gacaion.vlauncher.model.TripSlot
+import com.gacaion.vlauncher.model.VehicleBrandProfile
 import com.gacaion.vlauncher.model.VehicleState
 import java.util.Locale
 import kotlin.math.cos
@@ -67,12 +69,16 @@ internal const val GAC_AION_V_LOGO_ASPECT = 1520f / 173f
 fun RightVehicleColumn(
     modifier: Modifier = Modifier,
     vehicle: VehicleState,
+    ownerProfile: OwnerVehicleCustomization = OwnerVehicleCustomization(),
+    commandState: RemoteCommandUiState = RemoteCommandUiState(),
     gps: GpsDriveState,
     tripA: TripSlot,
     tripB: TripSlot,
     tripHistoryCount: Int,
     tariff: ElectricityTariffState = ElectricityTariffState(),
     onCycleTpmsUnit: () -> Unit,
+    onTogglePlateMask: () -> Unit = {},
+    onSendQuickCommand: (String, String) -> Unit = { _, _ -> },
     onResetTrip: (String) -> Unit,
     onSaveTrip: (String) -> Unit,
     onOpenTripHistory: () -> Unit,
@@ -81,6 +87,8 @@ fun RightVehicleColumn(
     onOpenGacLogin: () -> Unit
 ) {
     val p = LocalCockpitPalette.current
+    val brandProfile = remember(ownerProfile.modelId) { GacVehicleCatalog.byId(ownerProfile.modelId) }
+    var showTopDownBlueprint by remember { mutableStateOf(false) }
 
     Surface(
         modifier = modifier.fillMaxHeight(),
@@ -101,19 +109,21 @@ fun RightVehicleColumn(
                     // Header Strip (36.dp — aligned on exact same plane as MediaSourceHeaderBar)
                     VehicleHeaderStrip(
                         vehicle = vehicle,
+                        brandProfile = brandProfile,
+                        ownerProfile = ownerProfile,
                         p = p,
                         onSyncNow = onSyncNow,
                         onOpenGacLogin = onOpenGacLogin
                     )
 
-                    // Main 2-Pane Zero-Scroll Grid (49% Center Blueprint + 4 Metrics | 51% Twin Gauges + Trip A/B)
+                    // Main 2-Pane Zero-Scroll Grid (49% Showroom Stage + TPMS + 4 Metrics | 51% Hero Twin Gauges + Controls + Trip A/B)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        // Center Pane (49%): True-Proportion SUV Blueprint + 4 Sub-Metrics Strip
+                        // Center Pane (49%): Adaptive Showroom Stage / Blueprint + TPMS + 4 Sub-Metrics Strip
                         Column(
                             modifier = Modifier
                                 .weight(0.49f)
@@ -123,8 +133,13 @@ fun RightVehicleColumn(
                             ChassisTpmsBlueprintCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(0.78f),
+                                    .weight(0.79f),
                                 vehicle = vehicle,
+                                brandProfile = brandProfile,
+                                ownerProfile = ownerProfile,
+                                showTopDownBlueprint = showTopDownBlueprint,
+                                onToggleBlueprintView = { showTopDownBlueprint = !showTopDownBlueprint },
+                                onTogglePlateMask = onTogglePlateMask,
                                 p = p,
                                 onCycleTpmsUnit = onCycleTpmsUnit
                             )
@@ -132,34 +147,46 @@ fun RightVehicleColumn(
                             FourSubMetricsRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(0.22f),
+                                    .weight(0.21f),
                                 vehicle = vehicle,
                                 p = p
                             )
                         }
 
-                        // Right Driver Pane (51%): Enlarged Twin Instrument Cluster (SoC + Analog-Digital Speedo) + Trip A/B
+                        // Right Driver Pane (51%): Hero EV Gauges + Capability-Filtered 56dp Controls + Trip A/B
                         Column(
                             modifier = Modifier
                                 .weight(0.51f)
                                 .fillMaxHeight(),
-                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             TwinGaugesClusterCard(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(0.56f),
+                                    .weight(0.47f),
                                 vehicle = vehicle,
                                 gps = gps,
                                 p = p
                             )
 
+                            QuickVehicleControlsRow(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(54.dp),
+                                vehicle = vehicle,
+                                profile = brandProfile,
+                                commandState = commandState,
+                                p = p,
+                                onSendCommand = onSendQuickCommand
+                            )
+
                             TripPairRow(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .weight(0.44f),
+                                    .weight(0.40f),
                                 tripA = tripA,
                                 tripB = tripB,
+                                batteryCapacityKwh = brandProfile.batteryCapacityKwh,
                                 tripHistoryCount = tripHistoryCount,
                                 tariff = tariff,
                                 p = p,
@@ -182,6 +209,8 @@ fun RightVehicleColumn(
                 ) {
                     VehicleHeaderStrip(
                         vehicle = vehicle,
+                        brandProfile = brandProfile,
+                        ownerProfile = ownerProfile,
                         p = p,
                         onSyncNow = onSyncNow,
                         onOpenGacLogin = onOpenGacLogin
@@ -189,8 +218,13 @@ fun RightVehicleColumn(
                     ChassisTpmsBlueprintCard(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(230.dp),
+                            .height(238.dp),
                         vehicle = vehicle,
+                        brandProfile = brandProfile,
+                        ownerProfile = ownerProfile,
+                        showTopDownBlueprint = showTopDownBlueprint,
+                        onToggleBlueprintView = { showTopDownBlueprint = !showTopDownBlueprint },
+                        onTogglePlateMask = onTogglePlateMask,
                         p = p,
                         onCycleTpmsUnit = onCycleTpmsUnit
                     )
@@ -209,12 +243,23 @@ fun RightVehicleColumn(
                         gps = gps,
                         p = p
                     )
+                    QuickVehicleControlsRow(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(54.dp),
+                        vehicle = vehicle,
+                        profile = brandProfile,
+                        commandState = commandState,
+                        p = p,
+                        onSendCommand = onSendQuickCommand
+                    )
                     TripPairRow(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(142.dp),
                         tripA = tripA,
                         tripB = tripB,
+                        batteryCapacityKwh = brandProfile.batteryCapacityKwh,
                         tripHistoryCount = tripHistoryCount,
                         tariff = tariff,
                         p = p,
@@ -232,6 +277,8 @@ fun RightVehicleColumn(
 @Composable
 private fun VehicleHeaderStrip(
     vehicle: VehicleState,
+    brandProfile: VehicleBrandProfile,
+    ownerProfile: OwnerVehicleCustomization,
     p: CockpitPalette,
     onSyncNow: () -> Unit,
     onOpenGacLogin: () -> Unit
@@ -250,41 +297,40 @@ private fun VehicleHeaderStrip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
-            Image(
-                painter = painterResource(R.drawable.gac_aion_v_602_luxury_logo),
-                contentDescription = vehicle.modelName,
-                contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.tint(p.textPrimary),
-                modifier = Modifier
-                    .height(23.dp)
-                    .aspectRatio(GAC_AION_V_LOGO_ASPECT)
+            GacDynamicModelLogo(
+                profile = brandProfile,
+                trimBadge = ownerProfile.trimBadge,
+                logoStyle = ownerProfile.logoStyle,
+                compact = false
             )
-            Text(
-                vehicle.vin.takeLast(6),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = p.primary,
-                style = TabularNum,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(7.dp))
-                    .background(p.primaryContainer.copy(alpha = 0.7f))
-                    .padding(horizontal = 7.dp, vertical = 3.dp)
-            )
+            if (ownerProfile.carNickname.isNotBlank()) {
+                Text(
+                    text = ownerProfile.carNickname.trim(),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = p.textSecondary,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .background(p.surfaceHigh)
+                        .border(1.dp, p.outline.copy(alpha = 0.7f), RoundedCornerShape(7.dp))
+                        .padding(horizontal = 7.dp, vertical = 2.dp)
+                )
+            }
             StatusChip(
                 label = when {
                     vehicle.anyDoorOpen -> "🚪 ประตูเปิด!"
-                    vehicle.isLocked -> "🔒 รถล็อกอยู่"
-                    else -> "🔓 ยังไม่ล็อก"
+                    vehicle.isLocked -> "🔒 ล็อกอยู่"
+                    else -> "🔓 ไม่ล็อก"
                 },
                 warn = vehicle.anyDoorOpen || !vehicle.isLocked,
                 p = p
             )
-            if (vehicle.trunkOpen) {
+            if (brandProfile.supportedFeatures.hasTailgateControl && vehicle.trunkOpen) {
                 StatusChip("🧳 ฝาท้ายเปิด!", warn = true, p = p)
             }
-            if (vehicle.acOn) {
+            if (brandProfile.supportedFeatures.hasClimateControl && vehicle.acOn) {
                 StatusChip("❄️ แอร์เย็น", warn = false, p = p)
             }
             if (vehicle.isCharging) {
@@ -306,18 +352,16 @@ private fun VehicleHeaderStrip(
                         .clickable { onOpenGacLogin() }
                         .padding(horizontal = 9.dp, vertical = 4.dp)
                 )
-            } else if (vehicle.gacSessionState == "offline") {
-                StatusChip("📡 รอสัญญาณเน็ต", warn = true, p = p)
             }
         }
 
-        // Cloud Sync Pill (GPS Speed moved prominently inside BatteryPackCard)
+        // Quiet Inline Connectivity & Sync Pill
         Row(
             modifier = Modifier
                 .height(32.dp)
                 .clip(RoundedCornerShape(99.dp))
                 .background(p.surfaceHigh)
-                .border(1.dp, p.outline.copy(alpha = 0.6f), RoundedCornerShape(99.dp))
+                .border(1.dp, p.outline.copy(alpha = 0.65f), RoundedCornerShape(99.dp))
                 .clickable { onSyncNow() }
                 .padding(horizontal = 11.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -337,7 +381,7 @@ private fun VehicleHeaderStrip(
             )
             Text(
                 vehicle.lastSyncText,
-                fontSize = 11.5.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = p.textSecondary,
                 style = TabularNum,
@@ -346,7 +390,7 @@ private fun VehicleHeaderStrip(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.widthIn(max = 148.dp)
             )
-            Icon(Icons.Rounded.Refresh, contentDescription = "ซิงค์", tint = p.primary, modifier = Modifier.size(16.dp))
+            Icon(Icons.Rounded.Refresh, contentDescription = "ซิงค์", tint = p.primary, modifier = Modifier.size(15.dp))
         }
     }
 }
@@ -371,6 +415,11 @@ internal fun StatusChip(label: String, warn: Boolean, p: CockpitPalette) {
 private fun ChassisTpmsBlueprintCard(
     modifier: Modifier,
     vehicle: VehicleState,
+    brandProfile: VehicleBrandProfile,
+    ownerProfile: OwnerVehicleCustomization,
+    showTopDownBlueprint: Boolean,
+    onToggleBlueprintView: () -> Unit,
+    onTogglePlateMask: () -> Unit,
     p: CockpitPalette,
     onCycleTpmsUnit: () -> Unit
 ) {
@@ -379,9 +428,8 @@ private fun ChassisTpmsBlueprintCard(
             .clip(RoundedCornerShape(16.dp))
             .background(p.surfaceLowest)
             .border(1.dp, p.outline, RoundedCornerShape(16.dp))
-            .clickable { onCycleTpmsUnit() }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -389,70 +437,274 @@ private fun ChassisTpmsBlueprintCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "🚗 สถานะตัวรถ & ลมยาง 4 ล้อ",
-                fontSize = 13.sp,
+                if (showTopDownBlueprint) "🚗 ผังโครงสร้าง & ลมยาง 4 ล้อ" else "✨ โชว์รูมรถ & ลมยาง TPMS",
+                fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                "🔄 หน่วย: ${vehicle.tpmsUnit}",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = p.primary,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(p.surfaceHigh)
-                    .padding(horizontal = 10.dp, vertical = 4.dp)
-            )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(CircleShape)
+                        .background(p.surfaceHigh)
+                        .border(1.dp, p.outline.copy(alpha = 0.6f), CircleShape)
+                        .clickable { onToggleBlueprintView() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        if (showTopDownBlueprint) Icons.Rounded.DirectionsCar else Icons.Rounded.ViewInAr,
+                        contentDescription = "สลับมุมมองรถ",
+                        tint = p.textSecondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                }
+                if (brandProfile.supportedFeatures.hasTpms) {
+                    Text(
+                        "🔄 ${vehicle.tpmsUnit}",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = p.primary,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(p.surfaceHigh)
+                            .clickable { onCycleTpmsUnit() }
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                    )
+                }
+            }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
+        if (!showTopDownBlueprint) {
+            // Adaptive Showroom Stage (Daylight Studio / Night Cyber-Lounge / Pure Minimal Matte Zen)
             Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.Start
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                TpmsWheelPod("🛞 ล้อหน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
-                TpmsWheelPod("🛞 ล้อหลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
-            }
-
-            // Strictly proportioned AION V SUV blueprint (~1 : 2.04 width-to-length ratio)
-            Box(
-                modifier = Modifier
-                    .weight(1.12f)
-                    .fillMaxHeight(),
-                contentAlignment = Alignment.Center
-            ) {
-                StructuralChassisCanvas(
+                VehicleShowroomStage(
+                    profile = brandProfile,
+                    customization = ownerProfile,
+                    isCharging = vehicle.isCharging,
+                    compact = false,
+                    showPlateBelow = true,
+                    onTogglePlateMask = onTogglePlateMask,
                     modifier = Modifier
-                        .fillMaxHeight(0.92f)
-                        .aspectRatio(0.49f),
-                    vehicle = vehicle,
-                    p = p
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clip(RoundedCornerShape(14.dp))
+                        .border(1.dp, p.outline.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                 )
-            }
 
-            Column(
+                if (brandProfile.supportedFeatures.hasTpms) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onCycleTpmsUnit() },
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CompactTpmsChip(Modifier.weight(1f), "FL", vehicle.fl, vehicle.tpmsUnit, p)
+                        CompactTpmsChip(Modifier.weight(1f), "FR", vehicle.fr, vehicle.tpmsUnit, p)
+                        CompactTpmsChip(Modifier.weight(1f), "RL", vehicle.rl, vehicle.tpmsUnit, p)
+                        CompactTpmsChip(Modifier.weight(1f), "RR", vehicle.rr, vehicle.tpmsUnit, p)
+                    }
+                }
+            }
+        } else {
+            Row(
                 modifier = Modifier
+                    .fillMaxWidth()
                     .weight(1f)
-                    .fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-                horizontalAlignment = Alignment.End
+                    .clickable { onCycleTpmsUnit() },
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                TpmsWheelPod("🛞 ล้อหน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)
-                TpmsWheelPod("🛞 ล้อหลังขวา", vehicle.rr, vehicle.tpmsUnit, p, alignEnd = true)
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.Start
+                ) {
+                    TpmsWheelPod("🛞 ล้อหน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
+                    TpmsWheelPod("🛞 ล้อหลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
+                }
+
+                Box(
+                    modifier = Modifier
+                        .weight(1.12f)
+                        .fillMaxHeight(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    StructuralChassisCanvas(
+                        modifier = Modifier
+                            .fillMaxHeight(0.92f)
+                            .aspectRatio(0.49f),
+                        vehicle = vehicle,
+                        p = p
+                    )
+                }
+
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    TpmsWheelPod("🛞 ล้อหน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)
+                    TpmsWheelPod("🛞 ล้อหลังขวา", vehicle.rr, vehicle.tpmsUnit, p, alignEnd = true)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactTpmsChip(
+    modifier: Modifier,
+    pos: String,
+    tire: TireData,
+    unit: String,
+    p: CockpitPalette
+) {
+    val isAlert = tire.psi < 31.0 || tire.psi > 42.0 || tire.tempC >= 60
+    val valStr = when (unit) {
+        "BAR" -> String.format(Locale.US, "%.2f", tire.psi / 14.5038)
+        "kPa" -> (tire.psi * 6.89476).roundToInt().toString()
+        else -> String.format(Locale.US, "%.1f", tire.psi)
+    }
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (isAlert) p.warningContainer.copy(alpha = 0.55f) else p.surfaceHigh)
+            .border(1.dp, if (isAlert) p.warning else p.outline.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 6.dp, vertical = 5.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            "$pos · ${tire.tempC}°C",
+            fontSize = 9.sp,
+            fontWeight = FontWeight.Bold,
+            color = if (isAlert) p.warning else p.textMuted,
+            style = TabularNum,
+            maxLines = 1
+        )
+        Text(
+            "$valStr $unit",
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = if (isAlert) p.warning else p.primary,
+            style = TabularNum,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun QuickVehicleControlsRow(
+    modifier: Modifier,
+    vehicle: VehicleState,
+    profile: VehicleBrandProfile,
+    commandState: RemoteCommandUiState,
+    p: CockpitPalette,
+    onSendCommand: (String, String) -> Unit
+) {
+    val f = profile.supportedFeatures
+    val buttons = buildList {
+        if (f.hasRemoteLock) {
+            val cmd = if (vehicle.isLocked) "unlock" else "lock"
+            val lbl = if (vehicle.isLocked) "ปลดล็อก" else "ล็อกรถ"
+            add(Triple(cmd, lbl, if (vehicle.isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen))
+        }
+        if (f.hasClimateControl) {
+            val cmd = if (vehicle.acOn) "aircon-off" else "aircon-on"
+            val lbl = if (vehicle.acOn) "ปิดแอร์" else "เปิดแอร์"
+            add(Triple(cmd, lbl, Icons.Rounded.AcUnit))
+        }
+        if (f.hasTailgateControl) {
+            val cmd = if (vehicle.trunkOpen) "tailgate-close" else "tailgate-open"
+            val lbl = if (f.hasGullwingDoors) "Gullwing" else if (f.hasSlidingDoors) "ประตูสไลด์" else if (vehicle.trunkOpen) "ปิดท้าย" else "เปิดท้าย"
+            add(Triple(cmd, lbl, Icons.Rounded.DirectionsCar))
+        }
+        if (f.hasSmartFridge) {
+            add(Triple("fridge-on", "ตู้เย็น", Icons.Rounded.Kitchen))
+        }
+    }
+    if (buttons.isEmpty()) return
+
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            buttons.forEach { (cmd, label, icon) ->
+                val isSending = commandState.activeCommand == cmd && commandState.phase == "sending"
+                val isDone = commandState.activeCommand == cmd && commandState.phase == "done"
+                val isActive = (cmd == "lock" && vehicle.isLocked) ||
+                    (cmd == "aircon-off" && vehicle.acOn) ||
+                    (cmd == "tailgate-close" && vehicle.trunkOpen)
+                Row(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(
+                            when {
+                                isDone -> p.successContainer
+                                isActive -> p.primaryContainer
+                                else -> p.surfaceHigh
+                            }
+                        )
+                        .border(
+                            width = 1.dp,
+                            color = when {
+                                isDone -> p.success
+                                isSending || isActive -> p.primary
+                                else -> p.outline.copy(alpha = 0.7f)
+                            },
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                        .clickable(enabled = !isSending) { onSendCommand(cmd, label) }
+                        .padding(horizontal = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                ) {
+                    Icon(
+                        imageVector = if (isDone) Icons.Rounded.CheckCircle else icon,
+                        contentDescription = label,
+                        tint = when {
+                            isDone -> p.success
+                            isActive -> p.onPrimaryContainer
+                            else -> p.primary
+                        },
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Text(
+                        text = when {
+                            isSending -> "กำลังส่ง..."
+                            isDone -> "สำเร็จ"
+                            else -> label
+                        },
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = when {
+                            isDone -> p.success
+                            isActive -> p.onPrimaryContainer
+                            else -> p.textPrimary
+                        },
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
     }
@@ -823,16 +1075,18 @@ private fun TwinGaugesClusterCard(
                             size = arcSize,
                             style = Stroke(width = strokeW, cap = StrokeCap.Round)
                         )
-                        // Soft glow halo
-                        drawArc(
-                            color = ringColor.copy(alpha = 0.22f),
-                            startAngle = -90f,
-                            sweepAngle = animatedSweep,
-                            useCenter = false,
-                            topLeft = topLeft,
-                            size = arcSize,
-                            style = Stroke(width = strokeW + 7f, cap = StrokeCap.Round)
-                        )
+                        // Soft glow halo (suppressed in PURE_MINIMAL Monochrome Zen mode)
+                        if (!p.isPureMinimal) {
+                            drawArc(
+                                color = ringColor.copy(alpha = 0.22f),
+                                startAngle = -90f,
+                                sweepAngle = animatedSweep,
+                                useCenter = false,
+                                topLeft = topLeft,
+                                size = arcSize,
+                                style = Stroke(width = strokeW + 7f, cap = StrokeCap.Round)
+                            )
+                        }
                         // Main active arc
                         drawArc(
                             color = ringColor,
@@ -849,19 +1103,19 @@ private fun TwinGaugesClusterCard(
                         Row(verticalAlignment = Alignment.Bottom) {
                             Text(
                                 "${vehicle.socPct.roundToInt()}",
-                                fontSize = if (ringSize >= 108.dp) 25.sp else 21.sp,
-                                lineHeight = 26.sp,
-                                fontWeight = FontWeight.ExtraBold,
+                                fontSize = if (ringSize >= 108.dp) 29.sp else 24.sp,
+                                lineHeight = 30.sp,
+                                fontWeight = FontWeight.Black,
                                 color = p.textPrimary,
                                 style = TabularNum,
                                 maxLines = 1
                             )
                             Text(
                                 "%",
-                                fontSize = if (ringSize >= 108.dp) 13.5.sp else 11.5.sp,
+                                fontSize = if (ringSize >= 108.dp) 14.5.sp else 12.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = ringColor,
-                                modifier = Modifier.padding(bottom = 2.dp)
+                                modifier = Modifier.padding(bottom = 3.dp)
                             )
                         }
                         Text(
@@ -893,10 +1147,10 @@ private fun TwinGaugesClusterCard(
                     )
                     Text(
                         "${vehicle.rangeKm}",
-                        fontSize = 22.sp,
-                        lineHeight = 23.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = p.primary,
+                        fontSize = 26.sp,
+                        lineHeight = 27.sp,
+                        fontWeight = FontWeight.Black,
+                        color = if (p.isPureMinimal) p.textPrimary else p.primary,
                         style = TabularNum,
                         maxLines = 1,
                         softWrap = false
@@ -1017,19 +1271,21 @@ internal fun AnalogDigitalSpeedometerGauge(
                 style = Stroke(width = strokeW, cap = StrokeCap.Round)
             )
 
-            // Active cyan progress arc with soft glow
+            // Active progress arc (glow halo suppressed in PURE_MINIMAL mode)
             val activeSweep = (animatedSpeed / 180f) * sweepTotal
             if (activeSweep > 0.5f) {
                 val activeColor = if (animatedSpeed >= 150f) p.error else p.primary
-                drawArc(
-                    color = activeColor.copy(alpha = 0.24f),
-                    startAngle = startAngle,
-                    sweepAngle = activeSweep,
-                    useCenter = false,
-                    topLeft = arcTopLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeW + 6f, cap = StrokeCap.Round)
-                )
+                if (!p.isPureMinimal) {
+                    drawArc(
+                        color = activeColor.copy(alpha = 0.24f),
+                        startAngle = startAngle,
+                        sweepAngle = activeSweep,
+                        useCenter = false,
+                        topLeft = arcTopLeft,
+                        size = arcSize,
+                        style = Stroke(width = strokeW + 6f, cap = StrokeCap.Round)
+                    )
+                }
                 drawArc(
                     color = activeColor,
                     startAngle = startAngle,
@@ -1290,6 +1546,7 @@ private fun TripPairRow(
     modifier: Modifier,
     tripA: TripSlot,
     tripB: TripSlot,
+    batteryCapacityKwh: Double,
     tripHistoryCount: Int,
     tariff: ElectricityTariffState,
     p: CockpitPalette,
@@ -1308,6 +1565,7 @@ private fun TripPairRow(
                 .fillMaxHeight(),
             label = "🛣️ ทริป A",
             trip = tripA,
+            batteryCapacityKwh = batteryCapacityKwh,
             historyCount = null,
             tariff = tariff,
             p = p,
@@ -1322,6 +1580,7 @@ private fun TripPairRow(
                 .fillMaxHeight(),
             label = "🧭 ทริป B",
             trip = tripB,
+            batteryCapacityKwh = batteryCapacityKwh,
             historyCount = tripHistoryCount,
             tariff = tariff,
             p = p,
@@ -1338,6 +1597,7 @@ private fun TripCompactCard(
     modifier: Modifier,
     label: String,
     trip: TripSlot,
+    batteryCapacityKwh: Double,
     historyCount: Int?,
     tariff: ElectricityTariffState,
     p: CockpitPalette,
@@ -1478,7 +1738,7 @@ private fun TripCompactCard(
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(
-                    "🔋 ${String.format(Locale.US, "%.1f", trip.effectiveSocPct)}% • ⚡ ${String.format(Locale.US, "%.1f", trip.effectiveEnergyKwh)} kWh" +
+                    "🔋 ${String.format(Locale.US, "%.1f", trip.effectiveSocPctForCapacity(batteryCapacityKwh))}% • ⚡ ${String.format(Locale.US, "%.1f", trip.effectiveEnergyKwh)} kWh" +
                         if (trip.distanceKm >= 0.1) " • 📊 ${String.format(Locale.US, "%.1f", trip.tripKmPerKwh)} กม./kWh" else "",
                     fontSize = if (isCompactH) 9.8.sp else 10.5.sp,
                     lineHeight = 12.sp,

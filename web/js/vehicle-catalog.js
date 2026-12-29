@@ -4,6 +4,25 @@
  * and matches modelCode / seriesCode / colorCode returned by GAC International Cloud API.
  */
 
+export const THAI_PROVINCES = [
+  'กรุงเทพมหานคร', 'นนทบุรี', 'ปทุมธานี', 'สมุทรปราการ', 'สมุทรสาคร', 'นครปฐม',
+  'ชลบุรี', 'ระยอง', 'ฉะเชิงเทรา', 'พระนครศรีอยุธยา', 'เชียงใหม่', 'เชียงราย',
+  'ขอนแก่น', 'นครราชสีมา', 'อุดรธานี', 'อุบลราชธานี', 'ภูเก็ต', 'สงขลา',
+  'สุราษฎร์ธานี', 'ประจวบคีรีขันธ์', 'กาญจนบุรี', 'ราชบุรี', 'เพชรบุรี', 'นครสวรรค์',
+  'พิษณุโลก', 'ลำปาง', 'สระบุรี', 'ลพบุรี', 'สุพรรณบุรี', 'จันทบุรี', 'ตรัง', 'กระบี่',
+];
+
+export const M3_THEME_SWATCHES = [
+  { id: 'auto_model', labelTh: 'ตามรุ่นรถอัตโนมัติ', dark: '#38BDF8', light: '#0284C7' },
+  { id: 'pure_minimal', labelTh: 'Pure Minimal (โมโนโครม)', dark: '#E4E4E7', light: '#18181B' },
+  { id: 'aion_cyan', labelTh: 'AION Cyan', dark: '#38BDF8', light: '#0284C7' },
+  { id: 'sunset_orange', labelTh: 'Sunset Orange', dark: '#FB923C', light: '#EA580C' },
+  { id: 'hyptec_champagne', labelTh: 'HYPTEC Champagne', dark: '#D4AF37', light: '#A16207' },
+  { id: 'emerald_mint', labelTh: 'Emerald Mint', dark: '#34D399', light: '#059669' },
+  { id: 'titanium_slate', labelTh: 'Titanium Slate', dark: '#94A3B8', light: '#475569' },
+  { id: 'nebula_purple', labelTh: 'Nebula Purple', dark: '#A78BFA', light: '#7C3AED' },
+];
+
 export const AION_V_COLORS = {
   VOLCANO_ORANGE: {
     code: 'VOLCANO_ORANGE',
@@ -139,19 +158,156 @@ export const GAC_THAILAND_MODELS = {
   HYPTEC_HT: {
     id: 'HYPTEC_HT',
     series: 'HYPTEC_HT',
+    brandLine: 'HYPTEC',
+    shortCode: 'HT',
     displayName: 'HYPTEC HT 620 Luxury',
+    baseName: 'HYPTEC HT',
+    defaultTrimBadges: ['620 Gullwing', '620 Luxury'],
+    defaultAccentPalette: 'hyptec_champagne',
     tagline: '800V ARCHITECTURE • 83.3 kWh • GULLWING SUV',
     batteryCapacityKwh: 83.3,
     maxRangeNEDC: 620,
     maxRangeWLTP: 520,
     maxDcChargeKw: 250,
     hasSmartFridge: false,
+    supportedFeatures: {
+      hasRemoteLock: true,
+      hasClimateControl: true,
+      hasTailgateControl: true,
+      hasSmartFridge: false,
+      hasGullwingDoors: true,
+      hasSlidingDoors: false,
+      hasTpms: true,
+      hasChargePortControl: true,
+    },
     logoImg: null,
     defaultImg34: 'assets/vehicles/hyptec-ht-34.png',
     defaultImgSide: 'https://sg-www-resouce-cdn.gacgroup.com/static/TH/tenant/operation/ncar/page/202601/1768209203169-HYPTEC_HT_Side_Moonstone_Grey.png',
-    apiKeywords: ['hyptec', 'hyper ht', 'ht 620', 'ah8'],
+    apiKeywords: ['hyptec ht', 'hyper ht', 'ht 620', 'ah8', 'gullwing'],
+  },
+  AION_ES: {
+    id: 'AION_ES',
+    series: 'AION_ES',
+    brandLine: 'AION',
+    shortCode: 'ES',
+    displayName: 'AION ES 442 Sedan',
+    baseName: 'AION ES',
+    defaultTrimBadges: ['442 Sedan', 'Executive'],
+    defaultAccentPalette: 'titanium_slate',
+    tagline: 'EXECUTIVE SEDAN • 55.2 kWh • 442 KM NEDC',
+    batteryCapacityKwh: 55.2,
+    maxRangeNEDC: 442,
+    maxRangeWLTP: 380,
+    maxDcChargeKw: 75,
+    hasSmartFridge: false,
+    supportedFeatures: {
+      hasRemoteLock: true,
+      hasClimateControl: true,
+      hasTailgateControl: true,
+      hasSmartFridge: false,
+      hasGullwingDoors: false,
+      hasSlidingDoors: false,
+      hasTpms: true,
+      hasChargePortControl: true,
+    },
+    logoImg: null,
+    defaultImg34: null,
+    apiKeywords: ['aion es', 'es 442', 'es'],
+  },
+  HYPTEC_SSR: {
+    id: 'HYPTEC_SSR',
+    series: 'HYPTEC_SSR',
+    brandLine: 'HYPTEC',
+    shortCode: 'SSR',
+    displayName: 'HYPTEC SSR Ultimate Track',
+    baseName: 'HYPTEC SSR',
+    defaultTrimBadges: ['Ultimate Track', 'Sprint'],
+    defaultAccentPalette: 'sunset_orange',
+    tagline: 'TRI-MOTOR SUPERCAR • 74.7 kWh • 1.9s 0-100',
+    batteryCapacityKwh: 74.7,
+    maxRangeNEDC: 506,
+    maxRangeWLTP: 430,
+    maxDcChargeKw: 200,
+    hasSmartFridge: false,
+    supportedFeatures: {
+      hasRemoteLock: true,
+      hasClimateControl: true,
+      hasTailgateControl: false,
+      hasSmartFridge: false,
+      hasGullwingDoors: true,
+      hasSlidingDoors: false,
+      hasTpms: true,
+      hasChargePortControl: true,
+    },
+    logoImg: null,
+    defaultImg34: null,
+    apiKeywords: ['hyptec ssr', 'hyper ssr', 'ssr'],
+  },
+  GAC_M8: {
+    id: 'GAC_M8',
+    series: 'GAC_M8',
+    brandLine: 'GAC',
+    shortCode: 'M8',
+    displayName: 'GAC M8 PHEV Master',
+    baseName: 'GAC M8',
+    defaultTrimBadges: ['PHEV Master', 'GX Lounge'],
+    defaultAccentPalette: 'hyptec_champagne',
+    tagline: 'FLAGSHIP MPV • 25.6 kWh PHEV • FIRST CLASS',
+    batteryCapacityKwh: 25.6,
+    maxRangeNEDC: 1032,
+    maxRangeWLTP: 900,
+    maxDcChargeKw: 40,
+    hasSmartFridge: false,
+    supportedFeatures: {
+      hasRemoteLock: true,
+      hasClimateControl: true,
+      hasTailgateControl: true,
+      hasSmartFridge: false,
+      hasGullwingDoors: false,
+      hasSlidingDoors: true,
+      hasTpms: true,
+      hasChargePortControl: true,
+    },
+    logoImg: null,
+    defaultImg34: null,
+    apiKeywords: ['gac m8', 'trumpchi m8', 'm8 phev', 'm8'],
   },
 };
+
+export function renderGacModelLogoSvg({ modelId = 'AION_V', trimBadge = '', logoStyle = 'official_lockup' } = {}) {
+  const m = GAC_THAILAND_MODELS[modelId] || GAC_THAILAND_MODELS.AION_V_602;
+  const brand = m.brandLine || (m.series === 'HYPTEC_HT' ? 'HYPTEC' : m.series === 'GAC_M8' ? 'GAC' : 'AION');
+  const shortCode = m.shortCode || (m.series === 'AION_Y' ? 'Y PLUS' : m.series === 'AION_UT' ? 'UT' : 'V');
+  const trim = (trimBadge || (m.defaultTrimBadges && m.defaultTrimBadges[0]) || '').trim();
+  const isOfficialAionV602 = (m.id === 'AION_V_602' || m.id === 'AION_V') && logoStyle === 'official_lockup' && trim.toLowerCase() === '602 luxury';
+  if (isOfficialAionV602) {
+    return `<img src="assets/gac-aion-v-602-luxury-logo.png?v=2.11.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" />`;
+  }
+  const emblem = brand === 'GAC'
+    ? `<svg viewBox="0 0 28 20" class="dyn-emblem"><ellipse cx="14" cy="10" rx="11.5" ry="7.4" fill="none" stroke="currentColor" stroke-width="2.1"/><line x1="14" y1="10" x2="24" y2="10" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line x1="14" y1="10" x2="14" y2="14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`
+    : brand === 'HYPTEC'
+    ? `<svg viewBox="0 0 26 20" class="dyn-emblem"><path d="M3 4 L13 17 L23 4" fill="none" stroke="var(--md-primary)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/><line x1="8" y1="5" x2="18" y2="5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`
+    : `<svg viewBox="0 0 26 20" class="dyn-emblem"><path d="M2.5 16.5 L13 2.5 L23.5 16.5" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><polygon points="13,10.2 16.2,14 13,17.8 9.8,14" fill="var(--md-primary)"/></svg>`;
+  const showEmb = logoStyle !== 'minimal_badge';
+  const showSep = logoStyle === 'official_lockup';
+  const italic = ['AION_V_602', 'AION_V_500', 'AION_ES', 'HYPTEC_SSR'].includes(m.id);
+  const trimParts = trim.split(' ');
+  const stacked = logoStyle === 'official_lockup' && trimParts.length >= 2 && /^\d+$/.test(trimParts[0]);
+  const trimHtml = !trim ? '' : stacked
+    ? `<span class="dyn-trim-stack"><b>${trimParts[0]}</b><small>${trimParts.slice(1).join(' ').toUpperCase()}</small></span>`
+    : `<span class="dyn-trim-pill">${trim}</span>`;
+  return `<span class="dyn-model-logo">${showEmb ? emblem : ''}${showEmb && showSep ? '<i class="dyn-logo-sep"></i>' : ''}<span class="dyn-brand">${brand}</span><span class="dyn-code${italic ? ' italic' : ''}">${shortCode}</span>${trimHtml}</span>`;
+}
+
+export function renderModelSilhouetteSvg(modelId = 'AION_ES', colorHex = '#64748B') {
+  if (modelId === 'HYPTEC_SSR') {
+    return `<svg viewBox="0 0 360 150" class="silhouette-svg"><defs><linearGradient id="silBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${colorHex}" stop-opacity="0.95"/><stop offset="100%" stop-color="${colorHex}" stop-opacity="0.45"/></linearGradient></defs><path d="M28 106 C50 82 108 72 158 68 C202 44 259 41 302 66 C331 75 342 90 335 108 L28 109 Z" fill="url(#silBody)" stroke="var(--md-primary)" stroke-width="2.2"/><path d="M162 69 C198 50 248 48 284 69 Z" fill="rgba(9,13,20,0.82)" stroke="var(--md-primary)" stroke-opacity="0.4"/><rect x="44" y="83" width="40" height="5" rx="2.5" fill="var(--md-primary)"/><circle cx="94" cy="110" r="20" fill="#0B0F14" stroke="#94A3B8" stroke-width="3"/><circle cx="266" cy="110" r="20" fill="#0B0F14" stroke="#94A3B8" stroke-width="3"/></svg>`;
+  }
+  if (modelId === 'GAC_M8') {
+    return `<svg viewBox="0 0 360 150" class="silhouette-svg"><defs><linearGradient id="silBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${colorHex}" stop-opacity="0.95"/><stop offset="100%" stop-color="${colorHex}" stop-opacity="0.45"/></linearGradient></defs><path d="M32 108 L40 65 C58 55 94 50 119 26 L299 24 C328 25 335 50 335 107 Z" fill="url(#silBody)" stroke="var(--md-primary)" stroke-width="2.2"/><path d="M108 53 L130 33 L310 32 L321 53 Z" fill="rgba(9,13,20,0.82)" stroke="var(--md-primary)" stroke-opacity="0.4"/><rect x="46" y="72" width="38" height="5" rx="2.5" fill="var(--md-primary)"/><circle cx="96" cy="109" r="20" fill="#0B0F14" stroke="#94A3B8" stroke-width="3"/><circle cx="268" cy="109" r="20" fill="#0B0F14" stroke="#94A3B8" stroke-width="3"/></svg>`;
+  }
+  return `<svg viewBox="0 0 360 150" class="silhouette-svg"><defs><linearGradient id="silBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="${colorHex}" stop-opacity="0.95"/><stop offset="100%" stop-color="${colorHex}" stop-opacity="0.45"/></linearGradient></defs><path d="M25 107 C43 78 97 70 133 64 C173 37 252 37 302 65 C331 73 338 88 335 107 Z" fill="url(#silBody)" stroke="var(--md-primary)" stroke-width="2.2"/><path d="M140 64 L173 44 L281 45 L295 65 Z" fill="rgba(9,13,20,0.82)" stroke="var(--md-primary)" stroke-opacity="0.4"/><rect x="42" y="81" width="40" height="5" rx="2.5" fill="var(--md-primary)"/><circle cx="94" cy="109" r="20" fill="#0B0F14" stroke="#94A3B8" stroke-width="3"/><circle cx="266" cy="109" r="20" fill="#0B0F14" stroke="#94A3B8" stroke-width="3"/></svg>`;
+}
 
 /**
  * Matches raw modelCode / seriesName / modelName returned from GAC Cloud API to our Thailand catalog
@@ -163,7 +319,10 @@ export function matchGacModelFromApi(rawModelText = '', rawRangeKm = 0) {
   // Exact keyword priority check (check specific trims like 500 vs 602 first)
   if (norm.includes('500') && norm.includes('v')) return GAC_THAILAND_MODELS.AION_V_500;
   if (norm.includes('602') && norm.includes('v')) return GAC_THAILAND_MODELS.AION_V_602;
+  if (norm.includes('ssr')) return GAC_THAILAND_MODELS.HYPTEC_SSR;
   if (norm.includes('hyptec') || norm.includes('hyper')) return GAC_THAILAND_MODELS.HYPTEC_HT;
+  if (norm.includes('m8')) return GAC_THAILAND_MODELS.GAC_M8;
+  if (norm.includes('aion es') || norm === 'es') return GAC_THAILAND_MODELS.AION_ES;
   if (norm.includes('y plus') || norm.includes('aion y') || norm === 'ay2') return GAC_THAILAND_MODELS.AION_Y_PLUS;
   if (norm.includes('aion ut') || norm === 'ut') return GAC_THAILAND_MODELS.AION_UT;
 

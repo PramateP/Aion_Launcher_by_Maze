@@ -131,7 +131,12 @@ data class TripSlot(
         get() = if (usedEnergyKwh > 0.001) usedEnergyKwh else (distanceKm * 14.2 / 100.0)
 
     val effectiveSocPct: Double
-        get() = if (usedSocPct > 0.001) usedSocPct else ((effectiveEnergyKwh / AION_V_BATTERY_CAPACITY_KWH) * 100.0)
+        get() = effectiveSocPctForCapacity(AION_V_BATTERY_CAPACITY_KWH)
+
+    fun effectiveSocPctForCapacity(capacityKwh: Double): Double {
+        val cap = capacityKwh.coerceAtLeast(10.0)
+        return if (usedSocPct > 0.001) usedSocPct else ((effectiveEnergyKwh / cap) * 100.0)
+    }
 
     val tripKwhPer100Km: Double
         get() = if (distanceKm >= 0.1 && effectiveEnergyKwh > 0.001) {
@@ -189,6 +194,7 @@ data class VehicleState(
     val rl: TireData = TireData(36.5, 32),
     val rr: TireData = TireData(35.8, 32),
     val lastSyncText: String = "โหมดจำลอง (Demo)",
+    val lastUpdatedEpochMs: Long = 0L,
     val isCloudConnected: Boolean = false,
     val modeLabel: String = "Demo",
     val gacSessionState: String = "demo" // "demo" | "connected" | "offline" | "auth_expired"
@@ -259,7 +265,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.10.0",
+    val currentVersion: String = "2.11.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
@@ -298,5 +304,387 @@ enum class ActiveDialog {
     GIT_UPDATER,
     SYSTEM_TOOLS,
     SELF_SPLIT_PICKER,
-    TARIFF_SETTINGS
+    TARIFF_SETTINGS,
+    VEHICLE_PERSONALIZE,
+    SETTINGS_HUB
+}
+
+// ==================== UNIVERSAL GAC MULTI-MODEL CATALOG & PERSONALIZATION ====================
+
+enum class GacBrandLine(val label: String) {
+    AION("AION"),
+    HYPTEC("HYPTEC"),
+    GAC("GAC")
+}
+
+enum class CockpitThemeSwatch(val id: String, val labelTh: String, val previewHexDark: Long, val previewHexLight: Long) {
+    AUTO_MODEL("auto_model", "ตามรุ่นรถอัตโนมัติ", 0xFF38BDF8, 0xFF0284C7),
+    PURE_MINIMAL("pure_minimal", "Pure Minimal (โมโนโครม)", 0xFFE4E4E7, 0xFF18181B),
+    AION_CYAN("aion_cyan", "AION Cyan", 0xFF38BDF8, 0xFF0284C7),
+    SUNSET_ORANGE("sunset_orange", "Sunset Orange", 0xFFFB923C, 0xFFEA580C),
+    HYPTEC_CHAMPAGNE("hyptec_champagne", "HYPTEC Champagne", 0xFFD4AF37, 0xFFA16207),
+    EMERALD_MINT("emerald_mint", "Emerald Mint", 0xFF34D399, 0xFF059669),
+    TITANIUM_SLATE("titanium_slate", "Titanium Slate", 0xFF94A3B8, 0xFF475569),
+    NEBULA_PURPLE("nebula_purple", "Nebula Purple", 0xFFA78BFA, 0xFF7C3AED);
+
+    companion object {
+        fun fromId(id: String?): CockpitThemeSwatch =
+            values().firstOrNull { it.id.equals(id, ignoreCase = true) } ?: AUTO_MODEL
+    }
+}
+
+enum class ThemeBrightnessMode(val id: String, val labelTh: String) {
+    DARK("dark", "มืด"),
+    LIGHT("light", "สว่าง"),
+    AUTO("auto", "อัตโนมัติ");
+
+    companion object {
+        fun fromId(id: String?): ThemeBrightnessMode =
+            values().firstOrNull { it.id.equals(id, ignoreCase = true) } ?: DARK
+    }
+}
+
+enum class VehicleLogoStyle(val id: String, val labelTh: String) {
+    OFFICIAL_LOCKUP("official_lockup", "โลโก้ทางการ"),
+    BRAND_WORDMARK("brand_wordmark", "Wordmark รุ่น"),
+    MINIMAL_BADGE("minimal_badge", "มินิมอล");
+
+    companion object {
+        fun fromId(id: String?): VehicleLogoStyle =
+            values().firstOrNull { it.id.equals(id, ignoreCase = true) } ?: OFFICIAL_LOCKUP
+    }
+}
+
+data class SupportedVehicleFeatures(
+    val hasRemoteLock: Boolean = true,
+    val hasClimateControl: Boolean = true,
+    val hasTailgateControl: Boolean = true,
+    val hasSmartFridge: Boolean = false,
+    val hasGullwingDoors: Boolean = false,
+    val hasSlidingDoors: Boolean = false,
+    val hasTpms: Boolean = true,
+    val hasChargePortControl: Boolean = true
+)
+
+data class VehicleColorOption(
+    val code: String,
+    val nameTh: String,
+    val swatchHex: Long,
+    val assetPath: String?,
+    val tintHex: Long? = null
+)
+
+data class VehicleBrandProfile(
+    val modelId: String,
+    val brandLine: GacBrandLine,
+    val displayName: String,
+    val shortCode: String,
+    val defaultTrimBadges: List<String>,
+    val batteryCapacityKwh: Double,
+    val defaultAccentPalette: CockpitThemeSwatch,
+    val vehicleHeroAsset: String?,
+    val colorOptions: List<VehicleColorOption>,
+    val supportedFeatures: SupportedVehicleFeatures,
+    val apiKeywords: List<String>
+)
+
+data class OwnerVehicleCustomization(
+    val vin: String = "DEMO_LOCAL",
+    val confirmed: Boolean = false,
+    val modelId: String = "AION_V",
+    val trimBadge: String = "602 Luxury",
+    val colorCode: String = "VOLCANO_ORANGE",
+    val logoStyle: VehicleLogoStyle = VehicleLogoStyle.OFFICIAL_LOCKUP,
+    val themeSwatch: CockpitThemeSwatch = CockpitThemeSwatch.AUTO_MODEL,
+    val carNickname: String = "",
+    val licensePlate: String = "",
+    val plateProvince: String = "กรุงเทพมหานคร",
+    val plateMasked: Boolean = false,
+    val customCarImagePath: String = ""
+)
+
+data class RemoteCommandUiState(
+    val activeCommand: String? = null,
+    val phase: String = "idle", // "idle" | "sending" | "done" | "error"
+    val label: String = ""
+)
+
+object GacVehicleCatalog {
+    val THAI_PROVINCES: List<String> = listOf(
+        "กรุงเทพมหานคร", "นนทบุรี", "ปทุมธานี", "สมุทรปราการ", "สมุทรสาคร", "นครปฐม",
+        "ชลบุรี", "ระยอง", "ฉะเชิงเทรา", "พระนครศรีอยุธยา", "เชียงใหม่", "เชียงราย",
+        "ขอนแก่น", "นครราชสีมา", "อุดรธานี", "อุบลราชธานี", "ภูเก็ต", "สงขลา",
+        "สุราษฎร์ธานี", "ประจวบคีรีขันธ์", "กาญจนบุรี", "ราชบุรี", "เพชรบุรี", "นครสวรรค์",
+        "พิษณุโลก", "ลำปาง", "สระบุรี", "ลพบุรี", "สุพรรณบุรี", "จันทบุรี", "ตรัง", "กระบี่"
+    )
+
+    private val AION_V_COLORS = listOf(
+        VehicleColorOption("VOLCANO_ORANGE", "ส้ม Volcano Orange", 0xFFE04F26, "vehicles/aion-v-orange-34.png"),
+        VehicleColorOption("ICELAND_GREY", "เทา Iceland Grey", 0xFF697B94, "vehicles/aion-v-grey-34.webp"),
+        VehicleColorOption("SAHARA_SAND", "น้ำตาล Sahara Sand", 0xFFB9A793, "vehicles/aion-v-grey-34.webp", 0xFFD0B89E),
+        VehicleColorOption("AURORA_SILVER", "เงิน Aurora Silver", 0xFFC4CCD4, "vehicles/aion-v-grey-34.webp", 0xFFE2E8F0),
+        VehicleColorOption("ALPINE_WHITE", "ขาว Alpine White", 0xFFF1F5F9, "vehicles/aion-v-grey-34.webp", 0xFFF8FAFC),
+        VehicleColorOption("ONYX_BLACK", "ดำ Onyx Black", 0xFF1E242B, "vehicles/aion-v-grey-34.webp", 0xFF334155)
+    )
+
+    private val Y_PLUS_COLORS = listOf(
+        VehicleColorOption("GLACIER_WHITE", "ขาว Glacier White", 0xFFF1F5F9, "vehicles/aion-y-plus-34.png"),
+        VehicleColorOption("SPEED_SILVER", "เงิน Speed Silver", 0xFF94A3B8, "vehicles/aion-y-plus-34.png", 0xFFCBD5E1),
+        VehicleColorOption("LUCID_BLUE", "ฟ้า Lucid Blue", 0xFF38BDF8, "vehicles/aion-y-plus-34.png", 0xFF7DD3FC),
+        VehicleColorOption("NIGHT_SHADOW", "ดำ Night Shadow", 0xFF1E242B, "vehicles/aion-y-plus-34.png", 0xFF475569)
+    )
+
+    private val UT_COLORS = listOf(
+        VehicleColorOption("MINT_GREEN", "เขียว Mint Green", 0xFF34D399, "vehicles/aion-ut-34.png"),
+        VehicleColorOption("CREAM_WHITE", "ขาว Cream White", 0xFFF8FAFC, "vehicles/aion-ut-34.png", 0xFFF1F5F9),
+        VehicleColorOption("SILVER_GREY", "เงิน Silver Grey", 0xFF94A3B8, "vehicles/aion-ut-34.png", 0xFFCBD5E1),
+        VehicleColorOption("OBSIDIAN_BLACK", "ดำ Obsidian", 0xFF1E293B, "vehicles/aion-ut-34.png", 0xFF334155)
+    )
+
+    private val ES_COLORS = listOf(
+        VehicleColorOption("PEARL_WHITE", "ขาว Pearl White", 0xFFF1F5F9, null, 0xFFE2E8F0),
+        VehicleColorOption("TITANIUM_GREY", "เทา Titanium Grey", 0xFF64748B, null, 0xFF64748B),
+        VehicleColorOption("OBSIDIAN_BLACK", "ดำ Obsidian Black", 0xFF18181B, null, 0xFF27272A),
+        VehicleColorOption("DEEP_BLUE", "น้ำเงิน Deep Blue", 0xFF1D4ED8, null, 0xFF2563EB)
+    )
+
+    private val HT_COLORS = listOf(
+        VehicleColorOption("MOONSTONE_GREY", "เทา Moonstone Grey", 0xFF94A3B8, "vehicles/hyptec-ht-34.png"),
+        VehicleColorOption("CHAMPAGNE_GOLD", "ทอง Champagne Gold", 0xFFD4AF37, "vehicles/hyptec-ht-34.png", 0xFFE2C978),
+        VehicleColorOption("STARLIGHT_WHITE", "ขาว Starlight White", 0xFFF8FAFC, "vehicles/hyptec-ht-34.png", 0xFFF8FAFC),
+        VehicleColorOption("CARBON_BLACK", "ดำ Carbon Black", 0xFF18181B, "vehicles/hyptec-ht-34.png", 0xFF334155)
+    )
+
+    private val SSR_COLORS = listOf(
+        VehicleColorOption("FLAME_ORANGE", "ส้ม Flame Orange", 0xFFEA580C, null, 0xFFEA580C),
+        VehicleColorOption("STEALTH_BLACK", "ดำ Stealth Black", 0xFF18181B, null, 0xFF27272A),
+        VehicleColorOption("CRYSTAL_WHITE", "ขาว Crystal White", 0xFFF1F5F9, null, 0xFFE2E8F0),
+        VehicleColorOption("TITANIUM_SILVER", "เงิน Titanium Silver", 0xFF94A3B8, null, 0xFF94A3B8)
+    )
+
+    private val M8_COLORS = listOf(
+        VehicleColorOption("ONYX_BLACK", "ดำ Onyx Black", 0xFF18181B, null, 0xFF27272A),
+        VehicleColorOption("IVORY_WHITE", "ขาว Ivory White", 0xFFF5F5F4, null, 0xFFE7E5E4),
+        VehicleColorOption("CHAMPAGNE_BRONZE", "ทอง Champagne", 0xFFB8965A, null, 0xFFD4AF37),
+        VehicleColorOption("SLATE_GREY", "เทา Slate Grey", 0xFF64748B, null, 0xFF64748B)
+    )
+
+    val MODELS: List<VehicleBrandProfile> = listOf(
+        VehicleBrandProfile(
+            modelId = "AION_V",
+            brandLine = GacBrandLine.AION,
+            displayName = "AION V",
+            shortCode = "V",
+            defaultTrimBadges = listOf("602 Luxury", "500 Premium"),
+            batteryCapacityKwh = 75.3,
+            defaultAccentPalette = CockpitThemeSwatch.SUNSET_ORANGE,
+            vehicleHeroAsset = "vehicles/aion-v-orange-34.png",
+            colorOptions = AION_V_COLORS,
+            supportedFeatures = SupportedVehicleFeatures(
+                hasRemoteLock = true,
+                hasClimateControl = true,
+                hasTailgateControl = true,
+                hasSmartFridge = true,
+                hasGullwingDoors = false,
+                hasSlidingDoors = false,
+                hasTpms = true,
+                hasChargePortControl = true
+            ),
+            apiKeywords = listOf("aion v", "v 602", "602 luxury", "500 premium", "ay5", "aionv")
+        ),
+        VehicleBrandProfile(
+            modelId = "AION_Y_PLUS",
+            brandLine = GacBrandLine.AION,
+            displayName = "AION Y Plus",
+            shortCode = "Y PLUS",
+            defaultTrimBadges = listOf("490 Premium", "490 Elite", "410 Premium"),
+            batteryCapacityKwh = 63.2,
+            defaultAccentPalette = CockpitThemeSwatch.AION_CYAN,
+            vehicleHeroAsset = "vehicles/aion-y-plus-34.png",
+            colorOptions = Y_PLUS_COLORS,
+            supportedFeatures = SupportedVehicleFeatures(
+                hasRemoteLock = true,
+                hasClimateControl = true,
+                hasTailgateControl = true,
+                hasSmartFridge = false,
+                hasGullwingDoors = false,
+                hasSlidingDoors = false,
+                hasTpms = true,
+                hasChargePortControl = true
+            ),
+            apiKeywords = listOf("aion y", "y plus", "ay2", "490 elite", "490 premium", "410")
+        ),
+        VehicleBrandProfile(
+            modelId = "AION_UT",
+            brandLine = GacBrandLine.AION,
+            displayName = "AION UT",
+            shortCode = "UT",
+            defaultTrimBadges = listOf("500 Ultra", "420 Standard"),
+            batteryCapacityKwh = 60.0,
+            defaultAccentPalette = CockpitThemeSwatch.EMERALD_MINT,
+            vehicleHeroAsset = "vehicles/aion-ut-34.png",
+            colorOptions = UT_COLORS,
+            supportedFeatures = SupportedVehicleFeatures(
+                hasRemoteLock = true,
+                hasClimateControl = true,
+                hasTailgateControl = false,
+                hasSmartFridge = false,
+                hasGullwingDoors = false,
+                hasSlidingDoors = false,
+                hasTpms = true,
+                hasChargePortControl = true
+            ),
+            apiKeywords = listOf("aion ut", "ut ")
+        ),
+        VehicleBrandProfile(
+            modelId = "AION_ES",
+            brandLine = GacBrandLine.AION,
+            displayName = "AION ES",
+            shortCode = "ES",
+            defaultTrimBadges = listOf("442 Sedan", "Executive"),
+            batteryCapacityKwh = 55.2,
+            defaultAccentPalette = CockpitThemeSwatch.TITANIUM_SLATE,
+            vehicleHeroAsset = null,
+            colorOptions = ES_COLORS,
+            supportedFeatures = SupportedVehicleFeatures(
+                hasRemoteLock = true,
+                hasClimateControl = true,
+                hasTailgateControl = true,
+                hasSmartFridge = false,
+                hasGullwingDoors = false,
+                hasSlidingDoors = false,
+                hasTpms = true,
+                hasChargePortControl = true
+            ),
+            apiKeywords = listOf("aion es", "es 442", "es")
+        ),
+        VehicleBrandProfile(
+            modelId = "HYPTEC_HT",
+            brandLine = GacBrandLine.HYPTEC,
+            displayName = "HYPTEC HT",
+            shortCode = "HT",
+            defaultTrimBadges = listOf("620 Gullwing", "620 Luxury"),
+            batteryCapacityKwh = 83.3,
+            defaultAccentPalette = CockpitThemeSwatch.HYPTEC_CHAMPAGNE,
+            vehicleHeroAsset = "vehicles/hyptec-ht-34.png",
+            colorOptions = HT_COLORS,
+            supportedFeatures = SupportedVehicleFeatures(
+                hasRemoteLock = true,
+                hasClimateControl = true,
+                hasTailgateControl = true,
+                hasSmartFridge = false,
+                hasGullwingDoors = true,
+                hasSlidingDoors = false,
+                hasTpms = true,
+                hasChargePortControl = true
+            ),
+            apiKeywords = listOf("hyptec ht", "hyper ht", "ah8", "gullwing", "ht 620")
+        ),
+        VehicleBrandProfile(
+            modelId = "HYPTEC_SSR",
+            brandLine = GacBrandLine.HYPTEC,
+            displayName = "HYPTEC SSR",
+            shortCode = "SSR",
+            defaultTrimBadges = listOf("Ultimate Track", "Sprint"),
+            batteryCapacityKwh = 74.7,
+            defaultAccentPalette = CockpitThemeSwatch.SUNSET_ORANGE,
+            vehicleHeroAsset = null,
+            colorOptions = SSR_COLORS,
+            supportedFeatures = SupportedVehicleFeatures(
+                hasRemoteLock = true,
+                hasClimateControl = true,
+                hasTailgateControl = false,
+                hasSmartFridge = false,
+                hasGullwingDoors = true,
+                hasSlidingDoors = false,
+                hasTpms = true,
+                hasChargePortControl = true
+            ),
+            apiKeywords = listOf("hyptec ssr", "hyper ssr", "ssr")
+        ),
+        VehicleBrandProfile(
+            modelId = "GAC_M8",
+            brandLine = GacBrandLine.GAC,
+            displayName = "GAC M8",
+            shortCode = "M8",
+            defaultTrimBadges = listOf("PHEV Master", "GX Lounge"),
+            batteryCapacityKwh = 25.6,
+            defaultAccentPalette = CockpitThemeSwatch.HYPTEC_CHAMPAGNE,
+            vehicleHeroAsset = null,
+            colorOptions = M8_COLORS,
+            supportedFeatures = SupportedVehicleFeatures(
+                hasRemoteLock = true,
+                hasClimateControl = true,
+                hasTailgateControl = true,
+                hasSmartFridge = false,
+                hasGullwingDoors = false,
+                hasSlidingDoors = true,
+                hasTpms = true,
+                hasChargePortControl = true
+            ),
+            apiKeywords = listOf("gac m8", "trumpchi m8", "m8 phev", "m8")
+        )
+    )
+
+    fun byId(modelId: String?): VehicleBrandProfile =
+        MODELS.firstOrNull { it.modelId.equals(modelId, ignoreCase = true) } ?: MODELS.first()
+
+    fun resolveColor(profile: VehicleBrandProfile, colorCode: String?): VehicleColorOption =
+        profile.colorOptions.firstOrNull { it.code.equals(colorCode, ignoreCase = true) }
+            ?: profile.colorOptions.first()
+
+    fun matchProfileFromApi(rawModel: String?, rangeKm: Int = 0): Pair<VehicleBrandProfile, String> {
+        val norm = rawModel.orEmpty().trim().lowercase(java.util.Locale.US)
+        if (norm.contains("ssr")) return byId("HYPTEC_SSR") to byId("HYPTEC_SSR").defaultTrimBadges.first()
+        if (norm.contains("hyptec") || norm.contains("hyper")) {
+            val p = byId("HYPTEC_HT")
+            val trim = if (norm.contains("gullwing")) "620 Gullwing" else "620 Luxury"
+            return p to trim
+        }
+        if (norm.contains("m8")) return byId("GAC_M8") to byId("GAC_M8").defaultTrimBadges.first()
+        if (norm.contains("y plus") || norm.contains("aion y") || norm == "ay2") {
+            val p = byId("AION_Y_PLUS")
+            val trim = when {
+                norm.contains("elite") -> "490 Elite"
+                norm.contains("410") -> "410 Premium"
+                else -> "490 Premium"
+            }
+            return p to trim
+        }
+        if (norm.contains("aion ut") || norm == "ut") {
+            val p = byId("AION_UT")
+            val trim = if (norm.contains("420") || norm.contains("standard")) "420 Standard" else "500 Ultra"
+            return p to trim
+        }
+        if (norm.contains("aion es") || norm == "es") {
+            val p = byId("AION_ES")
+            val trim = if (norm.contains("exec")) "Executive" else "442 Sedan"
+            return p to trim
+        }
+        val aionV = byId("AION_V")
+        val trim = when {
+            norm.contains("500") || (rangeKm in 100..515) -> "500 Premium"
+            else -> "602 Luxury"
+        }
+        return aionV to trim
+    }
+
+    fun matchColorFromApi(profile: VehicleBrandProfile, rawColor: String?): String {
+        val norm = rawColor.orEmpty().trim().lowercase(java.util.Locale.US)
+        if (norm.isBlank()) return profile.colorOptions.first().code
+        return profile.colorOptions.firstOrNull { opt ->
+            val name = opt.nameTh.lowercase(java.util.Locale.US)
+            opt.code.lowercase(java.util.Locale.US).contains(norm) ||
+                name.contains(norm) ||
+                (norm.contains("orange") || norm.contains("ส้ม")) && opt.code.contains("ORANGE") ||
+                (norm.contains("grey") || norm.contains("gray") || norm.contains("เทา")) && opt.code.contains("GREY") ||
+                (norm.contains("white") || norm.contains("ขาว")) && opt.code.contains("WHITE") ||
+                (norm.contains("black") || norm.contains("ดำ")) && opt.code.contains("BLACK") ||
+                (norm.contains("silver") || norm.contains("เงิน")) && opt.code.contains("SILVER") ||
+                (norm.contains("sand") || norm.contains("gold") || norm.contains("ทราย") || norm.contains("ทอง")) &&
+                (opt.code.contains("SAND") || opt.code.contains("CHAMPAGNE") || opt.code.contains("GOLD")) ||
+                (norm.contains("blue") || norm.contains("ฟ้า") || norm.contains("น้ำเงิน")) && opt.code.contains("BLUE") ||
+                (norm.contains("green") || norm.contains("mint") || norm.contains("เขียว")) && opt.code.contains("GREEN")
+        }?.code ?: profile.colorOptions.first().code
+    }
 }

@@ -1,5 +1,14 @@
 import { GacCloudClient } from './gac-client.js';
-import { AION_V_COLORS, GAC_THAILAND_MODELS } from './vehicle-catalog.js';
+import {
+  AION_V_COLORS,
+  GAC_THAILAND_MODELS,
+  THAI_PROVINCES,
+  M3_THEME_SWATCHES,
+  renderGacModelLogoSvg,
+  renderModelSilhouetteSvg,
+  matchGacModelFromApi,
+  matchGacColorFromApi,
+} from './vehicle-catalog.js';
 import {
   AndroidBoxBridge,
   AI_BOX_PERMISSION_STEPS,
@@ -2341,6 +2350,9 @@ document.getElementById('btn-verify-otp').addEventListener('click', async () => 
       `✅ ${res.message || 'ล็อกอินสำเร็จ!'} (WI-09 ผ่านแล้ว)` +
       (openedGacFromWi ? " — กด '← กลับหน้าคู่มือ Step WI' เพื่อเสร็จสิ้น" : '');
     showToast('เชื่อมต่อ GAC International และซิงค์รถสำเร็จแล้ว');
+    if (typeof window.__openVehiclePersonalizeIfUnconfirmed === 'function') {
+      window.__openVehiclePersonalizeIfUnconfirmed();
+    }
   } else {
     loginResBox.classList.remove('hidden');
     loginResBox.classList.add('error');
@@ -2370,6 +2382,9 @@ document.getElementById('btn-gac-demo-otp')?.addEventListener('click', async () 
     `✅ ${res.message} • ผ่านขั้นตอน WI-09 แล้ว!` +
     (openedGacFromWi ? " (กด '← กลับหน้าคู่มือ Step WI' ด้านบนเพื่อตรวจสอบ)" : '');
   showToast('ทดสอบล็อกอินจำลองสำเร็จ (WI-09 ผ่านแล้ว)');
+  if (typeof window.__openVehiclePersonalizeIfUnconfirmed === 'function') {
+    window.__openVehiclePersonalizeIfUnconfirmed();
+  }
 });
 
 document.getElementById('btn-gac-logout').addEventListener('click', async () => {
@@ -3833,4 +3848,485 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
     syncTariffModalUI();
     showToast(`ตั้งเรทค่าไฟกำหนดเอง: ${val.toFixed(2)} บาท/kWh`);
   });
+})();
+
+// ==================== v2.11.0 UNIVERSAL GAC, M3 THEME SWATCHES, SHOWROOM STAGE & SETTINGS HUB ====================
+(function initUniversalGacAndM3Engine() {
+  const PROFILES_KEY = 'aion_v_owner_profiles_v1';
+  const BRIGHTNESS_KEY = 'aion_v_brightness_mode';
+
+  const MODEL_LIST = [
+    { id: 'AION_V_602', baseName: 'AION V', defaultTrim: '602 Luxury', trims: ['602 Luxury', '500 Premium'], defaultSwatch: 'sunset_orange' },
+    { id: 'AION_Y_PLUS', baseName: 'AION Y Plus', defaultTrim: '490 Premium', trims: ['490 Premium', '490 Elite', '410 Premium'], defaultSwatch: 'aion_cyan' },
+    { id: 'AION_UT', baseName: 'AION UT', defaultTrim: '500 Ultra', trims: ['500 Ultra', '420 Standard'], defaultSwatch: 'emerald_mint' },
+    { id: 'AION_ES', baseName: 'AION ES', defaultTrim: '442 Sedan', trims: ['442 Sedan', 'Executive'], defaultSwatch: 'titanium_slate' },
+    { id: 'HYPTEC_HT', baseName: 'HYPTEC HT', defaultTrim: '620 Gullwing', trims: ['620 Gullwing', '620 Luxury'], defaultSwatch: 'hyptec_champagne' },
+    { id: 'HYPTEC_SSR', baseName: 'HYPTEC SSR', defaultTrim: 'Ultimate Track', trims: ['Ultimate Track', 'Sprint'], defaultSwatch: 'sunset_orange' },
+    { id: 'GAC_M8', baseName: 'GAC M8', defaultTrim: 'PHEV Master', trims: ['PHEV Master', 'GX Lounge'], defaultSwatch: 'hyptec_champagne' },
+  ];
+
+  const loadProfilesMap = () => {
+    try { return JSON.parse(localStorage.getItem(PROFILES_KEY) || '{}') || {}; } catch (_) { return {}; }
+  };
+  let profilesMap = loadProfilesMap();
+  const persistProfilesMap = () => {
+    try { localStorage.setItem(PROFILES_KEY, JSON.stringify(profilesMap)); } catch (_) {}
+  };
+
+  let brightnessMode = (() => {
+    try { return localStorage.getItem(BRIGHTNESS_KEY) || (currentTheme === 'light' ? 'light' : 'dark'); } catch (_) { return 'dark'; }
+  })();
+
+  const evaluateEffectiveTheme = (mode) => {
+    if (mode === 'light') return 'light';
+    if (mode === 'dark') return 'dark';
+    const d = new Date();
+    const mins = d.getHours() * 60 + d.getMinutes();
+    return (mins >= 6 * 60 + 30 && mins <= 18 * 60 + 29) ? 'light' : 'dark';
+  };
+
+  const getActiveVinKey = () => {
+    const v = gac.config?.vin || '';
+    return gac.config?.gacAuthenticated && v ? v : 'DEMO_LOCAL';
+  };
+
+  const getProfileForVin = (vinKey) => {
+    return profilesMap[vinKey] || {
+      vin: vinKey,
+      confirmed: vinKey === 'DEMO_LOCAL',
+      modelId: 'AION_V_602',
+      trimBadge: '602 Luxury',
+      colorCode: 'VOLCANO_ORANGE',
+      logoStyle: 'official_lockup',
+      themeSwatch: 'auto_model',
+      carNickname: '',
+      licensePlate: '',
+      plateProvince: 'กรุงเทพมหานคร',
+      plateMasked: false,
+      customCarDataUrl: '',
+    };
+  };
+
+  let activeProfile = getProfileForVin(getActiveVinKey());
+  let showTopDownView = false;
+  let cmdState = { cmd: null, phase: 'idle' };
+
+  const resolveSwatchId = (swatchId, modelId) => {
+    if (!swatchId || swatchId === 'auto_model') {
+      const m = MODEL_LIST.find((x) => x.id === modelId) || MODEL_LIST[0];
+      return m.defaultSwatch || 'aion_cyan';
+    }
+    return swatchId;
+  };
+
+  const applyThemeAndSwatch = () => {
+    const effTheme = evaluateEffectiveTheme(brightnessMode);
+    applyThemeMode(effTheme);
+    const resolved = resolveSwatchId(activeProfile.themeSwatch, activeProfile.modelId);
+    document.documentElement.setAttribute('data-swatch', resolved);
+    try { localStorage.setItem(BRIGHTNESS_KEY, brightnessMode); } catch (_) {}
+  };
+
+  const renderShowroomMediaHtml = (profile) => {
+    if (profile.customCarDataUrl) {
+      return `<img src="${profile.customCarDataUrl}" alt="${profile.modelId}" class="showroom-hero-img" />`;
+    }
+    const model = GAC_THAILAND_MODELS[profile.modelId] || GAC_THAILAND_MODELS.AION_V_602;
+    if (model.series === 'AION_V') {
+      const cObj = AION_V_COLORS[profile.colorCode] || AION_V_COLORS.VOLCANO_ORANGE;
+      return `<img src="${cObj.img34}" alt="${model.displayName}" class="showroom-hero-img" style="filter:${cObj.cssFilter34 || 'none'}" />`;
+    }
+    if (model.defaultImg34) {
+      return `<img src="${model.defaultImg34}" alt="${model.displayName}" class="showroom-hero-img" />`;
+    }
+    const silColor = profile.modelId === 'HYPTEC_SSR' ? '#EA580C' : profile.modelId === 'GAC_M8' ? '#B8965A' : '#64748B';
+    return renderModelSilhouetteSvg(profile.modelId, silColor);
+  };
+
+  const renderQuickControls = () => {
+    const row = document.getElementById('rhd-quick-controls-row');
+    if (!row) return;
+    const model = GAC_THAILAND_MODELS[activeProfile.modelId] || GAC_THAILAND_MODELS.AION_V_602;
+    const feats = model.supportedFeatures || { hasRemoteLock: true, hasClimateControl: true, hasTailgateControl: true, hasSmartFridge: !!model.hasSmartFridge };
+    const btns = [];
+    if (feats.hasRemoteLock) btns.push({ cmd: 'lock', icon: '🔒', label: 'ล็อกรถ' });
+    if (feats.hasClimateControl) btns.push({ cmd: 'aircon-on', icon: '❄️', label: 'เปิดแอร์' });
+    if (feats.hasTailgateControl) {
+      const lbl = feats.hasGullwingDoors ? 'Gullwing' : feats.hasSlidingDoors ? 'ประตูสไลด์' : 'ฝาท้าย';
+      btns.push({ cmd: 'tailgate-open', icon: '🚗', label: lbl });
+    }
+    if (feats.hasSmartFridge) btns.push({ cmd: 'fridge-on', icon: '🧊', label: 'ตู้เย็น' });
+    row.innerHTML = '';
+    btns.forEach((b) => {
+      const isSending = cmdState.cmd === b.cmd && cmdState.phase === 'sending';
+      const isDone = cmdState.cmd === b.cmd && cmdState.phase === 'done';
+      const el = document.createElement('button');
+      el.type = 'button';
+      el.className = `rhd-ctrl-btn${isDone ? ' done' : ''}`;
+      el.disabled = isSending;
+      el.innerHTML = `<span>${isDone ? '✅' : b.icon}</span><span>${isSending ? 'กำลังส่ง...' : isDone ? 'สำเร็จ' : b.label}</span>`;
+      el.addEventListener('click', async () => {
+        cmdState = { cmd: b.cmd, phase: 'sending' };
+        renderQuickControls();
+        try {
+          if (typeof gac.sendCommand === 'function') await gac.sendCommand(b.cmd);
+          else await new Promise((r) => setTimeout(r, 420));
+          cmdState = { cmd: b.cmd, phase: 'done' };
+        } catch (_) {
+          cmdState = { cmd: null, phase: 'idle' };
+        }
+        renderQuickControls();
+        setTimeout(() => {
+          if (cmdState.cmd === b.cmd) { cmdState = { cmd: null, phase: 'idle' }; renderQuickControls(); }
+        }, 2200);
+      });
+      row.appendChild(el);
+    });
+  };
+
+  const renderCockpitBranding = () => {
+    const logoSlot = document.getElementById('veh-brand-logo-slot');
+    if (logoSlot) {
+      logoSlot.innerHTML = renderGacModelLogoSvg({
+        modelId: activeProfile.modelId,
+        trimBadge: activeProfile.trimBadge,
+        logoStyle: activeProfile.logoStyle,
+      });
+    }
+    const nickPill = document.getElementById('veh-nickname-pill');
+    if (nickPill) {
+      const nick = (activeProfile.carNickname || '').trim();
+      nickPill.textContent = nick;
+      nickPill.classList.toggle('hidden', !nick);
+    }
+    const mediaBox = document.getElementById('showroom-vehicle-media');
+    if (mediaBox) mediaBox.innerHTML = renderShowroomMediaHtml(activeProfile);
+
+    const plateBtn = document.getElementById('thai-plate-badge');
+    const plateNum = document.getElementById('plate-num-text');
+    const plateProv = document.getElementById('plate-prov-text');
+    if (plateBtn && plateNum && plateProv) {
+      const clean = (activeProfile.licensePlate || '').trim();
+      plateBtn.classList.toggle('hidden', !clean);
+      plateNum.textContent = activeProfile.plateMasked ? '••• ••••' : clean;
+      plateProv.textContent = activeProfile.plateProvince || 'กรุงเทพมหานคร';
+    }
+
+    const stageWrap = document.getElementById('showroom-stage-wrap');
+    const bpRow = document.getElementById('blueprint-body-row');
+    const stageTitle = document.getElementById('stage-card-title');
+    if (stageWrap && bpRow && stageTitle) {
+      stageWrap.classList.toggle('hidden', showTopDownView);
+      bpRow.classList.toggle('hidden', !showTopDownView);
+      stageTitle.textContent = showTopDownView ? '🚗 ผังโครงสร้าง & ลมยาง 4 ล้อ' : '✨ โชว์รูมรถ & ลมยาง TPMS';
+    }
+
+    const model = GAC_THAILAND_MODELS[activeProfile.modelId] || GAC_THAILAND_MODELS.AION_V_602;
+    const hasTpms = model.supportedFeatures ? model.supportedFeatures.hasTpms : true;
+    document.getElementById('compact-tpms-strip')?.classList.toggle('hidden', !hasTpms);
+    renderQuickControls();
+    applyThemeAndSwatch();
+  };
+
+  // Sync compact TPMS chip values every second gently without mutating core TPMS logic
+  const syncCompactTpmsValues = () => {
+    ['fl', 'fr', 'rl', 'rr'].forEach((k) => {
+      const src = document.getElementById(`tpms-${k}-val`);
+      const dst = document.getElementById(`ctpms-${k}`);
+      if (src && dst) dst.textContent = src.textContent;
+    });
+  };
+  setInterval(syncCompactTpmsValues, 1500);
+
+  document.getElementById('btn-toggle-showroom-view')?.addEventListener('click', () => {
+    showTopDownView = !showTopDownView;
+    renderCockpitBranding();
+  });
+
+  document.getElementById('compact-tpms-strip')?.addEventListener('click', () => {
+    document.getElementById('btn-tpms-unit')?.click();
+    setTimeout(syncCompactTpmsValues, 80);
+  });
+
+  document.getElementById('thai-plate-badge')?.addEventListener('click', () => {
+    activeProfile = { ...activeProfile, plateMasked: !activeProfile.plateMasked };
+    profilesMap[activeProfile.vin] = activeProfile;
+    persistProfilesMap();
+    renderCockpitBranding();
+  });
+
+  // ==================== SETTINGS HUB MODAL ====================
+  const shModal = document.getElementById('settings-hub-modal');
+  const renderSettingsHub = () => {
+    const logoPrev = document.getElementById('sh-model-logo-preview');
+    if (logoPrev) {
+      logoPrev.innerHTML = renderGacModelLogoSvg({
+        modelId: activeProfile.modelId,
+        trimBadge: activeProfile.trimBadge,
+        logoStyle: activeProfile.logoStyle,
+      });
+    }
+    const summary = document.getElementById('sh-vehicle-summary');
+    if (summary) {
+      const parts = [];
+      if (activeProfile.carNickname) parts.push(`“${activeProfile.carNickname}”`);
+      parts.push(`VIN ${String(activeProfile.vin).slice(-6)}`);
+      if (activeProfile.licensePlate) parts.push(activeProfile.plateMasked ? '••• ••••' : activeProfile.licensePlate);
+      summary.textContent = parts.join(' · ');
+    }
+    document.querySelectorAll('#sh-brightness-group [data-brightness]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.brightness === brightnessMode);
+    });
+    const swWrap = document.getElementById('sh-swatch-picker');
+    if (swWrap) {
+      swWrap.innerHTML = '';
+      M3_THEME_SWATCHES.forEach((sw) => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `swatch-chip-btn${activeProfile.themeSwatch === sw.id ? ' active' : ''}`;
+        const dotColor = currentTheme === 'light' ? sw.light : sw.dark;
+        btn.innerHTML = `<span class="swatch-dot" style="background:${dotColor}"></span><span>${sw.labelTh}</span>`;
+        btn.addEventListener('click', () => {
+          activeProfile = { ...activeProfile, themeSwatch: sw.id };
+          profilesMap[activeProfile.vin] = activeProfile;
+          persistProfilesMap();
+          renderCockpitBranding();
+          renderSettingsHub();
+        });
+        swWrap.appendChild(btn);
+      });
+    }
+    const gacLbl = document.getElementById('gac-mode-label')?.textContent || 'GAC (Demo)';
+    const netLbl = document.getElementById('net-hud-name')?.textContent || 'Online';
+    const updLbl = document.getElementById('app-version-tag')?.textContent || 'v2.11.0';
+    const wiLbl = document.getElementById('perm-pill-text')?.textContent || 'WI 0/9';
+    const gSub = document.getElementById('sh-gac-sub'); if (gSub) gSub.textContent = gacLbl;
+    const nSub = document.getElementById('sh-net-sub'); if (nSub) nSub.textContent = netLbl;
+    const uSub = document.getElementById('sh-updater-sub'); if (uSub) uSub.textContent = updLbl;
+    const wSub = document.getElementById('sh-wizard-sub'); if (wSub) wSub.textContent = wiLbl;
+  };
+
+  document.getElementById('btn-settings-hub')?.addEventListener('click', () => {
+    renderSettingsHub();
+    shModal?.classList.remove('hidden');
+  });
+  document.getElementById('btn-close-settings-hub')?.addEventListener('click', () => shModal?.classList.add('hidden'));
+  document.querySelectorAll('#sh-brightness-group [data-brightness]').forEach((b) => {
+    b.addEventListener('click', () => {
+      brightnessMode = b.dataset.brightness;
+      applyThemeAndSwatch();
+      renderSettingsHub();
+    });
+  });
+
+  const wireJump = (tileId, targetBtnId) => {
+    document.getElementById(tileId)?.addEventListener('click', () => {
+      shModal?.classList.add('hidden');
+      document.getElementById(targetBtnId)?.click();
+    });
+  };
+  wireJump('sh-tile-gac', 'btn-gac-settings');
+  wireJump('sh-tile-net', 'btn-network-menu');
+  wireJump('sh-tile-tariff', 'btn-trip-a-tariff');
+  wireJump('sh-tile-updater', 'btn-app-updater');
+  wireJump('sh-tile-wizard', 'btn-permissions-menu');
+  wireJump('sh-tile-tools', 'btn-system-tools');
+
+  // ==================== POST-LOGIN VEHICLE CONFIRMATION & PERSONALIZATION MODAL ====================
+  const vpModal = document.getElementById('vehicle-personalize-modal');
+  let vpDraft = { ...activeProfile };
+
+  const provinceSelect = document.getElementById('vp-select-province');
+  if (provinceSelect && provinceSelect.options.length === 0) {
+    THAI_PROVINCES.forEach((prov) => {
+      const opt = document.createElement('option');
+      opt.value = prov;
+      opt.textContent = prov;
+      provinceSelect.appendChild(opt);
+    });
+  }
+
+  const renderVpPreview = () => {
+    const logoBox = document.getElementById('vp-preview-logo');
+    if (logoBox) {
+      logoBox.innerHTML = renderGacModelLogoSvg({
+        modelId: vpDraft.modelId,
+        trimBadge: vpDraft.trimBadge,
+        logoStyle: vpDraft.logoStyle,
+      });
+    }
+    const nickBox = document.getElementById('vp-preview-nick');
+    if (nickBox) nickBox.textContent = vpDraft.carNickname ? `“${vpDraft.carNickname}”` : '';
+    const mediaBox = document.getElementById('vp-preview-media');
+    if (mediaBox) mediaBox.innerHTML = renderShowroomMediaHtml(vpDraft);
+    const plateBtn = document.getElementById('vp-preview-plate');
+    if (plateBtn) {
+      const clean = (vpDraft.licensePlate || '').trim();
+      plateBtn.classList.toggle('hidden', !clean);
+      plateBtn.innerHTML = `<span>${vpDraft.plateMasked ? '••• ••••' : clean}</span><span>·</span><small>${vpDraft.plateProvince || 'กรุงเทพมหานคร'}</small>`;
+    }
+    const swObj = M3_THEME_SWATCHES.find((s) => s.id === vpDraft.themeSwatch) || M3_THEME_SWATCHES[0];
+    const swLbl = document.getElementById('vp-preview-swatch-label');
+    if (swLbl) swLbl.textContent = `ธีมที่เลือก: ${swObj.labelTh}`;
+    const card = document.getElementById('vp-live-preview-card');
+    if (card) card.setAttribute('data-swatch', resolveSwatchId(vpDraft.themeSwatch, vpDraft.modelId));
+    document.getElementById('vp-btn-clear-img')?.classList.toggle('hidden', !vpDraft.customCarDataUrl);
+  };
+
+  const renderVpForm = () => {
+    const modelWrap = document.getElementById('vp-model-chips');
+    if (modelWrap) {
+      modelWrap.innerHTML = '';
+      MODEL_LIST.forEach((m) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `swatch-chip-btn${vpDraft.modelId === m.id ? ' active' : ''}`;
+        b.textContent = m.baseName;
+        b.addEventListener('click', () => {
+          vpDraft.modelId = m.id;
+          vpDraft.trimBadge = m.defaultTrim;
+          const trimInput = document.getElementById('vp-input-trim');
+          if (trimInput) trimInput.value = m.defaultTrim;
+          renderVpForm();
+          renderVpPreview();
+        });
+        modelWrap.appendChild(b);
+      });
+    }
+
+    const activeModelMeta = MODEL_LIST.find((x) => x.id === vpDraft.modelId) || MODEL_LIST[0];
+    const trimWrap = document.getElementById('vp-trim-chips');
+    if (trimWrap) {
+      trimWrap.innerHTML = '';
+      activeModelMeta.trims.forEach((tr) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `swatch-chip-btn${vpDraft.trimBadge === tr ? ' active' : ''}`;
+        b.textContent = tr;
+        b.addEventListener('click', () => {
+          vpDraft.trimBadge = tr;
+          const trimInput = document.getElementById('vp-input-trim');
+          if (trimInput) trimInput.value = tr;
+          renderVpForm();
+          renderVpPreview();
+        });
+        trimWrap.appendChild(b);
+      });
+    }
+
+    const colorWrap = document.getElementById('vp-color-chips');
+    if (colorWrap) {
+      colorWrap.innerHTML = '';
+      Object.values(AION_V_COLORS).forEach((c) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `swatch-chip-btn${vpDraft.colorCode === c.code && !vpDraft.customCarDataUrl ? ' active' : ''}`;
+        b.innerHTML = `<span class="swatch-dot" style="background:${c.swatch}"></span><span>${c.nameTh.replace(/^สี/, '')}</span>`;
+        b.addEventListener('click', () => {
+          vpDraft.colorCode = c.code;
+          vpDraft.customCarDataUrl = '';
+          renderVpForm();
+          renderVpPreview();
+        });
+        colorWrap.appendChild(b);
+      });
+    }
+
+    document.querySelectorAll('#vp-logo-style-chips [data-logo-style]').forEach((b) => {
+      b.classList.toggle('active', b.dataset.logoStyle === vpDraft.logoStyle);
+    });
+
+    const swWrap = document.getElementById('vp-swatch-chips');
+    if (swWrap) {
+      swWrap.innerHTML = '';
+      M3_THEME_SWATCHES.forEach((sw) => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = `swatch-chip-btn${vpDraft.themeSwatch === sw.id ? ' active' : ''}`;
+        b.innerHTML = `<span class="swatch-dot" style="background:${currentTheme === 'light' ? sw.light : sw.dark}"></span><span>${sw.labelTh}</span>`;
+        b.addEventListener('click', () => {
+          vpDraft.themeSwatch = sw.id;
+          renderVpForm();
+          renderVpPreview();
+        });
+        swWrap.appendChild(b);
+      });
+    }
+  };
+
+  const openVehiclePersonalizeModal = (prefillFromGac = false) => {
+    const vinKey = getActiveVinKey();
+    vpDraft = { ...getProfileForVin(vinKey), vin: vinKey };
+    if (prefillFromGac && !vpDraft.confirmed && Array.isArray(gac.config?.vehicles) && gac.config.vehicles.length > 0) {
+      const matchedVeh = gac.config.vehicles.find((v) => v.vin === vinKey) || gac.config.vehicles[0];
+      const m = matchGacModelFromApi(matchedVeh.model || matchedVeh.modelName || '');
+      if (m) {
+        vpDraft.modelId = m.id;
+        vpDraft.trimBadge = (m.defaultTrimBadges && m.defaultTrimBadges[0]) || vpDraft.trimBadge;
+      }
+      const cCode = matchGacColorFromApi(matchedVeh.color || '');
+      if (cCode) vpDraft.colorCode = cCode;
+      if (matchedVeh.plate) vpDraft.licensePlate = matchedVeh.plate;
+    }
+    const trimInput = document.getElementById('vp-input-trim'); if (trimInput) trimInput.value = vpDraft.trimBadge || '';
+    const nickInput = document.getElementById('vp-input-nickname'); if (nickInput) nickInput.value = vpDraft.carNickname || '';
+    const plateInput = document.getElementById('vp-input-plate'); if (plateInput) plateInput.value = vpDraft.licensePlate || '';
+    if (provinceSelect) provinceSelect.value = vpDraft.plateProvince || 'กรุงเทพมหานคร';
+    const titleEl = document.getElementById('vp-modal-title');
+    if (titleEl) titleEl.textContent = vpDraft.confirmed ? 'ปรับแต่งข้อมูลรถ โลโก้ & ทะเบียน' : 'ยืนยันข้อมูลรถ GAC ของคุณ';
+    renderVpForm();
+    renderVpPreview();
+    vpModal?.classList.remove('hidden');
+  };
+
+  window.__openVehiclePersonalizeIfUnconfirmed = () => {
+    const vinKey = getActiveVinKey();
+    const prof = getProfileForVin(vinKey);
+    if (!prof.confirmed) openVehiclePersonalizeModal(true);
+  };
+
+  document.getElementById('btn-open-personalize-from-hub')?.addEventListener('click', () => {
+    shModal?.classList.add('hidden');
+    openVehiclePersonalizeModal(false);
+  });
+  document.getElementById('btn-close-vp-modal')?.addEventListener('click', () => vpModal?.classList.add('hidden'));
+  document.getElementById('vp-btn-cancel')?.addEventListener('click', () => vpModal?.classList.add('hidden'));
+  document.getElementById('vp-preview-plate')?.addEventListener('click', () => {
+    vpDraft.plateMasked = !vpDraft.plateMasked;
+    renderVpPreview();
+  });
+  document.getElementById('vp-input-trim')?.addEventListener('input', (e) => { vpDraft.trimBadge = e.target.value; renderVpPreview(); });
+  document.getElementById('vp-input-nickname')?.addEventListener('input', (e) => { vpDraft.carNickname = e.target.value; renderVpPreview(); });
+  document.getElementById('vp-input-plate')?.addEventListener('input', (e) => { vpDraft.licensePlate = e.target.value; renderVpPreview(); });
+  provinceSelect?.addEventListener('change', (e) => { vpDraft.plateProvince = e.target.value; renderVpPreview(); });
+  document.querySelectorAll('#vp-logo-style-chips [data-logo-style]').forEach((b) => {
+    b.addEventListener('click', () => { vpDraft.logoStyle = b.dataset.logoStyle; renderVpForm(); renderVpPreview(); });
+  });
+  document.getElementById('vp-input-custom-img')?.addEventListener('change', (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => { vpDraft.customCarDataUrl = String(reader.result || ''); renderVpForm(); renderVpPreview(); };
+    reader.readAsDataURL(file);
+  });
+  document.getElementById('vp-btn-clear-img')?.addEventListener('click', () => {
+    vpDraft.customCarDataUrl = '';
+    renderVpForm();
+    renderVpPreview();
+  });
+  document.getElementById('vp-btn-save')?.addEventListener('click', () => {
+    activeProfile = { ...vpDraft, confirmed: true, vin: getActiveVinKey() };
+    profilesMap[activeProfile.vin] = activeProfile;
+    persistProfilesMap();
+    renderCockpitBranding();
+    vpModal?.classList.add('hidden');
+    showToast(`บันทึกข้อมูลรถ ${activeProfile.trimBadge || ''} เรียบร้อยแล้ว`);
+  });
+
+  // Periodic Auto time-based Light/Dark check
+  setInterval(() => {
+    if (brightnessMode === 'auto') applyThemeAndSwatch();
+  }, 60000);
+
+  renderCockpitBranding();
 })();

@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.11.0] - 2026-12-29
+
+### Added & Changed (Universal GAC Multi-Model, M3 + Pure Minimal Theme Engine, Showroom Stage & Decluttered RHD HMI)
+- **Phase 1 — Universal GAC Model Profile, Dynamic Logos & Post-Login Confirmation (`CockpitModels.kt`, `GacBrandLogos.kt`, `CockpitViewModel.kt`, `CockpitDialogs.kt`, `web/js/vehicle-catalog.js`)**:
+  - รองรับรถ GAC ในไทย 7 รุ่น: **AION V**, **AION Y Plus**, **AION UT**, **AION ES**, **HYPTEC HT**, **HYPTEC SSR**, **GAC M8** พร้อม `defaultTrimBadges` (แก้ข้อความเองได้), ความจุแบตเตอรี่ต่อรุ่น, สีตัวรถ, `supportedFeatures` และ Vector Silhouettes สำหรับรุ่นที่ไม่มี PNG
+  - เพิ่ม `OwnerVehicleCustomization` ผูกตาม `VIN` (`carNickname`, `licensePlate`, `plateProvince`, `plateMasked` แตะที่ตัวป้ายเพื่อซ่อน/แสดงเลข `••• ••••`, เลือกรูปรถเองจากเครื่อง)
+  - เพิ่ม **Dynamic Brand Wordmark / Emblem** (`GacDynamicModelLogo` / `renderGacModelLogoSvg`) และ **Post-Login Vehicle Confirmation Modal** ที่เปิดอัตโนมัติหลังล็อกอิน GAC Cloud หรือสลับไป `VIN` ที่ยังไม่ยืนยัน พร้อม Live Showroom Preview Card
+- **Phase 2 — Material 3 Theme Engine (`PURE_MINIMAL`) & Adaptive `VehicleShowroomStage` (`CockpitTheme.kt`, `VehicleShowroomStage.kt`, `MainActivity.kt`, `VehicleSplitActivity.kt`)**:
+  - รองรับโหมดแสง **Dark / Light / Auto (06:30–18:29 น.)** และ **8 Swatches**: `AUTO_MODEL`, **`PURE_MINIMAL` (Monochrome Zen: `#09090B`/`#FAFAFA`, ไร้แสงนีออนและวงแหวนเรืองแสง)**, `AION_CYAN`, `SUNSET_ORANGE`, `HYPTEC_CHAMPAGNE`, `EMERALD_MINT`, `TITANIUM_SLATE`, `NEBULA_PURPLE` พร้อม `animateColorAsState`
+  - สร้าง `VehicleShowroomStage` แบบ GPU-friendly Canvas/Gradients: **Daylight Studio** (Light), **Night Cyber-Lounge** (Dark), และ **Architectural Matte Zen Stage** (`PURE_MINIMAL`)
+- **Phase 3 — Decluttered Cockpit & EV Visual Hierarchy (`CockpitScreen.kt`, `RightVehicleColumn.kt`, `CockpitDialogs.kt`)**:
+  - ลดความรกของ Top Bar (ล็อก RHD Thailand อย่างเดียว ไม่มีปุ่มสลับ LHD/RHD) รวบการตั้งค่ารองทั้งหมดเข้าสู่ **`SettingsHubDialog` (`⚙️ ตั้งค่า`)** จุดเดียว
+  - ยกระดับ **Battery SoC (%)** และ **Remaining Range (กม.)** เป็น Hero Typography พร้อมปุ่มควบคุมหลักขนาดใหญ่ที่กรองตาม `supportedFeatures` และมีสถานะ inline (`กำลังส่ง...` → `สำเร็จ`)
+- **Phase 4 — Split-Screen Sync, Quiet Status & Web Companion Parity (`GacVehicleSplitScreen.kt`, `web/index.html`, `web/css/cockpit.css`, `web/js/app.js`)**:
+  - ซิงค์โลโก้ไดนามิก, ชื่อเล่นรถ, ฉาก `VehicleShowroomStage`, ป้ายทะเบียนแตะซ่อนเลข, `PURE_MINIMAL` Zen Mode และสถานะเน็ตแบบเงียบ (`Online` / `อัปเดต X นาทีที่แล้ว`) ทั้งบน Android Split-Screen และ Web Companion (`web/`)
+
+---
+
 ## [2.10.0] - 2026-12-28
 
 ### Fixed & Added (Split-Screen Zero-Clip Rebalance + Trip A/B Cost Estimator 2569)

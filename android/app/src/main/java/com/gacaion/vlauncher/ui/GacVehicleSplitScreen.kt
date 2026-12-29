@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -24,28 +23,28 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gacaion.vlauncher.CockpitController
-import com.gacaion.vlauncher.R
 import com.gacaion.vlauncher.model.ActiveDialog
 import com.gacaion.vlauncher.model.ElectricityTariffState
+import com.gacaion.vlauncher.model.GacVehicleCatalog
+import com.gacaion.vlauncher.model.OwnerVehicleCustomization
 import com.gacaion.vlauncher.model.TireData
 import com.gacaion.vlauncher.model.TripSlot
+import com.gacaion.vlauncher.model.VehicleBrandProfile
 import com.gacaion.vlauncher.model.VehicleState
 import java.util.Locale
 import kotlin.math.cos
@@ -69,6 +68,8 @@ fun GacVehicleSplitScreen(
     val clockTime by controller.clockTime.collectAsState()
     val weather by controller.weather.collectAsState()
     val vehicle by controller.vehicle.collectAsState()
+    val ownerProfile by controller.ownerProfile.collectAsState()
+    val brandProfile = remember(ownerProfile.modelId) { GacVehicleCatalog.byId(ownerProfile.modelId) }
     val gps by controller.gps.collectAsState()
     val tripA by controller.tripA.collectAsState()
     val tripB by controller.tripB.collectAsState()
@@ -230,7 +231,6 @@ fun GacVehicleSplitScreen(
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val needsScroll = maxHeight < 490.dp
-                    val splitLogoHeight = (maxWidth * 0.036f).coerceIn(13.dp, 16.5.dp)
                     val containerMod = if (needsScroll) {
                         Modifier
                             .fillMaxSize()
@@ -261,28 +261,26 @@ fun GacVehicleSplitScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Image(
-                                    painter = painterResource(R.drawable.gac_aion_v_602_luxury_logo),
-                                    contentDescription = vehicle.modelName,
-                                    contentScale = ContentScale.Fit,
-                                    colorFilter = ColorFilter.tint(p.textPrimary),
-                                    modifier = Modifier
-                                        .height(splitLogoHeight)
-                                        .aspectRatio(GAC_AION_V_LOGO_ASPECT)
+                                GacDynamicModelLogo(
+                                    profile = brandProfile,
+                                    trimBadge = ownerProfile.trimBadge,
+                                    logoStyle = ownerProfile.logoStyle,
+                                    compact = true
                                 )
-                                Text(
-                                    vehicle.vin.takeLast(6),
-                                    fontSize = 9.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = p.primary,
-                                    style = SplitTabNum,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(p.primaryContainer.copy(alpha = 0.7f))
-                                        .padding(horizontal = 5.dp, vertical = 2.dp)
-                                )
+                                if (ownerProfile.carNickname.isNotBlank()) {
+                                    Text(
+                                        ownerProfile.carNickname.trim(),
+                                        fontSize = 9.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = p.textSecondary,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(p.surfaceHigh)
+                                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                                    )
+                                }
                                 SplitMiniStatusChip(
                                     label = when {
                                         vehicle.anyDoorOpen -> "🚪 เปิด!"
@@ -316,7 +314,12 @@ fun GacVehicleSplitScreen(
                             }
 
                             val shortSync = Regex("\\d{2}:\\d{2}").find(vehicle.lastSyncText)?.value
-                                ?: if (vehicle.isCloudConnected) "ซิงค์" else "Demo"
+                                ?: when (vehicle.gacSessionState) {
+                                    "connected" -> "Online"
+                                    "auth_expired" -> "ยืนยันใหม่"
+                                    "offline" -> "ออฟไลน์"
+                                    else -> "Demo"
+                                }
                             Row(
                                 modifier = Modifier
                                     .height(24.dp)
@@ -348,12 +351,15 @@ fun GacVehicleSplitScreen(
                             p = p
                         )
 
-                        // Row 3: Compact Structural Blueprint + 4-Wheel TPMS (guaranteed 50/50 front/rear height)
+                        // Row 3: Adaptive Showroom Stage + Tap-to-Mask Plate + 4-Wheel TPMS
                         SplitBlueprintTpmsCard(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(172.dp) else Modifier.fillMaxWidth().weight(0.35f),
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(176.dp) else Modifier.fillMaxWidth().weight(0.35f),
                             vehicle = vehicle,
+                            brandProfile = brandProfile,
+                            ownerProfile = ownerProfile,
                             p = p,
-                            onCycleTpmsUnit = controller::cycleTpmsUnit
+                            onCycleTpmsUnit = controller::cycleTpmsUnit,
+                            onTogglePlateMask = controller::toggleLicensePlateMask
                         )
 
                         // Row 4: 4 Sub-Metrics Strip
@@ -368,6 +374,7 @@ fun GacVehicleSplitScreen(
                             modifier = if (needsScroll) Modifier.fillMaxWidth().height(106.dp) else Modifier.fillMaxWidth().weight(0.22f),
                             tripA = tripA,
                             tripB = tripB,
+                            batteryCapacityKwh = brandProfile.batteryCapacityKwh,
                             tripHistoryCount = tripHistory.size,
                             tariff = tariff,
                             p = p,
@@ -511,7 +518,9 @@ private fun SplitTwinGaugesRow(
                             )
                         }
                         drawArc(p.track, -90f, 360f, false, topLeft, arcSize, style = Stroke(strokeW, cap = StrokeCap.Round))
-                        drawArc(ringColor.copy(alpha = 0.22f), -90f, animatedSweep, false, topLeft, arcSize, style = Stroke(strokeW + 5f, cap = StrokeCap.Round))
+                        if (!p.isPureMinimal) {
+                            drawArc(ringColor.copy(alpha = 0.22f), -90f, animatedSweep, false, topLeft, arcSize, style = Stroke(strokeW + 5f, cap = StrokeCap.Round))
+                        }
                         drawArc(ringColor, -90f, animatedSweep, false, topLeft, arcSize, style = Stroke(strokeW, cap = StrokeCap.Round))
                     }
                     Row(verticalAlignment = Alignment.Bottom) {
@@ -576,65 +585,77 @@ private fun SplitTwinGaugesRow(
 private fun SplitBlueprintTpmsCard(
     modifier: Modifier,
     vehicle: VehicleState,
+    brandProfile: VehicleBrandProfile,
+    ownerProfile: OwnerVehicleCustomization,
     p: CockpitPalette,
-    onCycleTpmsUnit: () -> Unit
+    onCycleTpmsUnit: () -> Unit,
+    onTogglePlateMask: () -> Unit
 ) {
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(p.surfaceLowest)
             .border(1.dp, p.outline, RoundedCornerShape(14.dp))
-            .clickable { onCycleTpmsUnit() }
             .padding(horizontal = 8.dp, vertical = 5.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("🚗 ตัวรถ & ลมยาง 4 ล้อ", fontSize = 10.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1)
-            Text(
-                "🔄 ${vehicle.tpmsUnit}",
-                fontSize = 9.5.sp,
-                lineHeight = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = p.primary,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(p.surfaceHigh)
-                    .padding(horizontal = 7.dp, vertical = 1.dp)
-            )
+            Text("🚗 โชว์รูมรถ & ลมยาง", fontSize = 10.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1)
+            if (brandProfile.supportedFeatures.hasTpms) {
+                Text(
+                    "🔄 ${vehicle.tpmsUnit}",
+                    fontSize = 9.5.sp,
+                    lineHeight = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = p.primary,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(99.dp))
+                        .background(p.surfaceHigh)
+                        .clickable { onCycleTpmsUnit() }
+                        .padding(horizontal = 7.dp, vertical = 1.dp)
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth().weight(1f),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Column(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                SplitTpmsPod(Modifier.weight(1f), "🛞 หน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
-                SplitTpmsPod(Modifier.weight(1f), "🛞 หลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
+            if (brandProfile.supportedFeatures.hasTpms) {
+                Column(
+                    modifier = Modifier.weight(0.56f).fillMaxHeight().clickable { onCycleTpmsUnit() },
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    SplitTpmsPod(Modifier.weight(1f), "🛞 หน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
+                    SplitTpmsPod(Modifier.weight(1f), "🛞 หลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
+                }
             }
-            Box(
-                modifier = Modifier.weight(0.88f).fillMaxHeight(),
-                contentAlignment = Alignment.Center
-            ) {
-                StructuralChassisCanvas(
-                    modifier = Modifier.fillMaxHeight(0.88f).aspectRatio(0.49f),
-                    vehicle = vehicle,
-                    p = p
-                )
-            }
-            Column(
-                modifier = Modifier.weight(1f).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(5.dp),
-                horizontalAlignment = Alignment.End
-            ) {
-                SplitTpmsPod(Modifier.weight(1f), "🛞 หน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)
-                SplitTpmsPod(Modifier.weight(1f), "🛞 หลังขวา", vehicle.rr, vehicle.tpmsUnit, p, alignEnd = true)
+            VehicleShowroomStage(
+                profile = brandProfile,
+                customization = ownerProfile,
+                isCharging = vehicle.isCharging,
+                compact = true,
+                showPlateBelow = true,
+                onTogglePlateMask = onTogglePlateMask,
+                modifier = Modifier
+                    .weight(if (brandProfile.supportedFeatures.hasTpms) 1.15f else 1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(0.8.dp, p.outline.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+            )
+            if (brandProfile.supportedFeatures.hasTpms) {
+                Column(
+                    modifier = Modifier.weight(0.56f).fillMaxHeight().clickable { onCycleTpmsUnit() },
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    SplitTpmsPod(Modifier.weight(1f), "🛞 หน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)
+                    SplitTpmsPod(Modifier.weight(1f), "🛞 หลังขวา", vehicle.rr, vehicle.tpmsUnit, p, alignEnd = true)
+                }
             }
         }
     }
@@ -680,6 +701,7 @@ private fun SplitTripPairRow(
     modifier: Modifier,
     tripA: TripSlot,
     tripB: TripSlot,
+    batteryCapacityKwh: Double,
     tripHistoryCount: Int,
     tariff: ElectricityTariffState,
     p: CockpitPalette,
@@ -689,8 +711,8 @@ private fun SplitTripPairRow(
     onOpenTariffSettings: () -> Unit
 ) {
     Row(modifier = modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        SplitTripCard(Modifier.weight(1f).fillMaxHeight(), "🛣️ ทริป A", tripA, null, tariff, p, { onResetTrip("A") }, { onSaveTrip("A") }, null, onOpenTariffSettings)
-        SplitTripCard(Modifier.weight(1f).fillMaxHeight(), "🧭 ทริป B", tripB, tripHistoryCount, tariff, p, { onResetTrip("B") }, { onSaveTrip("B") }, onOpenTripHistory, onOpenTariffSettings)
+        SplitTripCard(Modifier.weight(1f).fillMaxHeight(), "🛣️ ทริป A", tripA, batteryCapacityKwh, null, tariff, p, { onResetTrip("A") }, { onSaveTrip("A") }, null, onOpenTariffSettings)
+        SplitTripCard(Modifier.weight(1f).fillMaxHeight(), "🧭 ทริป B", tripB, batteryCapacityKwh, tripHistoryCount, tariff, p, { onResetTrip("B") }, { onSaveTrip("B") }, onOpenTripHistory, onOpenTariffSettings)
     }
 }
 
@@ -699,6 +721,7 @@ private fun SplitTripCard(
     modifier: Modifier,
     label: String,
     trip: TripSlot,
+    batteryCapacityKwh: Double,
     historyCount: Int?,
     tariff: ElectricityTariffState,
     p: CockpitPalette,
@@ -789,7 +812,7 @@ private fun SplitTripCard(
             verticalArrangement = Arrangement.spacedBy(0.dp)
         ) {
             Text(
-                "🔋 ${String.format(Locale.US, "%.1f", trip.effectiveSocPct)}% • ⚡ ${String.format(Locale.US, "%.1f", trip.effectiveEnergyKwh)} kWh" +
+                "🔋 ${String.format(Locale.US, "%.1f", trip.effectiveSocPctForCapacity(batteryCapacityKwh))}% • ⚡ ${String.format(Locale.US, "%.1f", trip.effectiveEnergyKwh)} kWh" +
                     if (trip.distanceKm >= 0.1) " • ${String.format(Locale.US, "%.1f", trip.tripKmPerKwh)} กม./kWh" else "",
                 fontSize = 8.4.sp,
                 lineHeight = 10.sp,

@@ -1,5 +1,8 @@
 package com.gacaion.vlauncher.ui
 
+import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -7,6 +10,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -25,9 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import java.io.File
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +66,8 @@ fun CockpitDialogsHost(controller: CockpitController) {
         ActiveDialog.SYSTEM_TOOLS -> SystemToolsDialog(controller)
         ActiveDialog.SELF_SPLIT_PICKER -> SelfSplitPartnerDialog(controller)
         ActiveDialog.TARIFF_SETTINGS -> TariffSettingsDialog(controller)
+        ActiveDialog.VEHICLE_PERSONALIZE -> VehiclePersonalizeDialog(controller)
+        ActiveDialog.SETTINGS_HUB -> SettingsHubDialog(controller)
         ActiveDialog.NONE -> Unit
     }
 
@@ -1700,6 +1709,597 @@ private fun GitUpdaterDialog(controller: CockpitController) {
                     Text("💾 บันทึกตั้งค่า")
                 }
             }
+        }
+    }
+}
+
+// ==================== 11. POST-LOGIN VEHICLE CONFIRMATION & PERSONALIZATION MODAL ====================
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VehiclePersonalizeDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val savedProfile by controller.ownerProfile.collectAsState()
+    val gacAuth by controller.gacAuth.collectAsState()
+    val vehicle by controller.vehicle.collectAsState()
+
+    var draft by remember(savedProfile.vin, savedProfile.customCarImagePath) { mutableStateOf(savedProfile) }
+    var provinceMenu by remember { mutableStateOf(false) }
+
+    val activeBrand = remember(draft.modelId) { GacVehicleCatalog.byId(draft.modelId) }
+
+    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            controller.importCustomCarImageFromUri(uri)
+        }
+    }
+
+    CockpitDialogShell(
+        title = if (draft.confirmed) "ปรับแต่งข้อมูลรถ โลโก้ & ทะเบียน" else "ยืนยันข้อมูลรถ GAC ของคุณ",
+        subtitle = "เลือกรุ่นรถ ป้าย Trim สีตัวรถ โลโก้ ธีมสี M3 ชื่อเล่น และป้ายทะเบียนไทย (ผูกกับ VIN อัตโนมัติ)",
+        widthFraction = 0.90f,
+        maxHeightDp = 660,
+        onDismiss = controller::closeDialogs
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            // Multi-VIN selector (shown only when account has 2+ vehicles)
+            if (gacAuth.vehicles.size > 1) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    gacAuth.vehicles.forEach { v ->
+                        val selected = v.vin == gacAuth.activeVin
+                        FilterChip(
+                            selected = selected,
+                            onClick = {
+                                controller.selectGacVehicle(v.vin)
+                            },
+                            label = {
+                                Text(
+                                    "${v.model}${if (v.plate.isNotBlank()) " · ${v.plate}" else ""} (${v.vin.takeLast(5)})",
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        )
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 460.dp),
+                horizontalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Left Pane (43%): Live Showroom Preview Card (previews selected M3 Theme Swatch live!)
+                AionCockpitTheme(
+                    darkTheme = p.isDark,
+                    swatch = draft.themeSwatch,
+                    modelDefaultSwatch = activeBrand.defaultAccentPalette
+                ) {
+                    val prevP = LocalCockpitPalette.current
+                    Column(
+                        modifier = Modifier
+                            .weight(0.43f)
+                            .fillMaxHeight()
+                            .clip(RoundedCornerShape(18.dp))
+                            .background(prevP.surfaceLowest)
+                            .border(1.dp, prevP.outline, RoundedCornerShape(18.dp))
+                            .padding(12.dp),
+                        verticalArrangement = Arrangement.SpaceBetween,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            GacDynamicModelLogo(
+                                profile = activeBrand,
+                                trimBadge = draft.trimBadge,
+                                logoStyle = draft.logoStyle,
+                                compact = false
+                            )
+                            if (draft.carNickname.isNotBlank()) {
+                                Text(
+                                    text = "“${draft.carNickname.trim()}”",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = prevP.textSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                            Text(
+                                text = "VIN: ${draft.vin.takeLast(6)} • แบต ${activeBrand.batteryCapacityKwh} kWh",
+                                fontSize = 10.sp,
+                                color = prevP.textMuted
+                            )
+                        }
+
+                        VehicleShowroomStage(
+                            profile = activeBrand,
+                            customization = draft,
+                            isCharging = vehicle.isCharging,
+                            compact = true,
+                            showPlateBelow = true,
+                            onTogglePlateMask = { draft = draft.copy(plateMasked = !draft.plateMasked) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f)
+                                .padding(vertical = 6.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                        )
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            if (draft.licensePlate.isNotBlank()) {
+                                Text(
+                                    "แตะที่ป้ายทะเบียนเพื่อซ่อน/แสดงเลข (Privacy Mask)",
+                                    fontSize = 9.5.sp,
+                                    color = prevP.textMuted
+                                )
+                            }
+                            Text(
+                                "ธีมที่เลือก: ${draft.themeSwatch.labelTh}",
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = prevP.primary
+                            )
+                        }
+                    }
+                }
+
+                // Right Pane (57%): Scrollable Configuration Form
+                Column(
+                    modifier = Modifier
+                        .weight(0.57f)
+                        .fillMaxHeight()
+                        .verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("1) รุ่นรถ GAC (ประเทศไทย)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        GacVehicleCatalog.MODELS.forEach { m ->
+                            FilterChip(
+                                selected = draft.modelId == m.modelId,
+                                onClick = {
+                                    draft = draft.copy(
+                                        modelId = m.modelId,
+                                        trimBadge = m.defaultTrimBadges.first(),
+                                        colorCode = m.colorOptions.first().code
+                                    )
+                                },
+                                label = { Text(m.displayName, maxLines = 1, softWrap = false, fontSize = 11.5.sp) }
+                            )
+                        }
+                    }
+
+                    Text("2) ป้ายรุ่นย่อย (Trim Badge)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        activeBrand.defaultTrimBadges.forEach { trim ->
+                            FilterChip(
+                                selected = draft.trimBadge.equals(trim, ignoreCase = true),
+                                onClick = { draft = draft.copy(trimBadge = trim) },
+                                label = { Text(trim, maxLines = 1, softWrap = false, fontSize = 11.sp) }
+                            )
+                        }
+                    }
+                    OutlinedTextField(
+                        value = draft.trimBadge,
+                        onValueChange = { draft = draft.copy(trimBadge = it) },
+                        label = { Text("กำหนดข้อความ Trim เอง") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text("3) สีตัวรถ & รูปภาพ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        activeBrand.colorOptions.forEach { cOpt ->
+                            val selected = draft.colorCode == cOpt.code && draft.customCarImagePath.isBlank()
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(if (selected) p.primaryContainer else p.surfaceHigh)
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) p.primary else p.outline,
+                                        shape = RoundedCornerShape(99.dp)
+                                    )
+                                    .clickable {
+                                        draft = draft.copy(colorCode = cOpt.code, customCarImagePath = "")
+                                    }
+                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(14.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(cOpt.swatchHex))
+                                        .border(1.dp, p.outline, CircleShape)
+                                )
+                                Text(cOpt.nameTh, fontSize = 10.5.sp, color = p.textPrimary, maxLines = 1, softWrap = false)
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { imagePicker.launch("image/*") },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
+                        ) {
+                            Text("📷 เลือกรูปรถเอง", fontSize = 11.sp, maxLines = 1, softWrap = false)
+                        }
+                        if (draft.customCarImagePath.isNotBlank()) {
+                            TextButton(onClick = {
+                                controller.clearCustomCarImage()
+                                draft = draft.copy(customCarImagePath = "")
+                            }) {
+                                Text("ใช้รูปมาตรฐาน", fontSize = 11.sp)
+                            }
+                        }
+                    }
+
+                    Text("4) สไตล์โลโก้ส่วนหัว", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        VehicleLogoStyle.values().forEach { ls ->
+                            FilterChip(
+                                selected = draft.logoStyle == ls,
+                                onClick = { draft = draft.copy(logoStyle = ls) },
+                                label = { Text(ls.labelTh, fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                            )
+                        }
+                    }
+
+                    Text("5) โทนสี Material 3 (รวม Pure Minimal)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        CockpitThemeSwatch.values().forEach { sw ->
+                            val selected = draft.themeSwatch == sw
+                            val dotHex = if (p.isDark) sw.previewHexDark else sw.previewHexLight
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(if (selected) p.primaryContainer else p.surfaceHigh)
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) p.primary else p.outline,
+                                        shape = RoundedCornerShape(99.dp)
+                                    )
+                                    .clickable { draft = draft.copy(themeSwatch = sw) }
+                                    .padding(horizontal = 9.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(12.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(dotHex))
+                                        .border(0.8.dp, p.outline, CircleShape)
+                                )
+                                Text(sw.labelTh, fontSize = 10.5.sp, color = p.textPrimary, maxLines = 1, softWrap = false)
+                            }
+                        }
+                    }
+
+                    Text("6) ชื่อเล่นรถ & ป้ายทะเบียนไทย", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    OutlinedTextField(
+                        value = draft.carNickname,
+                        onValueChange = { draft = draft.copy(carNickname = it) },
+                        label = { Text("ชื่อเล่นรถ (ไม่บังคับ)") },
+                        placeholder = { Text("เช่น น้องส้ม, My AION") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = draft.licensePlate,
+                            onValueChange = { draft = draft.copy(licensePlate = it) },
+                            label = { Text("เลขทะเบียน") },
+                            placeholder = { Text("เช่น 1กข 9999") },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Box(modifier = Modifier.weight(1f)) {
+                            OutlinedTextField(
+                                value = draft.plateProvince,
+                                onValueChange = {},
+                                readOnly = true,
+                                label = { Text("จังหวัด") },
+                                trailingIcon = { Icon(Icons.Rounded.ArrowDropDown, null) },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Box(modifier = Modifier.matchParentSize().clickable { provinceMenu = true })
+                            DropdownMenu(
+                                expanded = provinceMenu,
+                                onDismissRequest = { provinceMenu = false },
+                                modifier = Modifier.heightIn(max = 280.dp)
+                            ) {
+                                GacVehicleCatalog.THAI_PROVINCES.forEach { prov ->
+                                    DropdownMenuItem(
+                                        text = { Text(prov) },
+                                        onClick = {
+                                            draft = draft.copy(plateProvince = prov)
+                                            provinceMenu = false
+                                        }
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                OutlinedButton(onClick = controller::closeDialogs) {
+                    Text("ยกเลิก")
+                }
+                Spacer(Modifier.width(10.dp))
+                Button(
+                    onClick = {
+                        controller.saveOwnerVehicleCustomization(draft.copy(confirmed = true), closeModal = true)
+                        controller.showToast("บันทึกข้อมูล ${activeBrand.displayName} ${draft.trimBadge} เรียบร้อยแล้ว")
+                    },
+                    modifier = Modifier.height(48.dp)
+                ) {
+                    Text("✅ ยืนยันและบันทึกข้อมูลรถ", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+// ==================== 12. CONSOLIDATED SETTINGS HUB (Phase 3 Full UI) ====================
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SettingsHubDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val ownerProfile by controller.ownerProfile.collectAsState()
+    val brand = remember(ownerProfile.modelId) { GacVehicleCatalog.byId(ownerProfile.modelId) }
+    val brightnessMode by controller.themeBrightnessMode.collectAsState()
+    val vehicle by controller.vehicle.collectAsState()
+    val updater by controller.updater.collectAsState()
+    val wizardSteps by controller.wizardSteps.collectAsState()
+    val tariff by controller.tariff.collectAsState()
+    val network by controller.network.collectAsState()
+
+    val grantedCount = wizardSteps.count { it.granted }
+
+    CockpitDialogShell(
+        title = "⚙️ ตั้งค่าระบบ GAC Cockpit",
+        subtitle = "รวมทุกการตั้งค่าไว้ในจุดเดียวเพื่อให้หน้าจอขับขี่หลักสะอาดตาที่สุด (RHD Thailand)",
+        widthFraction = 0.86f,
+        maxHeightDp = 660,
+        onDismiss = controller::closeDialogs
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // Section 1: My GAC Vehicle Profile & Personalization
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = p.surfaceHigh,
+                border = androidx.compose.foundation.BorderStroke(1.dp, p.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("รถของคุณ & การตกแต่ง", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                        GacDynamicModelLogo(brand, ownerProfile.trimBadge, ownerProfile.logoStyle, compact = true)
+                        Text(
+                            buildString {
+                                if (ownerProfile.carNickname.isNotBlank()) append("“${ownerProfile.carNickname}” · ")
+                                append("VIN ${ownerProfile.vin.takeLast(6)}")
+                                if (ownerProfile.licensePlate.isNotBlank()) {
+                                    append(" · ")
+                                    append(if (ownerProfile.plateMasked) "••• ••••" else ownerProfile.licensePlate)
+                                }
+                            },
+                            fontSize = 11.sp,
+                            color = p.textSecondary
+                        )
+                    }
+                    Button(onClick = { controller.openDialog(ActiveDialog.VEHICLE_PERSONALIZE) }) {
+                        Text("ปรับแต่งรถ / โลโก้", maxLines = 1, softWrap = false)
+                    }
+                }
+            }
+
+            // Section 2: Material 3 Theme & Brightness Mode
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = p.surfaceHigh,
+                border = androidx.compose.foundation.BorderStroke(1.dp, p.outline),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("ธีม Material 3 & แสงหน้าจอ", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ThemeBrightnessMode.values().forEach { bm ->
+                                FilterChip(
+                                    selected = brightnessMode == bm,
+                                    onClick = { controller.setThemeBrightnessMode(bm) },
+                                    label = { Text(bm.labelTh, maxLines = 1, softWrap = false, fontSize = 11.5.sp) }
+                                )
+                            }
+                        }
+                    }
+
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CockpitThemeSwatch.values().forEach { sw ->
+                            val selected = ownerProfile.themeSwatch == sw
+                            val dotHex = if (p.isDark) sw.previewHexDark else sw.previewHexLight
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(99.dp))
+                                    .background(if (selected) p.primaryContainer else p.surfaceLowest)
+                                    .border(
+                                        width = if (selected) 1.5.dp else 1.dp,
+                                        color = if (selected) p.primary else p.outline,
+                                        shape = RoundedCornerShape(99.dp)
+                                    )
+                                    .clickable { controller.setThemeSwatch(sw) }
+                                    .padding(horizontal = 11.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(13.dp)
+                                        .clip(CircleShape)
+                                        .background(Color(dotHex))
+                                        .border(0.8.dp, p.outline, CircleShape)
+                                )
+                                Text(
+                                    sw.labelTh,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                    color = p.textPrimary,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Section 3: Account, Connectivity & Tariff
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsTileCard(
+                    modifier = Modifier.weight(1f),
+                    title = "บัญชี GAC Cloud",
+                    subtitle = when (vehicle.gacSessionState) {
+                        "connected" -> "เชื่อมต่อแล้ว · ${vehicle.modeLabel}"
+                        "auth_expired" -> "เซสชันหมดอายุ (กดยืนยันใหม่)"
+                        else -> "โหมดจำลอง (Demo)"
+                    },
+                    accent = if (vehicle.gacSessionState == "auth_expired") p.error else p.primary,
+                    p = p,
+                    onClick = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
+                )
+                SettingsTileCard(
+                    modifier = Modifier.weight(1f),
+                    title = "เครือข่าย & ซิงค์",
+                    subtitle = if (network.online) "${network.transport.uppercase()} · ${network.networkName.ifBlank { "Online" }}" else "Offline",
+                    accent = if (network.online) p.success else p.warning,
+                    p = p,
+                    onClick = { controller.openDialog(ActiveDialog.NETWORK_SWITCHER) }
+                )
+                SettingsTileCard(
+                    modifier = Modifier.weight(1f),
+                    title = "เรทค่าไฟทริป",
+                    subtitle = "${tariff.modeLabel} (${String.format(Locale.US, "%.2f", tariff.rateBahtPerKwh)} ฿)",
+                    accent = p.primary,
+                    p = p,
+                    onClick = { controller.openDialog(ActiveDialog.TARIFF_SETTINGS) }
+                )
+            }
+
+            // Section 4: System, OTA Updater & Diagnostics
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                SettingsTileCard(
+                    modifier = Modifier.weight(1f),
+                    title = "อัปเดตแอป OTA",
+                    subtitle = "v${updater.currentVersion}" + if (updater.hasUpdate) " • มีเวอร์ชันใหม่!" else " (ล่าสุด)",
+                    accent = if (updater.hasUpdate) p.success else p.primary,
+                    p = p,
+                    onClick = { controller.openDialog(ActiveDialog.GIT_UPDATER) }
+                )
+                SettingsTileCard(
+                    modifier = Modifier.weight(1f),
+                    title = "สิทธิ์กล่อง AI Box",
+                    subtitle = "ตั้งค่าแล้ว $grantedCount/${wizardSteps.size} รายการ",
+                    accent = if (grantedCount == wizardSteps.size && wizardSteps.isNotEmpty()) p.success else p.warning,
+                    p = p,
+                    onClick = { controller.openDialog(ActiveDialog.SETUP_WIZARD) }
+                )
+                SettingsTileCard(
+                    modifier = Modifier.weight(1f),
+                    title = "กู้คืน & สำรองข้อมูล",
+                    subtitle = "Home / Force-Stop / JSON",
+                    accent = p.primary,
+                    p = p,
+                    onClick = { controller.openDialog(ActiveDialog.SYSTEM_TOOLS) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsTileCard(
+    modifier: Modifier,
+    title: String,
+    subtitle: String,
+    accent: Color,
+    p: CockpitPalette,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier
+            .heightIn(min = 72.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .clickable { onClick() },
+        shape = RoundedCornerShape(14.dp),
+        color = p.surfaceHigh,
+        border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(accent))
+                Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Text(subtitle, fontSize = 11.sp, color = p.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
     }
 }

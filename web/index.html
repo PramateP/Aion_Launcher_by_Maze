@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>AION V Cockpit Launcher — Material Design 3</title>
-  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.10.0" />
-  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.10.0" />
+  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.11.0" />
+  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.11.0" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,7 +31,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/cockpit.css?v=2.10.0" />
+  <link rel="stylesheet" href="css/cockpit.css?v=2.11.0" />
   <script>
     (function () {
       window.__AION_BOOT_ERRORS__ = [];
@@ -65,9 +65,9 @@
 
         <span class="topbar-v-divider" aria-hidden="true"></span>
 
-        <button id="btn-network-menu" class="top-status-pill net-hud-pill online" title="สถานะเครือข่าย &amp; สลับ Wi-Fi / Cellular">
+        <button id="btn-network-menu" class="top-status-pill net-hud-pill online" title="สถานะเครือข่าย &amp; ตั้งค่าระบบ">
           <span id="net-hud-dot" class="status-dot online"></span>
-          <span id="net-hud-name">Wi-Fi</span>
+          <span id="net-hud-name">Online</span>
           <span id="net-hud-icon" class="sr-hidden"></span>
           <strong id="net-hud-type" class="sr-hidden">Online</strong>
           <div id="net-signal-bars" class="sr-hidden" aria-hidden="true">
@@ -75,21 +75,19 @@
           </div>
         </button>
 
-        <button id="btn-gac-settings" class="top-status-pill gac-status-pill" title="เข้าสู่ระบบ GAC AION (เบอร์โทร + Snap Captcha + OTP)">
+        <!-- Legacy buttons kept in DOM for 100% compatibility; accessed cleanly via Settings Hub -->
+        <button id="btn-gac-settings" class="sr-hidden" aria-hidden="true">
           <span id="gac-dot" class="status-dot offline"></span>
           <span id="gac-mode-label">GAC (Demo)</span>
           <span id="vehicle-plate" class="sr-hidden">AION V</span>
         </button>
-
-        <button id="btn-permissions-menu" class="top-status-pill perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
+        <button id="btn-permissions-menu" class="sr-hidden" aria-hidden="true">
           <span id="perm-dot" class="status-dot offline"></span>
           <span id="perm-pill-text">WI 0/9</span>
         </button>
-
-        <button id="btn-app-updater" type="button" class="top-status-pill version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
-          <span class="status-dot primary-dot"></span>
-          <span id="app-version-tag">v2.10.0</span>
-          <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
+        <button id="btn-app-updater" type="button" class="sr-hidden" aria-hidden="true">
+          <span id="app-version-tag">v2.11.0</span>
+          <span id="updater-badge-dot" class="updater-badge-dot hidden"></span>
         </button>
       </div>
 
@@ -111,19 +109,22 @@
           <span id="self-split-top-label">แบ่งจอข้อมูลรถ</span>
         </button>
 
-        <button id="btn-system-tools" type="button" class="dock-toggle-pill" title="กู้คืนหน้าโฮม • รีสตาร์ท/บังคับหยุดแอปค้าง • สำรองและกู้คืนค่าตั้งค่า">
-          <span aria-hidden="true">🛠</span>
-          <span>เครื่องมือ</span>
-        </button>
+        <button id="btn-system-tools" type="button" class="sr-hidden" aria-hidden="true">เครื่องมือ</button>
 
         <button id="btn-toggle-dock" type="button" class="dock-toggle-pill" title="ซ่อนหรือแสดงแถบทางลัดด้านล่าง">
           <span id="dock-toggle-arrow" aria-hidden="true">▾</span>
           <span id="dock-toggle-label">ซ่อนทางลัด</span>
         </button>
 
-        <button id="btn-theme-toggle" class="theme-circle-btn" title="สลับโหมดสี สว่าง (Light) / มืด (Dark)">
-          <span id="theme-icon-wrap" class="theme-icon-wrap" aria-hidden="true"></span>
-          <span id="theme-toggle-label" class="sr-hidden">โหมดมืด</span>
+        <button id="btn-settings-hub" type="button" class="settings-gear-pill" title="ตั้งค่าระบบ รถ โลโก้ ทะเบียน และธีม Material 3">
+          <span aria-hidden="true">⚙️</span>
+          <span>ตั้งค่า</span>
+          <span id="settings-badge-dot" class="settings-dot-badge hidden" aria-hidden="true"></span>
+        </button>
+
+        <button id="btn-theme-toggle" class="sr-hidden" aria-hidden="true">
+          <span id="theme-icon-wrap" class="theme-icon-wrap"></span>
+          <span id="theme-toggle-label">โหมดมืด</span>
         </button>
       </div>
     </header>
@@ -252,11 +253,14 @@
         <!-- 1. Header Strip (36px — aligned on exact same plane as Media source bar) -->
         <div class="vehicle-header-strip">
           <div class="veh-head-left">
-            <img id="official-model-logo" src="assets/gac-aion-v-602-luxury-logo.png?v=2.10.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" title="GAC AION V 602 LUXURY" />
+            <span id="veh-brand-logo-slot" class="veh-brand-logo-slot">
+              <img id="official-model-logo" src="assets/gac-aion-v-602-luxury-logo.png?v=2.11.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" title="GAC AION V 602 LUXURY" />
+            </span>
+            <span id="veh-nickname-pill" class="veh-nickname-pill hidden"></span>
             <div id="model-eyebrow" class="sr-hidden">MAGAZINE BATTERY 2.0 • 75.3 kWh</div>
             <span id="visual-source-chip" class="sr-hidden">ผังโครงสร้างตัวรถ &amp; ลมยาง TPMS 4 ล้อ</span>
             <h1 id="car-model-title" class="sr-hidden">AION V 602 Luxury</h1>
-            <span id="vehicle-vin-short" class="veh-vin-chip">088168</span>
+            <span id="vehicle-vin-short" class="sr-hidden">088168</span>
             <button type="button" class="veh-status-chip" id="badge-lock-status">
               <span class="sr-hidden" id="badge-lock-dot"></span>
               <span id="badge-lock-text">🔒 รถล็อกอยู่</span>
@@ -288,11 +292,34 @@
           <div class="vehicle-center-col">
             <div class="blueprint-tpms-card">
               <div class="blueprint-head-row">
-                <span class="blueprint-title">🚗 สถานะตัวรถ &amp; ลมยาง 4 ล้อ</span>
-                <button type="button" id="btn-tpms-unit" class="tpms-unit-pill">🔄 หน่วย: PSI</button>
+                <span class="blueprint-title" id="stage-card-title">✨ โชว์รูมรถ &amp; ลมยาง TPMS</span>
+                <div style="display:flex;align-items:center;gap:6px;">
+                  <button type="button" id="btn-toggle-showroom-view" class="view-toggle-mini-btn" title="สลับมุมมอง 3/4 โชว์รูม / ผัง Top-down">⇄</button>
+                  <button type="button" id="btn-tpms-unit" class="tpms-unit-pill">🔄 หน่วย: PSI</button>
+                </div>
               </div>
 
-              <div class="blueprint-body-row">
+              <!-- Adaptive Showroom Stage (Daylight Studio / Night Cyber-Lounge / Pure Minimal Matte Zen) -->
+              <div id="showroom-stage-wrap" class="split-showroom-compact">
+                <div id="vehicle-showroom-stage" class="vehicle-showroom-stage">
+                  <div id="showroom-vehicle-media" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;">
+                    <img id="showroom-hero-img" src="assets/vehicles/aion-v-orange-34.png" alt="GAC Vehicle" class="showroom-hero-img" />
+                  </div>
+                  <button type="button" id="thai-plate-badge" class="thai-plate-badge hidden" title="แตะที่ป้ายทะเบียนเพื่อซ่อน/แสดงเลข (Privacy Mask)">
+                    <span id="plate-num-text"></span>
+                    <span>·</span>
+                    <small id="plate-prov-text">กรุงเทพมหานคร</small>
+                  </button>
+                </div>
+                <div id="compact-tpms-strip" class="compact-tpms-strip" title="แตะเพื่อเปลี่ยนหน่วย PSI / BAR / kPa">
+                  <div class="compact-tpms-chip"><small>FL</small><strong id="ctpms-fl">36.2</strong></div>
+                  <div class="compact-tpms-chip"><small>FR</small><strong id="ctpms-fr">36.0</strong></div>
+                  <div class="compact-tpms-chip"><small>RL</small><strong id="ctpms-rl">36.5</strong></div>
+                  <div class="compact-tpms-chip"><small>RR</small><strong id="ctpms-rr">35.8</strong></div>
+                </div>
+              </div>
+
+              <div id="blueprint-body-row" class="blueprint-body-row hidden">
                 <div class="tpms-col left">
                   <div class="tpms-pod" id="tpms-card-fl">
                     <span class="tpms-pos">🛞 ล้อหน้าซ้าย</span>
@@ -562,6 +589,9 @@
                 <span id="gps-status-sub" class="sr-hidden"></span>
               </div>
             </div>
+
+            <!-- Capability-Filtered 52px+ RHD Quick Vehicle Controls -->
+            <div id="rhd-quick-controls-row" class="rhd-quick-controls-row"></div>
 
             <!-- Tier 2: Enlarged Trip A / Trip B Cards with Electricity & Cost Estimator (2569) -->
             <div class="trip-pair-row">
@@ -1454,10 +1484,125 @@
       </div>
     </div>
 
+    <!-- ==================== CONSOLIDATED SETTINGS HUB MODAL ==================== -->
+    <div id="settings-hub-modal" class="modal-backdrop hidden">
+      <div class="modal-window settings-hub-window">
+        <div class="modal-header">
+          <div>
+            <h2>⚙️ ตั้งค่าระบบ GAC Cockpit</h2>
+            <p class="modal-sub">รวมทุกการตั้งค่าไว้ในจุดเดียวเพื่อให้หน้าจอขับขี่หลักสะอาดตาที่สุด (RHD Thailand)</p>
+          </div>
+          <button id="btn-close-settings-hub" type="button" class="close-modal-btn">✕ ปิด</button>
+        </div>
+
+        <div class="settings-section-card">
+          <div class="settings-section-row">
+            <div>
+              <strong style="font-size:0.74rem;color:var(--md-primary);display:block;margin-bottom:4px;">รถของคุณ &amp; การตกแต่ง</strong>
+              <div id="sh-model-logo-preview"></div>
+              <div id="sh-vehicle-summary" style="font-size:0.72rem;color:var(--md-on-surface-variant);margin-top:4px;"></div>
+            </div>
+            <button id="btn-open-personalize-from-hub" type="button" class="primary-action-btn">ปรับแต่งรถ / โลโก้</button>
+          </div>
+        </div>
+
+        <div class="settings-section-card">
+          <div class="settings-section-row">
+            <strong style="font-size:0.84rem;">ธีม Material 3 &amp; แสงหน้าจอ</strong>
+            <div id="sh-brightness-group" class="self-split-chip-group">
+              <button type="button" class="ss-ratio-chip" data-brightness="dark">มืด</button>
+              <button type="button" class="ss-ratio-chip" data-brightness="light">สว่าง</button>
+              <button type="button" class="ss-ratio-chip" data-brightness="auto">อัตโนมัติ</button>
+            </div>
+          </div>
+          <div id="sh-swatch-picker" class="swatch-picker-row"></div>
+        </div>
+
+        <div class="settings-tiles-grid">
+          <button type="button" class="settings-tile-btn" id="sh-tile-gac"><strong>บัญชี GAC Cloud</strong><span id="sh-gac-sub">โหมดจำลอง (Demo)</span></button>
+          <button type="button" class="settings-tile-btn" id="sh-tile-net"><strong>เครือข่าย &amp; ซิงค์</strong><span id="sh-net-sub">Online</span></button>
+          <button type="button" class="settings-tile-btn" id="sh-tile-tariff"><strong>เรทค่าไฟทริป</strong><span id="sh-tariff-sub">TOU Off-Peak (3.00 ฿)</span></button>
+          <button type="button" class="settings-tile-btn" id="sh-tile-updater"><strong>อัปเดตแอป OTA</strong><span id="sh-updater-sub">v2.11.0</span></button>
+          <button type="button" class="settings-tile-btn" id="sh-tile-wizard"><strong>สิทธิ์กล่อง AI Box</strong><span id="sh-wizard-sub">WI 0/9</span></button>
+          <button type="button" class="settings-tile-btn" id="sh-tile-tools"><strong>กู้คืน &amp; สำรองข้อมูล</strong><span>Home / Force-Stop / JSON</span></button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== POST-LOGIN VEHICLE CONFIRMATION & PERSONALIZATION MODAL ==================== -->
+    <div id="vehicle-personalize-modal" class="modal-backdrop hidden">
+      <div class="modal-window personalize-modal-window">
+        <div class="modal-header">
+          <div>
+            <h2 id="vp-modal-title">ยืนยันข้อมูลรถ GAC ของคุณ</h2>
+            <p class="modal-sub">เลือกรุ่นรถ ป้าย Trim สีตัวรถ โลโก้ ธีมสี M3 ชื่อเล่น และป้ายทะเบียนไทย (ผูกกับ VIN อัตโนมัติ)</p>
+          </div>
+          <button id="btn-close-vp-modal" type="button" class="close-modal-btn">✕ ปิด</button>
+        </div>
+
+        <div id="vp-multi-vin-row" class="swatch-picker-row hidden"></div>
+
+        <div class="personalize-grid">
+          <div class="personalize-preview-card" id="vp-live-preview-card">
+            <div style="text-align:center;">
+              <div id="vp-preview-logo"></div>
+              <div id="vp-preview-nick" style="font-size:0.76rem;color:var(--md-on-surface-variant);margin-top:3px;"></div>
+            </div>
+            <div class="vehicle-showroom-stage" style="width:100%;min-height:190px;">
+              <div id="vp-preview-media" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;"></div>
+              <button type="button" id="vp-preview-plate" class="thai-plate-badge hidden" title="แตะเพื่อซ่อน/แสดงเลขทะเบียน"></button>
+            </div>
+            <div style="font-size:0.68rem;color:var(--md-primary);font-weight:700;" id="vp-preview-swatch-label"></div>
+          </div>
+
+          <div class="personalize-form-col">
+            <label class="field-label">1) รุ่นรถ GAC (ประเทศไทย)</label>
+            <div id="vp-model-chips" class="swatch-picker-row"></div>
+
+            <label class="field-label">2) ป้ายรุ่นย่อย (Trim Badge)</label>
+            <div id="vp-trim-chips" class="swatch-picker-row"></div>
+            <input id="vp-input-trim" type="text" placeholder="กำหนดข้อความ Trim เอง เช่น 602 Luxury" />
+
+            <label class="field-label">3) สีตัวรถ &amp; รูปภาพ</label>
+            <div id="vp-color-chips" class="swatch-picker-row"></div>
+            <div style="display:flex;align-items:center;gap:8px;">
+              <label class="mini-ghost-btn" style="cursor:pointer;">
+                📷 เลือกรูปรถเอง
+                <input id="vp-input-custom-img" type="file" accept="image/*" style="display:none;" />
+              </label>
+              <button id="vp-btn-clear-img" type="button" class="mini-ghost-btn hidden">ใช้รูปมาตรฐาน</button>
+            </div>
+
+            <label class="field-label">4) สไตล์โลโก้ส่วนหัว</label>
+            <div id="vp-logo-style-chips" class="swatch-picker-row">
+              <button type="button" class="swatch-chip-btn" data-logo-style="official_lockup">โลโก้ทางการ</button>
+              <button type="button" class="swatch-chip-btn" data-logo-style="brand_wordmark">Wordmark รุ่น</button>
+              <button type="button" class="swatch-chip-btn" data-logo-style="minimal_badge">มินิมอล</button>
+            </div>
+
+            <label class="field-label">5) โทนสี Material 3 (รวม Pure Minimal)</label>
+            <div id="vp-swatch-chips" class="swatch-picker-row"></div>
+
+            <label class="field-label">6) ชื่อเล่นรถ &amp; ป้ายทะเบียนไทย</label>
+            <input id="vp-input-nickname" type="text" placeholder="ชื่อเล่นรถ เช่น น้องส้ม, My AION" />
+            <div class="personalize-input-row">
+              <input id="vp-input-plate" type="text" placeholder="เลขทะเบียน เช่น 1กข 9999" />
+              <select id="vp-select-province"></select>
+            </div>
+          </div>
+        </div>
+
+        <div style="display:flex;justify-content:flex-end;gap:10px;">
+          <button id="vp-btn-cancel" type="button" class="secondary-action-btn">ยกเลิก</button>
+          <button id="vp-btn-save" type="button" class="primary-action-btn">✅ ยืนยันและบันทึกข้อมูลรถ</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Toast Notification -->
     <div id="cockpit-toast" class="cockpit-toast hidden"></div>
   </div>
 
-  <script type="module" src="js/app.js?v=2.10.0"></script>
+  <script type="module" src="js/app.js?v=2.11.0"></script>
 </body>
 </html>
