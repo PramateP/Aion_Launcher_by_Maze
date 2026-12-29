@@ -633,6 +633,7 @@ private fun SplitBlueprintTpmsCard(
                 StructuralChassisCanvas(
                     modifier = Modifier.fillMaxHeight(0.88f).aspectRatio(0.49f),
                     vehicle = vehicle,
+                    features = features,
                     p = p
                 )
             }
