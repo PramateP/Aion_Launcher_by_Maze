@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>AION V Cockpit Launcher — Material Design 3</title>
+  <title>GAC Cockpit Launcher — Material Design 3</title>
   <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.10.0" />
   <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.10.0" />
   <link rel="manifest" href="manifest.webmanifest" />
@@ -81,16 +81,6 @@
           <span id="vehicle-plate" class="sr-hidden">AION V</span>
         </button>
 
-        <button id="btn-permissions-menu" class="top-status-pill perm-status-pill pending" title="ตรวจสอบและตั้งค่าสิทธิ์กล่อง Android AI Box">
-          <span id="perm-dot" class="status-dot offline"></span>
-          <span id="perm-pill-text">WI 0/9</span>
-        </button>
-
-        <button id="btn-app-updater" type="button" class="top-status-pill version-badge updater-pill" title="Git App Updater — เช็กและอัปเดตเวอร์ชันแอปจาก Git">
-          <span class="status-dot primary-dot"></span>
-          <span id="app-version-tag">v2.10.0</span>
-          <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
-        </button>
       </div>
 
       <div class="topbar-right">
@@ -111,9 +101,9 @@
           <span id="self-split-top-label">แบ่งจอข้อมูลรถ</span>
         </button>
 
-        <button id="btn-system-tools" type="button" class="dock-toggle-pill" title="กู้คืนหน้าโฮม • รีสตาร์ท/บังคับหยุดแอปค้าง • สำรองและกู้คืนค่าตั้งค่า">
-          <span aria-hidden="true">🛠</span>
-          <span>เครื่องมือ</span>
+        <button id="btn-system-tools" type="button" class="dock-toggle-pill" title="ตั้งค่าบัญชี รถ ธีม และเครื่องมือระบบ">
+          <span aria-hidden="true">⚙</span>
+          <span>Settings</span>
         </button>
 
         <button id="btn-toggle-dock" type="button" class="dock-toggle-pill" title="ซ่อนหรือแสดงแถบทางลัดด้านล่าง">
@@ -121,10 +111,6 @@
           <span id="dock-toggle-label">ซ่อนทางลัด</span>
         </button>
 
-        <button id="btn-theme-toggle" class="theme-circle-btn" title="สลับโหมดสี สว่าง (Light) / มืด (Dark)">
-          <span id="theme-icon-wrap" class="theme-icon-wrap" aria-hidden="true"></span>
-          <span id="theme-toggle-label" class="sr-hidden">โหมดมืด</span>
-        </button>
       </div>
     </header>
 
@@ -257,6 +243,8 @@
             <span id="visual-source-chip" class="sr-hidden">ผังโครงสร้างตัวรถ &amp; ลมยาง TPMS 4 ล้อ</span>
             <h1 id="car-model-title" class="sr-hidden">AION V 602 Luxury</h1>
             <span id="vehicle-vin-short" class="veh-vin-chip">088168</span>
+            <span id="owner-car-nickname" class="owner-car-nickname hidden"></span>
+            <button type="button" id="owner-plate-badge" class="owner-plate-badge hidden" aria-label="แตะเพื่อซ่อนหรือแสดงทะเบียน"></button>
             <button type="button" class="veh-status-chip" id="badge-lock-status">
               <span class="sr-hidden" id="badge-lock-dot"></span>
               <span id="badge-lock-text">🔒 รถล็อกอยู่</span>
@@ -286,6 +274,12 @@
         <div class="vehicle-main-grid">
           <!-- Center Column (49%): True-Proportion SUV Blueprint + 4 Sub-Metrics Strip -->
           <div class="vehicle-center-col">
+            <div id="vehicle-showroom-stage" class="vehicle-showroom-stage" aria-label="ภาพรถใน showroom">
+              <span class="stage-horizon" aria-hidden="true"></span>
+              <span class="stage-contact-shadow" aria-hidden="true"></span>
+              <span class="stage-podium-ring" aria-hidden="true"></span>
+              <img id="vehicle-hero-image" alt="ภาพรถ GAC" />
+            </div>
             <div class="blueprint-tpms-card">
               <div class="blueprint-head-row">
                 <span class="blueprint-title">🚗 สถานะตัวรถ &amp; ลมยาง 4 ล้อ</span>
@@ -716,11 +710,23 @@
           </div>
           <div class="perm-header-right">
             <button id="btn-back-to-wi" type="button" class="secondary-action-btn hidden">← กลับหน้าคู่มือ Step WI</button>
+            <button id="btn-edit-vehicle-profile" type="button" class="secondary-action-btn">ตั้งค่ารถและธีม</button>
             <button id="btn-close-settings" class="close-modal-btn">✕ ปิด</button>
           </div>
         </div>
 
         <div class="settings-body">
+          <div class="settings-quick-actions">
+            <button id="btn-permissions-menu" type="button" class="top-status-pill perm-status-pill pending" title="ตรวจสอบสิทธิ์กล่อง Android AI Box">
+              <span id="perm-dot" class="status-dot offline"></span><span id="perm-pill-text">สิทธิ์ WI 0/9</span>
+            </button>
+            <button id="btn-app-updater" type="button" class="top-status-pill version-badge updater-pill" title="ตรวจและติดตั้ง OTA">
+              <span class="status-dot primary-dot"></span><span id="app-version-tag">v2.10.0</span>
+              <span id="updater-badge-dot" class="updater-badge-dot hidden" aria-hidden="true"></span>
+            </button>
+            <button id="btn-open-diagnostics-settings" type="button" class="secondary-action-btn">Diagnostics &amp; Tools</button>
+            <button id="btn-open-network-settings" type="button" class="secondary-action-btn">Network</button>
+          </div>
           <div class="gac-auth-tabs" role="tablist">
             <button id="tab-btn-gac-otp" type="button" class="gac-auth-tab active">📱 เบอร์โทร + Snap Captcha + OTP (วิธีหลักเท่านั้น)</button>
           </div>
@@ -829,6 +835,68 @@
           <div id="cfg-test-result" class="cfg-test-result hidden"></div>
         </div>
       </div>
+    </div>
+
+    <div id="vehicle-profile-modal" class="modal-backdrop hidden">
+      <section class="modal-window vehicle-profile-window" role="dialog" aria-modal="true" aria-labelledby="vehicle-profile-title">
+        <header class="modal-header">
+          <div>
+            <h2 id="vehicle-profile-title">Confirm &amp; Personalize Your GAC Vehicle</h2>
+            <p class="modal-sub">ยืนยันรุ่นรถและข้อมูลส่วนตัว • บันทึกแยกตาม VIN</p>
+          </div>
+          <button id="btn-close-vehicle-profile" type="button" class="close-modal-btn" aria-label="ปิด">✕</button>
+        </header>
+        <div class="vehicle-profile-body">
+          <label class="form-group">รุ่นรถ
+            <select id="profile-model-select"></select>
+          </label>
+          <label class="form-group">Trim / Badge
+            <input id="profile-trim" type="text" maxlength="40" />
+          </label>
+          <div class="vehicle-profile-fields">
+            <label class="form-group">ชื่อเล่นรถ
+              <input id="profile-nickname" type="text" maxlength="32" placeholder="เช่น น้องส้ม" />
+            </label>
+            <label class="form-group">สีรถ
+              <select id="profile-color">
+                <option value="VOLCANO_ORANGE">Volcano Orange</option><option value="ICELAND_GREY">Iceland Grey</option>
+                <option value="ALPINE_WHITE">Alpine White</option><option value="ONYX_BLACK">Onyx Black</option>
+              </select>
+            </label>
+            <label class="form-group">ทะเบียน
+              <input id="profile-plate" type="text" maxlength="16" />
+            </label>
+            <label class="form-group">จังหวัด
+              <input id="profile-province" type="text" maxlength="40" />
+            </label>
+          </div>
+          <div class="vehicle-profile-fields">
+            <label class="form-group">Theme Swatch
+              <select id="profile-swatch">
+                <option value="AUTO_MODEL">Auto model</option><option value="PURE_MINIMAL">Pure Minimal</option>
+                <option value="AION_CYAN">AION Cyan</option><option value="SUNSET_ORANGE">Sunset Orange</option>
+                <option value="HYPTEC_CHAMPAGNE">Hyptec Champagne</option><option value="EMERALD_MINT">Emerald Mint</option>
+                <option value="TITANIUM_SLATE">Titanium Slate</option><option value="NEBULA_PURPLE">Nebula Purple</option>
+              </select>
+            </label>
+            <label class="form-group">Light / Dark mode
+              <select id="profile-theme-mode">
+                <option value="auto">Auto</option><option value="dark">Dark</option><option value="light">Light</option>
+              </select>
+            </label>
+          </div>
+          <label class="form-group">ภาพรถส่วนตัว (ไม่บังคับ)
+            <input id="profile-image-file" type="file" accept="image/png,image/jpeg,image/webp" />
+          </label>
+          <article class="vehicle-profile-preview">
+            <img id="profile-preview-img" alt="" />
+            <div><strong id="profile-preview-name">AION V 602 Luxury</strong><span id="profile-preview-identity">Showroom preview</span></div>
+          </article>
+          <footer class="modal-footer">
+            <button id="btn-save-vehicle-profile" type="button" class="primary-action-btn">ยืนยันและบันทึก</button>
+          </footer>
+        </div>
+      </section>
     </div>
 
     <!-- ==================== AI BOX STEP WI PERMISSION ONBOARDING WIZARD ==================== -->

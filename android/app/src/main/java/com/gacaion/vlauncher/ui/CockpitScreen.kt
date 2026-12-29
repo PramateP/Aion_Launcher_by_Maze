@@ -43,8 +43,7 @@ fun CockpitScreen(
     val weather by controller.weather.collectAsState()
     val network by controller.network.collectAsState()
     val vehicle by controller.vehicle.collectAsState()
-    val wizardSteps by controller.wizardSteps.collectAsState()
-    val updater by controller.updater.collectAsState()
+    val ownerProfile by controller.ownerVehicleProfile.collectAsState()
     val media by controller.media.collectAsState()
     val gps by controller.gps.collectAsState()
     val splitPresets by controller.splitPresets.collectAsState()
@@ -131,8 +130,6 @@ fun CockpitScreen(
 
                             val netLabel = when {
                                 !network.online || network.transport == "none" -> "Offline"
-                                network.transport == "wifi" -> network.networkName.ifBlank { "Wi-Fi" }
-                                network.transport == "cellular" -> network.cellularGen.ifBlank { "4G/5G" }
                                 else -> "Online"
                             }
                             TopStatusPill(
@@ -140,7 +137,7 @@ fun CockpitScreen(
                                 text = netLabel,
                                 bg = p.surfaceHigh,
                                 fg = p.textPrimary,
-                                onClick = { controller.openDialog(ActiveDialog.NETWORK_SWITCHER) }
+                                onClick = { controller.openDialog(ActiveDialog.SETTINGS) }
                             )
 
                             val gacDot = when (vehicle.gacSessionState) {
@@ -169,25 +166,7 @@ fun CockpitScreen(
                                 text = gacText,
                                 bg = gacBg,
                                 fg = gacFg,
-                                onClick = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
-                            )
-
-                            val grantedCount = wizardSteps.count { it.granted }
-                            val allDone = wizardSteps.isNotEmpty() && grantedCount == wizardSteps.size
-                            TopStatusPill(
-                                dotColor = if (allDone) p.success else p.warning,
-                                text = "WI $grantedCount/${wizardSteps.size}",
-                                bg = if (allDone) p.successContainer else p.warningContainer,
-                                fg = if (allDone) p.success else p.warning,
-                                onClick = { controller.openDialog(ActiveDialog.SETUP_WIZARD) }
-                            )
-
-                            TopStatusPill(
-                                dotColor = if (updater.hasUpdate) p.success else p.primary,
-                                text = "v${updater.currentVersion}" + if (updater.hasUpdate) " • อัปเดต!" else "",
-                                bg = if (updater.hasUpdate) p.successContainer else p.surfaceHigh,
-                                fg = if (updater.hasUpdate) p.success else p.textSecondary,
-                                onClick = { controller.openDialog(ActiveDialog.GIT_UPDATER) }
+                                onClick = { controller.openDialog(ActiveDialog.SETTINGS) }
                             )
                         }
 
@@ -266,27 +245,27 @@ fun CockpitScreen(
                                 )
                             }
 
-                            // System Tools: Quick Home, App Recovery & Backup/Restore
+                            // Settings contains account, vehicle, theme, update and diagnostic controls.
                             Row(
                                 modifier = Modifier
                                     .height(34.dp)
                                     .clip(RoundedCornerShape(99.dp))
                                     .background(p.surfaceHigh)
                                     .border(1.dp, p.outline, RoundedCornerShape(99.dp))
-                                    .clickable { controller.openDialog(ActiveDialog.SYSTEM_TOOLS) }
+                                    .clickable { controller.openDialog(ActiveDialog.SETTINGS) }
                                     .padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Icon(
-                                    Icons.Rounded.Build,
-                                    contentDescription = "เครื่องมือกู้คืนและสำรองข้อมูล",
+                                    Icons.Rounded.Settings,
+                                    contentDescription = "ตั้งค่า",
                                     tint = p.primary,
                                     modifier = Modifier.size(15.dp)
                                 )
                                 if (!isCompactWidth) {
                                     Text(
-                                        "เครื่องมือ",
+                                        "ตั้งค่า",
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = p.textPrimary,
@@ -328,21 +307,6 @@ fun CockpitScreen(
                                 )
                             }
 
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(p.surfaceHigh)
-                                    .clickable { controller.toggleTheme() },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    if (p.isDark) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
-                                    contentDescription = "สลับธีม",
-                                    tint = p.textPrimary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
                         }
                     }
                 }
@@ -367,6 +331,7 @@ fun CockpitScreen(
                         RightVehicleColumn(
                             modifier = Modifier.weight(0.62f),
                             vehicle = vehicle,
+                            ownerProfile = ownerProfile,
                             gps = gps,
                             tripA = tripA,
                             tripB = tripB,
@@ -378,7 +343,7 @@ fun CockpitScreen(
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
                             onOpenTariffSettings = { controller.openDialog(ActiveDialog.TARIFF_SETTINGS) },
                             onSyncNow = controller::fetchGacVehicleStatusNow,
-                            onOpenGacLogin = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
+                            onOpenGacLogin = { controller.openDialog(ActiveDialog.SETTINGS) }
                         )
                     }
                 } else {
@@ -405,6 +370,7 @@ fun CockpitScreen(
                                 .fillMaxWidth()
                                 .height(580.dp),
                             vehicle = vehicle,
+                            ownerProfile = ownerProfile,
                             gps = gps,
                             tripA = tripA,
                             tripB = tripB,
@@ -416,7 +382,7 @@ fun CockpitScreen(
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
                             onOpenTariffSettings = { controller.openDialog(ActiveDialog.TARIFF_SETTINGS) },
                             onSyncNow = controller::fetchGacVehicleStatusNow,
-                            onOpenGacLogin = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
+                            onOpenGacLogin = { controller.openDialog(ActiveDialog.SETTINGS) }
                         )
                     }
                 }

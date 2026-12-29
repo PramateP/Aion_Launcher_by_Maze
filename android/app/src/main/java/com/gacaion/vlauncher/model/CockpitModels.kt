@@ -3,7 +3,7 @@ package com.gacaion.vlauncher.model
 import androidx.compose.ui.graphics.ImageBitmap
 
 const val SELF_LAUNCHER_PKG = "com.gacaion.vlauncher"
-const val SELF_LAUNCHER_LABEL = "AION V ข้อมูลรถ"
+const val SELF_LAUNCHER_LABEL = "GAC Cockpit ข้อมูลรถ"
 const val AION_V_BATTERY_CAPACITY_KWH = 75.3
 
 const val TARIFF_TOU_OFF_PEAK = "tou_offpeak" // ~3.00 THB/kWh (2.6369 + Ft 0.1623 + VAT 7%)
@@ -194,6 +194,127 @@ data class VehicleState(
     val gacSessionState: String = "demo" // "demo" | "connected" | "offline" | "auth_expired"
 )
 
+enum class VehicleBrandLine { AION, HYPTEC, GAC }
+
+enum class CockpitThemeMode { LIGHT, DARK, AUTO }
+
+enum class CockpitThemeSwatch {
+    AUTO_MODEL,
+    PURE_MINIMAL,
+    AION_CYAN,
+    SUNSET_ORANGE,
+    HYPTEC_CHAMPAGNE,
+    EMERALD_MINT,
+    TITANIUM_SLATE,
+    NEBULA_PURPLE
+}
+
+data class VehicleFeatureSupport(
+    val remoteClimate: Boolean = true,
+    val charging: Boolean = true,
+    val batteryPreconditioning: Boolean = false,
+    val smartFridge: Boolean = false,
+    val tpms: Boolean = true,
+    val doors: Boolean = true,
+    val trunk: Boolean = true
+)
+
+data class VehicleBrandProfile(
+    val modelId: String,
+    val brandLine: VehicleBrandLine,
+    val displayName: String,
+    val defaultTrimBadges: List<String>,
+    val defaultTrimText: String,
+    val vehicleHeroImage: String?,
+    val defaultAccentPalette: Long,
+    val supportedFeatures: VehicleFeatureSupport
+)
+
+data class OwnerVehicleProfile(
+    val vin: String = "",
+    val modelId: String = "AION_V_602",
+    val trimText: String = "602 Luxury",
+    val carNickname: String = "",
+    val licensePlate: String = "",
+    val plateProvince: String = "",
+    val vehicleColor: String = "",
+    val customVehicleImage: String = "",
+    val themeSwatch: CockpitThemeSwatch = CockpitThemeSwatch.AUTO_MODEL,
+    val confirmed: Boolean = false
+)
+
+object VehicleBrandProfiles {
+    val all = listOf(
+        VehicleBrandProfile(
+            "AION_V_602", VehicleBrandLine.AION, "AION V",
+            listOf("602 Luxury", "500 Premium"), "602 Luxury",
+            "vehicles/aion-v-orange-34.png", 0xFF38BDF8,
+            VehicleFeatureSupport(batteryPreconditioning = true, smartFridge = true)
+        ),
+        VehicleBrandProfile(
+            "AION_V_500", VehicleBrandLine.AION, "AION V",
+            listOf("500 Premium", "602 Luxury"), "500 Premium",
+            "vehicles/aion-v-grey-34.webp", 0xFF38BDF8,
+            VehicleFeatureSupport(batteryPreconditioning = true)
+        ),
+        VehicleBrandProfile(
+            "AION_Y_PLUS", VehicleBrandLine.AION, "AION Y Plus",
+            listOf("490 Premium", "410 Premium"), "490 Premium",
+            "vehicles/aion-y-plus-34.png", 0xFF38BDF8,
+            VehicleFeatureSupport()
+        ),
+        VehicleBrandProfile(
+            "AION_UT", VehicleBrandLine.AION, "AION UT",
+            listOf("Standard", "Premium"), "Premium",
+            "vehicles/aion-ut-34.png", 0xFF38BDF8,
+            VehicleFeatureSupport()
+        ),
+        VehicleBrandProfile(
+            "AION_ES", VehicleBrandLine.AION, "AION ES",
+            listOf("Standard", "Premium"), "Standard",
+            null, 0xFF38BDF8, VehicleFeatureSupport()
+        ),
+        VehicleBrandProfile(
+            "HYPTEC_HT", VehicleBrandLine.HYPTEC, "HYPTEC HT",
+            listOf("620 Luxury", "Gullwing"), "620 Luxury",
+            "vehicles/hyptec-ht-34.png", 0xFFD4AF37,
+            VehicleFeatureSupport(batteryPreconditioning = true)
+        ),
+        VehicleBrandProfile(
+            "HYPTEC_SSR", VehicleBrandLine.HYPTEC, "HYPTEC SSR",
+            listOf("Ultimate", "Gullwing"), "Ultimate",
+            null, 0xFFD4AF37,
+            VehicleFeatureSupport(batteryPreconditioning = true, trunk = false)
+        ),
+        VehicleBrandProfile(
+            "GAC_M8", VehicleBrandLine.GAC, "GAC M8",
+            listOf("Luxury", "Premium"), "Luxury",
+            null, 0xFF94A3B8,
+            VehicleFeatureSupport(charging = false, batteryPreconditioning = false)
+        )
+    )
+
+    fun byId(modelId: String): VehicleBrandProfile =
+        all.firstOrNull { it.modelId == modelId } ?: all.first()
+
+    fun match(modelName: String?): VehicleBrandProfile {
+        val model = modelName.orEmpty().uppercase()
+            .replace('-', ' ')
+            .replace(Regex("\\s+"), " ")
+        return when {
+            "SSR" in model -> byId("HYPTEC_SSR")
+            "HYPTEC" in model && "HT" in model -> byId("HYPTEC_HT")
+            "HYPTEC" in model -> byId("HYPTEC_HT")
+            "M8" in model -> byId("GAC_M8")
+            "AION ES" in model -> byId("AION_ES")
+            "AION UT" in model || model == "UT" -> byId("AION_UT")
+            "Y PLUS" in model || "AION Y" in model -> byId("AION_Y_PLUS")
+            "500" in model && ("V" in model || "PREMIUM" in model) -> byId("AION_V_500")
+            else -> byId("AION_V_602")
+        }
+    }
+}
+
 data class SyncSettingsState(
     val autoRefreshOnReconnect: Boolean = true,
     val cellularPollIntervalSec: Int = 90, // 30, 90, 180, 0 (manual)
@@ -294,6 +415,8 @@ enum class ActiveDialog {
     TRIP_HISTORY,
     NETWORK_SWITCHER,
     GAC_LOGIN,
+    VEHICLE_CONFIRMATION,
+    SETTINGS,
     SETUP_WIZARD,
     GIT_UPDATER,
     SYSTEM_TOOLS,

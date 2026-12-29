@@ -6,7 +6,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,23 +29,20 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gacaion.vlauncher.CockpitController
-import com.gacaion.vlauncher.R
 import com.gacaion.vlauncher.model.ActiveDialog
 import com.gacaion.vlauncher.model.ElectricityTariffState
 import com.gacaion.vlauncher.model.TireData
 import com.gacaion.vlauncher.model.TripSlot
 import com.gacaion.vlauncher.model.VehicleState
+import com.gacaion.vlauncher.model.VehicleBrandProfiles
 import java.util.Locale
 import kotlin.math.cos
 import kotlin.math.roundToInt
@@ -69,6 +65,8 @@ fun GacVehicleSplitScreen(
     val clockTime by controller.clockTime.collectAsState()
     val weather by controller.weather.collectAsState()
     val vehicle by controller.vehicle.collectAsState()
+    val ownerProfile by controller.ownerVehicleProfile.collectAsState()
+    val features = VehicleBrandProfiles.byId(ownerProfile.modelId).supportedFeatures
     val gps by controller.gps.collectAsState()
     val tripA by controller.tripA.collectAsState()
     val tripB by controller.tripB.collectAsState()
@@ -141,7 +139,7 @@ fun GacVehicleSplitScreen(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(99.dp))
                                 .background(if (vehicle.gacSessionState == "auth_expired") p.errorContainer else p.surfaceHigh)
-                                .clickable { controller.openDialog(ActiveDialog.GAC_LOGIN) }
+                                .clickable { controller.openDialog(ActiveDialog.SETTINGS) }
                                 .padding(horizontal = 8.dp, vertical = 4.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -230,7 +228,6 @@ fun GacVehicleSplitScreen(
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val needsScroll = maxHeight < 490.dp
-                    val splitLogoHeight = (maxWidth * 0.036f).coerceIn(13.dp, 16.5.dp)
                     val containerMod = if (needsScroll) {
                         Modifier
                             .fillMaxSize()
@@ -261,15 +258,14 @@ fun GacVehicleSplitScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(5.dp)
                             ) {
-                                Image(
-                                    painter = painterResource(R.drawable.gac_aion_v_602_luxury_logo),
-                                    contentDescription = vehicle.modelName,
-                                    contentScale = ContentScale.Fit,
-                                    colorFilter = ColorFilter.tint(p.textPrimary),
-                                    modifier = Modifier
-                                        .height(splitLogoHeight)
-                                        .aspectRatio(GAC_AION_V_LOGO_ASPECT)
+                                VehicleModelWordmark(
+                                    model = VehicleBrandProfiles.byId(ownerProfile.modelId),
+                                    trimText = ownerProfile.trimText,
+                                    palette = p,
+                                    compact = true
                                 )
+                                OwnerNickname(ownerProfile, p, compact = true)
+                                OwnerPlateBadge(ownerProfile, p, compact = true)
                                 Text(
                                     vehicle.vin.takeLast(6),
                                     fontSize = 9.5.sp,
@@ -283,19 +279,21 @@ fun GacVehicleSplitScreen(
                                         .background(p.primaryContainer.copy(alpha = 0.7f))
                                         .padding(horizontal = 5.dp, vertical = 2.dp)
                                 )
-                                SplitMiniStatusChip(
-                                    label = when {
-                                        vehicle.anyDoorOpen -> "🚪 เปิด!"
-                                        vehicle.isLocked -> "🔒 ล็อก"
-                                        else -> "🔓 ไม่ล็อก"
-                                    },
-                                    warn = vehicle.anyDoorOpen || !vehicle.isLocked,
-                                    p = p
-                                )
-                                if (vehicle.acOn) {
+                                if (features.doors) {
+                                    SplitMiniStatusChip(
+                                        label = when {
+                                            vehicle.anyDoorOpen -> "🚪 เปิด!"
+                                            vehicle.isLocked -> "🔒 ล็อก"
+                                            else -> "🔓 ไม่ล็อก"
+                                        },
+                                        warn = vehicle.anyDoorOpen || !vehicle.isLocked,
+                                        p = p
+                                    )
+                                }
+                                if (features.remoteClimate && vehicle.acOn) {
                                     SplitMiniStatusChip("❄️ แอร์", warn = false, p = p)
                                 }
-                                if (vehicle.isCharging) {
+                                if (features.charging && vehicle.isCharging) {
                                     SplitMiniStatusChip("⚡ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)}kW", warn = false, p = p)
                                 }
                                 if (vehicle.gacSessionState == "auth_expired") {
@@ -309,7 +307,7 @@ fun GacVehicleSplitScreen(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(99.dp))
                                             .background(p.errorContainer)
-                                            .clickable { controller.openDialog(ActiveDialog.GAC_LOGIN) }
+                                            .clickable { controller.openDialog(ActiveDialog.SETTINGS) }
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     )
                                 }
@@ -339,9 +337,19 @@ fun GacVehicleSplitScreen(
                             }
                         }
 
+                        VehicleShowroomStage(
+                            modifier = if (needsScroll) {
+                                Modifier.fillMaxWidth().height(88.dp)
+                            } else {
+                                Modifier.fillMaxWidth().weight(0.16f)
+                            },
+                            profile = ownerProfile,
+                            isCharging = vehicle.isCharging
+                        )
+
                         // Row 2: Compact Twin Gauges (SoC Ring + Analog-Digital Speedometer)
                         SplitTwinGaugesRow(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(148.dp) else Modifier.fillMaxWidth().weight(0.30f),
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(148.dp) else Modifier.fillMaxWidth().weight(0.25f),
                             vehicle = vehicle,
                             speedKmh = gps.speedKmh,
                             headingDeg = gps.headingDeg,
@@ -350,7 +358,7 @@ fun GacVehicleSplitScreen(
 
                         // Row 3: Compact Structural Blueprint + 4-Wheel TPMS (guaranteed 50/50 front/rear height)
                         SplitBlueprintTpmsCard(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(172.dp) else Modifier.fillMaxWidth().weight(0.35f),
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(172.dp) else Modifier.fillMaxWidth().weight(0.29f),
                             vehicle = vehicle,
                             p = p,
                             onCycleTpmsUnit = controller::cycleTpmsUnit
@@ -358,14 +366,14 @@ fun GacVehicleSplitScreen(
 
                         // Row 4: 4 Sub-Metrics Strip
                         FourSubMetricsRow(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(56.dp) else Modifier.fillMaxWidth().weight(0.13f),
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(56.dp) else Modifier.fillMaxWidth().weight(0.11f),
                             vehicle = vehicle,
                             p = p
                         )
 
                         // Row 5: Compact Trip A / Trip B Row with Cost Estimator
                         SplitTripPairRow(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(106.dp) else Modifier.fillMaxWidth().weight(0.22f),
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(106.dp) else Modifier.fillMaxWidth().weight(0.19f),
                             tripA = tripA,
                             tripB = tripB,
                             tripHistoryCount = tripHistory.size,
@@ -625,6 +633,7 @@ private fun SplitBlueprintTpmsCard(
                 StructuralChassisCanvas(
                     modifier = Modifier.fillMaxHeight(0.88f).aspectRatio(0.49f),
                     vehicle = vehicle,
+                    features = features,
                     p = p
                 )
             }

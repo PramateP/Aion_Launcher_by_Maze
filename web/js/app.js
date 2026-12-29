@@ -1,5 +1,11 @@
 import { GacCloudClient } from './gac-client.js';
-import { AION_V_COLORS, GAC_THAILAND_MODELS } from './vehicle-catalog.js';
+import {
+  AION_V_COLORS,
+  GAC_THAILAND_MODELS,
+  createVehicleWordmark,
+  matchGacModelFromApi,
+  resolveVehicleVisual,
+} from './vehicle-catalog.js';
 import {
   AndroidBoxBridge,
   AI_BOX_PERMISSION_STEPS,
@@ -15,7 +21,108 @@ const androidBridge = new AndroidBoxBridge();
 const netManager = new NetworkStatusManager();
 const APP_VERSION = androidBridge.getAppVersion();
 const currentLayout = 'rhd';
-let currentTheme = androidBridge.getThemeMode();
+let currentThemeMode = androidBridge.getThemeMode();
+let currentTheme = currentThemeMode;
+let currentThemeSwatch = androidBridge.getThemeSwatch();
+const VEHICLE_PROFILE_KEY_PREFIX = 'gac_vehicle_profile_v1_';
+let platePrivacyMask = false;
+let pendingVehicleImageData = '';
+
+function getVehicleProfile(vin, model = GAC_THAILAND_MODELS.AION_V_602) {
+  try {
+    const saved = localStorage.getItem(`${VEHICLE_PROFILE_KEY_PREFIX}${vin || 'offline'}`);
+    if (saved) return { ...model.defaults, ...JSON.parse(saved), vin: vin || '' };
+  } catch (error) {
+    console.warn('Unable to load saved vehicle profile', error);
+  }
+  return {
+    vin: vin || '',
+    modelId: model.id,
+    trimText: model.defaultTrimText,
+    carNickname: '',
+    licensePlate: '',
+    plateProvince: '',
+    vehicleColor: '',
+    customVehicleImage: '',
+    themeSwatch: 'AUTO_MODEL',
+    themeMode: currentTheme,
+    confirmed: false,
+  };
+}
+
+function saveVehicleProfile(profile) {
+  try {
+    localStorage.setItem(`${VEHICLE_PROFILE_KEY_PREFIX}${profile.vin || 'offline'}`, JSON.stringify(profile));
+  } catch (error) {
+    console.warn('Unable to save vehicle profile', error);
+    showToast('บันทึกโปรไฟล์รถไม่สำเร็จ');
+    return false;
+  }
+  return true;
+}
+
+function openVehicleProfileDialog(force = false) {
+  const spec = gac.state.spec || {};
+  const matched = GAC_THAILAND_MODELS[spec.modelId] ||
+    matchGacModelFromApi(spec.modelName || '', Number(spec.maxRangeNEDC) || 0) ||
+    GAC_THAILAND_MODELS.AION_V_602;
+  const vin = spec.vin || gac.config.vin || '';
+  const saved = getVehicleProfile(vin, matched);
+  if (!force && saved.confirmed) return;
+
+  const modal = document.getElementById('vehicle-profile-modal');
+  const modelSelect = document.getElementById('profile-model-select');
+  modelSelect.innerHTML = '';
+  Object.values(GAC_THAILAND_MODELS).forEach((model) => {
+    const option = document.createElement('option');
+    option.value = model.id;
+    option.textContent = `${model.brandLine} • ${model.displayName}`;
+    option.selected = model.id === (saved.modelId || matched.id);
+    modelSelect.appendChild(option);
+  });
+  document.getElementById('profile-trim').value = saved.trimText || matched.defaultTrimText;
+  document.getElementById('profile-nickname').value = saved.carNickname || '';
+  document.getElementById('profile-plate').value = saved.licensePlate || '';
+  document.getElementById('profile-province').value = saved.plateProvince || '';
+  document.getElementById('profile-color').value = saved.vehicleColor || matched.defaultColor || 'Volcano Orange';
+  document.getElementById('profile-swatch').value = saved.themeSwatch || 'AUTO_MODEL';
+  document.getElementById('profile-theme-mode').value = saved.themeMode || currentTheme;
+  pendingVehicleImageData = saved.customVehicleImage || '';
+  document.getElementById('profile-image-file').value = '';
+  modal.classList.remove('hidden');
+  updateVehicleProfilePreview(vin);
+}
+
+function updateVehicleProfilePreview(vin = gac.state.spec?.vin || '') {
+  const model = GAC_THAILAND_MODELS[document.getElementById('profile-model-select')?.value] ||
+    GAC_THAILAND_MODELS.AION_V_602;
+  const color = document.getElementById('profile-color')?.value || model.defaultColor;
+  const visual = resolveVehicleVisual({ modelId: model.id, colorCode: color });
+  const image = document.getElementById('profile-preview-img');
+  if (image) image.src = pendingVehicleImageData || visual.imgSrc || createVehicleWordmark(model);
+  const trim = document.getElementById('profile-trim')?.value || model.defaultTrimText;
+  const name = document.getElementById('profile-preview-name');
+  if (name) name.textContent = `${model.displayName} ${trim}`.trim();
+  const nickname = document.getElementById('profile-nickname')?.value.trim();
+  const plate = document.getElementById('profile-plate')?.value.trim();
+  const province = document.getElementById('profile-province')?.value.trim();
+  const identity = document.getElementById('profile-preview-identity');
+  if (identity) {
+    identity.textContent = [
+      nickname,
+      [plate, province].filter(Boolean).join(' · '),
+      vin ? `VIN •••${vin.slice(-4)}` : 'Offline profile',
+    ].filter(Boolean).join(' • ');
+  }
+}
+
+function updateOwnerPlateBadge(profile) {
+  const badge = document.getElementById('owner-plate-badge');
+  if (!badge) return;
+  const plate = [profile.licensePlate, profile.plateProvince].filter(Boolean).join(' · ');
+  badge.textContent = platePrivacyMask ? '••• ••••' : plate;
+  badge.classList.toggle('hidden', !plate);
+}
 
 const appVersionTag = document.getElementById('app-version-tag');
 if (appVersionTag) {
@@ -26,7 +133,10 @@ const THEME_SUN_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="non
 const THEME_MOON_SVG = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
 
 function applyThemeMode(mode) {
-  currentTheme = mode === 'light' ? 'light' : 'dark';
+  currentThemeMode = ['light', 'dark', 'auto'].includes(mode) ? mode : 'dark';
+  currentTheme = currentThemeMode === 'auto'
+    ? (new Date().getHours() < 7 || new Date().getHours() >= 19 ? 'dark' : 'light')
+    : currentThemeMode;
   document.documentElement.setAttribute('data-theme', currentTheme);
   const metaTheme = document.getElementById('meta-theme-color');
   if (metaTheme) {
@@ -39,11 +149,32 @@ function applyThemeMode(mode) {
     iconWrap.innerHTML = currentTheme === 'light' ? THEME_SUN_SVG : THEME_MOON_SVG;
   }
   if (labelEl) {
-    labelEl.textContent = currentTheme === 'light' ? 'โหมดสว่าง' : 'โหมดมืด';
+    labelEl.textContent = currentThemeMode === 'auto'
+      ? 'อัตโนมัติ'
+      : currentTheme === 'light' ? 'โหมดสว่าง' : 'โหมดมืด';
   }
   if (toggleBtn) {
     toggleBtn.setAttribute('aria-pressed', currentTheme === 'light' ? 'true' : 'false');
   }
+  applyThemeSwatch(currentThemeSwatch);
+}
+
+function applyThemeSwatch(swatch, modelAccent = '#38BDF8') {
+  currentThemeSwatch = swatch || 'AUTO_MODEL';
+  document.documentElement.dataset.themeSwatch = currentThemeSwatch;
+  const accents = {
+    AION_CYAN: currentTheme === 'dark' ? '#38BDF8' : '#0284C7',
+    SUNSET_ORANGE: currentTheme === 'dark' ? '#FB923C' : '#EA580C',
+    HYPTEC_CHAMPAGNE: currentTheme === 'dark' ? '#D4AF37' : '#A16207',
+    EMERALD_MINT: currentTheme === 'dark' ? '#34D399' : '#059669',
+    TITANIUM_SLATE: currentTheme === 'dark' ? '#94A3B8' : '#475569',
+    NEBULA_PURPLE: currentTheme === 'dark' ? '#A78BFA' : '#7C3AED',
+    PURE_MINIMAL: currentTheme === 'dark' ? '#E4E4E7' : '#18181B',
+  };
+  document.documentElement.style.setProperty(
+    '--model-accent',
+    currentThemeSwatch === 'AUTO_MODEL' ? modelAccent : (accents[currentThemeSwatch] || modelAccent)
+  );
 }
 
 applyThemeMode(currentTheme);
@@ -153,18 +284,6 @@ function applyDriverLayoutClass() {
 }
 
 applyDriverLayoutClass();
-
-document.getElementById('btn-theme-toggle').addEventListener('click', () => {
-  const nextTheme = currentTheme === 'light' ? 'dark' : 'light';
-  androidBridge.saveThemeMode(nextTheme);
-  applyThemeMode(nextTheme);
-  gac.notify();
-  showToast(
-    nextTheme === 'light'
-      ? 'สลับเป็นโหมดสว่าง (Material Design 3 Light Mode)'
-      : 'สลับเป็นโหมดมืด (Material Design 3 Dark Mode)'
-  );
-});
 
 (function initFloatingQuickAssistUI() {
   const toggleBtn = document.getElementById('btn-floating-assist-toggle');
@@ -1373,20 +1492,55 @@ function renderVehicleTelemetry(state, conn) {
   const vinShortEl = document.getElementById('vehicle-vin-short');
   if (vinShortEl) vinShortEl.textContent = state.spec.vin.slice(-6);
 
-  // Normalized Model Display Name ("AION V 602 Luxury") matching Android APK
+  // Match cloud metadata to the Thai-market model profile; confirmed VIN profiles take precedence.
   const rawModelName = (state.spec && state.spec.modelName ? state.spec.modelName : '').trim();
-  const normModelUpper = rawModelName.toUpperCase().replace(/-/g, ' ').replace(/\s+/g, ' ');
-  const displayModelName =
-    !rawModelName || normModelUpper === 'AION V' || normModelUpper === 'GAC AION V' || normModelUpper === 'AIONV'
-      ? 'AION V 602 Luxury'
-      : normModelUpper.startsWith('602')
-      ? `AION V ${rawModelName}`
-      : rawModelName;
+  const matchedModel =
+    GAC_THAILAND_MODELS[state.spec.modelId] ||
+    matchGacModelFromApi(rawModelName, Number(state.spec.maxRangeNEDC) || 0) ||
+    GAC_THAILAND_MODELS.AION_V_602;
+  const ownerProfile = getVehicleProfile(state.spec.vin || gac.config.vin, matchedModel);
+  const activeModel = ownerProfile.confirmed
+    ? (GAC_THAILAND_MODELS[ownerProfile.modelId] || matchedModel)
+    : matchedModel;
+  const features = activeModel.supportedFeatures || {};
+  if (ownerProfile.confirmed && ownerProfile.themeMode && currentThemeMode !== ownerProfile.themeMode) {
+    applyThemeMode(ownerProfile.themeMode);
+  }
+  const displayModelName = `${activeModel.displayName} ${ownerProfile.trimText || activeModel.defaultTrimText}`.trim();
   const modelTitleEl = document.getElementById('car-model-title');
   if (modelTitleEl) modelTitleEl.textContent = displayModelName;
+  const logoEl = document.getElementById('official-model-logo');
+  if (logoEl) {
+    logoEl.src = activeModel.logoImg || createVehicleWordmark(activeModel);
+    logoEl.alt = `${activeModel.brandLine} ${displayModelName}`;
+    logoEl.title = logoEl.alt;
+  }
+  const nicknameEl = document.getElementById('owner-car-nickname');
+  if (nicknameEl) {
+    nicknameEl.textContent = ownerProfile.carNickname || '';
+    nicknameEl.classList.toggle('hidden', !ownerProfile.carNickname);
+  }
+  updateOwnerPlateBadge(ownerProfile);
+  applyThemeSwatch(ownerProfile.themeSwatch || 'AUTO_MODEL', activeModel.defaultAccentPalette || '#38BDF8');
+  const heroImage = resolveVehicleVisual({
+    modelId: activeModel.id,
+    colorCode: ownerProfile.vehicleColor || state.spec.colorCode || activeModel.defaultColor,
+    apiImageUrl34: state.spec.imgUrl || '',
+  });
+  const heroEl = document.getElementById('vehicle-hero-image');
+  if (heroEl) {
+    heroEl.src = ownerProfile.customVehicleImage || heroImage.imgSrc || createVehicleWordmark(activeModel);
+    heroEl.style.filter = heroImage.cssFilter || 'none';
+  }
+  const stage = document.getElementById('vehicle-showroom-stage');
+  if (stage) stage.classList.toggle('charging', Boolean(state.isCharging));
+  const previewImage = document.getElementById('profile-preview-img');
+  if (previewImage && !document.getElementById('vehicle-profile-modal')?.classList.contains('hidden')) {
+    previewImage.src = heroImage.imgSrc || createVehicleWordmark(activeModel);
+  }
 
   const eyebrowEl = document.getElementById('model-eyebrow');
-  if (eyebrowEl) eyebrowEl.textContent = state.spec.tagline || '';
+  if (eyebrowEl) eyebrowEl.textContent = activeModel.tagline || '';
   const srcChip = document.getElementById('visual-source-chip');
   if (srcChip) srcChip.textContent = 'ผังโครงสร้างตัวรถ & ลมยาง TPMS 4 ล้อ';
 
@@ -1497,6 +1651,7 @@ function renderVehicleTelemetry(state, conn) {
   // Status Chips (friendly Thai labels)
   const anyDoorOpen = state.doors.fl || state.doors.fr || state.doors.rl || state.doors.rr;
   const lockBtn = document.getElementById('badge-lock-status');
+  if (lockBtn) lockBtn.classList.toggle('hidden', features.doors === false);
   if (lockBtn) lockBtn.classList.toggle('warn', anyDoorOpen || !state.isLocked);
   const lockText = document.getElementById('badge-lock-text');
   if (lockText) {
@@ -1504,14 +1659,14 @@ function renderVehicleTelemetry(state, conn) {
   }
 
   const acBtn = document.getElementById('badge-ac-status');
-  if (acBtn) acBtn.classList.toggle('hidden', !state.hvac.acOn);
+  if (acBtn) acBtn.classList.toggle('hidden', features.remoteClimate === false || !state.hvac.acOn);
   const acText = document.getElementById('badge-ac-text');
   if (acText) acText.textContent = state.hvac.acOn ? '❄️ แอร์เย็น' : 'แอร์ปิด';
 
   const trunkBtn = document.getElementById('badge-trunk-status');
-  if (trunkBtn) trunkBtn.classList.toggle('hidden', !state.doors.trunk);
+  if (trunkBtn) trunkBtn.classList.toggle('hidden', features.trunk === false || !state.doors.trunk);
   const chargeBtn = document.getElementById('badge-chargeport-status');
-  if (chargeBtn) chargeBtn.classList.toggle('hidden', !(state.isCharging || state.doors.chargePort));
+  if (chargeBtn) chargeBtn.classList.toggle('hidden', features.charging === false || !(state.isCharging || state.doors.chargePort));
   const chargeText = document.getElementById('badge-charge-text');
   if (chargeText) {
     chargeText.textContent = state.isCharging
@@ -1542,8 +1697,14 @@ function renderVehicleTelemetry(state, conn) {
   const cpCircle = document.querySelector('#svg-charge-port circle');
   if (cpCircle) {
     const showCp = state.isCharging || state.doors.chargePort;
-    cpCircle.setAttribute('fill', showCp ? (state.isCharging ? '#5EE094' : '#FFB74D') : 'transparent');
+    cpCircle.setAttribute(
+      'fill',
+      features.charging === false ? 'transparent' : showCp ? (state.isCharging ? '#5EE094' : '#FFB74D') : 'transparent'
+    );
   }
+  document.querySelectorAll('.tpms-col').forEach((el) => {
+    el.classList.toggle('hidden', features.tpms === false);
+  });
 
   // TPMS 4 Wheels (pressure + temp + wheel bar coloring)
   const unit = state.tpmsUnit;
@@ -2340,6 +2501,7 @@ document.getElementById('btn-verify-otp').addEventListener('click', async () => 
     loginResBox.textContent =
       `✅ ${res.message || 'ล็อกอินสำเร็จ!'} (WI-09 ผ่านแล้ว)` +
       (openedGacFromWi ? " — กด '← กลับหน้าคู่มือ Step WI' เพื่อเสร็จสิ้น" : '');
+    openVehicleProfileDialog(true);
     showToast('เชื่อมต่อ GAC International และซิงค์รถสำเร็จแล้ว');
   } else {
     loginResBox.classList.remove('hidden');
@@ -2380,11 +2542,84 @@ document.getElementById('btn-gac-logout').addEventListener('click', async () => 
   showToast('ออกจากระบบ GAC Cloud แล้ว');
 });
 
-document.getElementById('cfg-gac-vehicle-select').addEventListener('change', (e) => {
+document.getElementById('cfg-gac-vehicle-select').addEventListener('change', async (e) => {
   gac.selectVehicle(e.target.value);
   populateSettingsForm();
-  gac.fetchVehicleStatus();
+  await gac.fetchVehicleStatus();
+  openVehicleProfileDialog(false);
   showToast(`เลือกใช้งานรถ VIN: ${e.target.value}`);
+});
+
+document.getElementById('btn-edit-vehicle-profile')?.addEventListener('click', () => {
+  openVehicleProfileDialog(true);
+});
+document.getElementById('btn-close-vehicle-profile')?.addEventListener('click', () => {
+  document.getElementById('vehicle-profile-modal')?.classList.add('hidden');
+});
+document.getElementById('owner-plate-badge')?.addEventListener('click', () => {
+  platePrivacyMask = !platePrivacyMask;
+  const spec = gac.state.spec || {};
+  const matched = GAC_THAILAND_MODELS[spec.modelId] ||
+    matchGacModelFromApi(spec.modelName || '') ||
+    GAC_THAILAND_MODELS.AION_V_602;
+  updateOwnerPlateBadge(getVehicleProfile(spec.vin || gac.config.vin, matched));
+});
+['profile-model-select', 'profile-color', 'profile-nickname', 'profile-plate', 'profile-province', 'profile-trim'].forEach((id) => {
+  document.getElementById(id)?.addEventListener('input', () => updateVehicleProfilePreview());
+  document.getElementById(id)?.addEventListener('change', () => updateVehicleProfilePreview());
+});
+document.getElementById('btn-save-vehicle-profile')?.addEventListener('click', () => {
+  const spec = gac.state.spec || {};
+  const vin = spec.vin || gac.config.vin || '';
+  const modelId = document.getElementById('profile-model-select').value;
+  const model = GAC_THAILAND_MODELS[modelId] || GAC_THAILAND_MODELS.AION_V_602;
+  const profile = {
+    vin,
+    modelId,
+    trimText: document.getElementById('profile-trim').value.trim() || model.defaultTrimText,
+    carNickname: document.getElementById('profile-nickname').value.trim(),
+    licensePlate: document.getElementById('profile-plate').value.trim(),
+    plateProvince: document.getElementById('profile-province').value.trim(),
+    vehicleColor: document.getElementById('profile-color').value,
+    customVehicleImage: pendingVehicleImageData,
+    themeSwatch: document.getElementById('profile-swatch').value,
+    themeMode: document.getElementById('profile-theme-mode').value,
+    confirmed: true,
+  };
+  if (!saveVehicleProfile(profile)) return;
+  androidBridge.saveThemeMode(profile.themeMode);
+  androidBridge.saveThemeSwatch(profile.themeSwatch);
+  applyThemeMode(profile.themeMode);
+  applyThemeSwatch(profile.themeSwatch, model.defaultAccentPalette);
+  document.getElementById('vehicle-profile-modal').classList.add('hidden');
+  updateOwnerPlateBadge(profile);
+  const nickname = document.getElementById('owner-car-nickname');
+  if (nickname) {
+    nickname.textContent = profile.carNickname;
+    nickname.classList.toggle('hidden', !profile.carNickname);
+  }
+  document.getElementById('car-model-title').textContent = `${model.displayName} ${profile.trimText}`.trim();
+  const logo = document.getElementById('official-model-logo');
+  if (logo) logo.src = model.logoImg || createVehicleWordmark(model);
+  showToast('บันทึกโปรไฟล์รถเรียบร้อยแล้ว');
+});
+document.getElementById('profile-image-file')?.addEventListener('change', async (event) => {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1400 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    bitmap.close();
+    pendingVehicleImageData = canvas.toDataURL('image/webp', 0.82);
+    updateVehicleProfilePreview();
+  } catch (error) {
+    console.error('Unable to prepare selected vehicle image', error);
+    showToast('เปิดรูปภาพรถไม่สำเร็จ');
+  }
 });
 
 document.getElementById('btn-refresh-vehicles').addEventListener('click', async () => {
@@ -2702,7 +2937,7 @@ document.getElementById('btn-grant-current-step').addEventListener('click', asyn
   renderPermissionsUI();
 });
 
-document.getElementById('btn-open-appinfo-fallback').addEventListener('click', () => {
+document.getElementById('btn-open-appinfo-fallback').addEventListener('click', async () => {
   const curStep = AI_BOX_PERMISSION_STEPS[activePermStepIdx] || AI_BOX_PERMISSION_STEPS[0];
   if (curStep.key === 'gacLogin') {
     await androidBridge.refreshPermissionsStatus();
@@ -2843,7 +3078,7 @@ function renderNetworkUI(status, switchState) {
 
   document.getElementById('net-hud-icon').innerHTML = NETWORK_ICONS_SVG[iconKey];
   document.getElementById('net-hud-type').textContent = isSwitching ? 'กำลังสลับ...' : hudType;
-  document.getElementById('net-hud-name').textContent = subtitle;
+  document.getElementById('net-hud-name').textContent = isOffline ? 'Offline' : 'Online';
 
   const bars = document.querySelectorAll('#net-signal-bars span');
   bars.forEach((bar, idx) => {
@@ -2933,6 +3168,10 @@ document.getElementById('btn-network-menu').addEventListener('click', () => {
 });
 document.getElementById('btn-close-network').addEventListener('click', () => {
   networkModal.classList.add('hidden');
+});
+document.getElementById('btn-open-network-settings')?.addEventListener('click', () => {
+  networkModal.classList.remove('hidden');
+  netManager.refresh();
 });
 
 document.querySelectorAll('.net-mode-card').forEach((card) => {
@@ -3424,6 +3663,9 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
   };
 
   document.getElementById('btn-system-tools')?.addEventListener('click', () => {
+    openGacSettingsModal(false);
+  });
+  document.getElementById('btn-open-diagnostics-settings')?.addEventListener('click', () => {
     renderRecoveryApps();
     toolsModal?.classList.remove('hidden');
   });
