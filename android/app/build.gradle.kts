@@ -11,8 +11,8 @@ android {
         applicationId = "com.gacaion.vlauncher"
         minSdk = 26 // Supports Android 8.0 through Android 13/14 AI Boxes (CarlinKit / Ottocast)
         targetSdk = 34
-        versionCode = 31
-        versionName = "2.13.0"
+        versionCode = 32
+        versionName = "2.14.0"
     }
 
     val keystoreFile = rootProject.file("aion-v-release.jks")
@@ -74,6 +74,8 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.2")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.2")
     implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.media:media:1.7.0")
+    implementation("androidx.media3:media3-session:1.3.1")
 }
 
 // Clean obsolete WebView and real vehicle image assets (app uses vector top-down blueprint only)

@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.14.0] - 2026-12-30
+
+### Added (Real Multi-Layer MediaSession Shuffle Control)
+- **ปุ่มสุ่มเพลง (Shuffle 🔀) ใน Media Player (`LeftMediaAppsColumn.kt`, `web/`)**:
+  - เพิ่มปุ่ม `ShuffleControlButton` / `#btn-media-shuffle` ด้านขวาของแถบปุ่มควบคุมเพลง (ใกล้มือคนขับ RHD) โดยคง `Prev / Play / Next` ไว้กึ่งกลางการ์ดสมมาตร พร้อมจุดสถานะ `Active` และรองรับทั้ง Light/Dark และ `PURE_MINIMAL`
+  - เพิ่มโหมด Responsive Compact (`maxWidth < 340.dp` / `@media (max-width: 1120px)`) เพื่อไม่ให้ปุ่มทับกันบนหน้าจอแคบ
+- **ระบบสั่งสุ่มเพลงจริง 4 ชั้น (`MediaPlaybackListenerService.kt`, `CockpitViewModel.kt`, `build.gradle.kts`, `AndroidManifest.xml`)**:
+  - เพิ่มไลบรารี `androidx.media:media:1.7.0` และ `androidx.media3:media3-session:1.3.1` (เข้ากันได้กับ `compileSdk = 34` / `minSdk = 26`) พร้อม `<queries>` สำหรับ `MediaBrowserService` และ `MediaSessionService`
+  - ตรวจจับและสั่งงานครบทั้ง 4 ชั้น: (1) `PlaybackState.CustomAction` (Spotify / YT Music), (2) `Media3` `MediaController.shuffleModeEnabled` (รันบน Main Looper อย่างปลอดภัย), (3) `MediaControllerCompat.TransportControls.setShuffleMode` พร้อม Extra Binder handshake ล่วงหน้า, และ (4) `Notification.Action` + `SET_SHUFFLE_MODE` fallback พร้อมตรวจยืนยันผลลัพธ์จริงหลัง 280–620 ms และแจ้งเตือนชัดเจนเมื่อแอปสื่อล็อกโหมดสุ่ม
+- **Web Companion PC Preview (`web/js/app.js`)**:
+  - รองรับการสุ่มเพลงถัดไปจริงไม่ซ้ำเพลงเดิมทั้งกดปุ่ม Next และเล่นต่อเนื่องอัตโนมัติ พร้อมบันทึกสถานะใน `localStorage` (`aion_v_media_shuffle`)
+
+---
+
 ## [2.13.0] - 2026-12-30
 
 ### Changed & Removed (Integrated Car+Battery Blueprint, Hero Speedometer & Zero Remote Buttons)

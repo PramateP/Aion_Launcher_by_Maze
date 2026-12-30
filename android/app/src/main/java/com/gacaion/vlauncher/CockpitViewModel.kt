@@ -54,7 +54,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.13.0).
+ * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.14.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -1418,7 +1418,9 @@ class CockpitController(
             playing = json.optBoolean("playing", false),
             positionMs = json.optLong("positionMs", 0L),
             durationMs = json.optLong("durationMs", 210_000L).coerceAtLeast(1000L),
-            artwork = art
+            artwork = art,
+            shuffleEnabled = json.optBoolean("shuffleEnabled", false),
+            shuffleSupported = json.optBoolean("shuffleSupported", false)
         )
     }
 
@@ -1456,6 +1458,28 @@ class CockpitController(
     }
 
     fun mediaControl(action: String) {
+        if (action.equals("shuffle", ignoreCase = true)) {
+            val res = MediaPlaybackListenerService.toggleShuffleDetailed(activity)
+            if (!res.optBoolean("ok", false)) {
+                showToast(res.optString("message", "ไม่สามารถสั่งสุ่มเพลงได้"))
+                return
+            }
+            val targetEnabled = res.optBoolean("targetEnabled", !_media.value.shuffleEnabled)
+            val hasReported = res.optBoolean("hasReportedState", false)
+            mainHandler.postDelayed({ refreshMediaSnapshot() }, 260L)
+            mainHandler.postDelayed({
+                refreshMediaSnapshot()
+                val cur = _media.value
+                val msg = when {
+                    !hasReported -> if (cur.shuffleEnabled) "🔀 สั่งเปิดสุ่มเพลงแล้ว" else "➡️ สั่งปิดสุ่มเพลงแล้ว"
+                    cur.shuffleEnabled == targetEnabled ->
+                        if (cur.shuffleEnabled) "🔀 เปิดสุ่มเพลง (Shuffle ON)" else "➡️ ปิดสุ่มเพลง (เล่นตามลำดับ)"
+                    else -> "ส่งคำสั่งสุ่มเพลงแล้ว — แอปสื่ออาจล็อกโหมดสุ่มในเพลย์ลิสต์หรือบัญชีนี้"
+                }
+                showToast(msg)
+            }, 620L)
+            return
+        }
         MediaPlaybackListenerService.controlPlayback(activity, action)
         mainHandler.postDelayed({ refreshMediaSnapshot() }, 250L)
     }

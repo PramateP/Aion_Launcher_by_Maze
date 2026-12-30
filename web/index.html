@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>AION V Cockpit Launcher — Material Design 3</title>
-  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.13.0" />
-  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.13.0" />
+  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.14.0" />
+  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.14.0" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,7 +31,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/cockpit.css?v=2.13.0" />
+  <link rel="stylesheet" href="css/cockpit.css?v=2.14.0" />
   <script>
     (function () {
       window.__AION_BOOT_ERRORS__ = [];
@@ -86,7 +86,7 @@
           <span id="perm-pill-text">WI 0/9</span>
         </button>
         <button id="btn-app-updater" type="button" class="sr-hidden" aria-hidden="true">
-          <span id="app-version-tag">v2.13.0</span>
+          <span id="app-version-tag">v2.14.0</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden"></span>
         </button>
       </div>
@@ -202,14 +202,26 @@
             </div>
 
             <div class="media-controls-row">
-              <button id="btn-media-prev" class="media-btn" aria-label="เพลงก่อนหน้า">
-                <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
-              </button>
-              <button id="btn-media-play" class="media-btn play-primary" aria-label="เล่นหรือหยุดชั่วคราว">
-                <svg id="icon-play-svg" viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
-              </button>
-              <button id="btn-media-next" class="media-btn" aria-label="เพลงถัดไป">
-                <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+              <div class="media-transport-center">
+                <button id="btn-media-prev" class="media-btn" aria-label="เพลงก่อนหน้า">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6 6h2v12H6zm3.5 6 8.5 6V6z"/></svg>
+                </button>
+                <button id="btn-media-play" class="media-btn play-primary" aria-label="เล่นหรือหยุดชั่วคราว">
+                  <svg id="icon-play-svg" viewBox="0 0 24 24" width="32" height="32" fill="currentColor"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                </button>
+                <button id="btn-media-next" class="media-btn" aria-label="เพลงถัดไป">
+                  <svg viewBox="0 0 24 24" width="26" height="26" fill="currentColor"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z"/></svg>
+                </button>
+              </div>
+              <button id="btn-media-shuffle" type="button" class="media-btn shuffle-btn" aria-label="สุ่มเพลง (Shuffle)" aria-pressed="false" title="สุ่มเพลง (Shuffle)">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="16 3 21 3 21 8"></polyline>
+                  <line x1="4" y1="20" x2="21" y2="3"></line>
+                  <polyline points="21 16 21 21 16 21"></polyline>
+                  <line x1="15" y1="15" x2="21" y2="21"></line>
+                  <line x1="4" y1="4" x2="9" y2="9"></line>
+                </svg>
+                <span class="shuffle-active-dot" aria-hidden="true"></span>
               </button>
             </div>
           </div>
@@ -254,7 +266,7 @@
         <div class="vehicle-header-strip">
           <div class="veh-head-left">
             <span id="veh-brand-logo-slot" class="veh-brand-logo-slot">
-              <img id="official-model-logo" src="assets/gac-aion-v-602-luxury-logo.png?v=2.13.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" title="GAC AION V 602 LUXURY" />
+              <img id="official-model-logo" src="assets/gac-aion-v-602-luxury-logo.png?v=2.14.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" title="GAC AION V 602 LUXURY" />
             </span>
             <span id="veh-nickname-pill" class="veh-nickname-pill hidden"></span>
             <button type="button" id="thai-plate-badge" class="thai-plate-badge header-plate-badge hidden" title="แตะที่ป้ายทะเบียนเพื่อซ่อน/แสดงเลข (Privacy Mask)">
@@ -1475,7 +1487,7 @@
           <button type="button" class="settings-tile-btn" id="sh-tile-gac"><strong>บัญชี GAC Cloud</strong><span id="sh-gac-sub">โหมดจำลอง (Demo)</span></button>
           <button type="button" class="settings-tile-btn" id="sh-tile-net"><strong>เครือข่าย &amp; ซิงค์</strong><span id="sh-net-sub">Online</span></button>
           <button type="button" class="settings-tile-btn" id="sh-tile-tariff"><strong>เรทค่าไฟทริป</strong><span id="sh-tariff-sub">TOU Off-Peak (3.00 ฿)</span></button>
-          <button type="button" class="settings-tile-btn" id="sh-tile-updater"><strong>อัปเดตแอป OTA</strong><span id="sh-updater-sub">v2.13.0</span></button>
+          <button type="button" class="settings-tile-btn" id="sh-tile-updater"><strong>อัปเดตแอป OTA</strong><span id="sh-updater-sub">v2.14.0</span></button>
           <button type="button" class="settings-tile-btn" id="sh-tile-wizard"><strong>สิทธิ์กล่อง AI Box</strong><span id="sh-wizard-sub">WI 0/9</span></button>
           <button type="button" class="settings-tile-btn" id="sh-tile-tools"><strong>กู้คืน &amp; สำรองข้อมูล</strong><span>Home / Force-Stop / JSON</span></button>
         </div>
@@ -1546,6 +1558,6 @@
     <div id="cockpit-toast" class="cockpit-toast hidden"></div>
   </div>
 
-  <script type="module" src="js/app.js?v=2.13.0"></script>
+  <script type="module" src="js/app.js?v=2.14.0"></script>
 </body>
 </html>

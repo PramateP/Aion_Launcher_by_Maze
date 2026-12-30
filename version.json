@@ -1,7 +1,7 @@
 {
-  "versionName": "2.13.0",
-  "versionCode": 31,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.13.0.apk",
+  "versionName": "2.14.0",
+  "versionCode": 32,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.14.0.apk",
   "publishedAt": "2026-12-30",
-  "releaseNotes": "- รวมข้อมูลแบตเตอรี่ไว้ในการ์ดตัวรถ & ลมยาง: แสดง % แบตเตอรี่ (Capsule คอนทราสต์สูง) กลางแพ็กแบตในตัวรถ พร้อมแถบสรุปด้านล่าง (ระยะทางวิ่งได้เด่นชัด + สถานะ + อุณหภูมิแบต / HV / 12V)\n- ยกเลิกแถวปุ่มสั่งงานรีโมตทั้งหมด (ล็อก/แอร์/ฝาท้าย/ตู้เย็น) เพื่อให้หน้าจอดูคลีนและเน้นข้อมูลการขับขี่ที่ใช้งานจริง\n- ขยายหน้าปัดความเร็วเข็มอนาล็อก 250° + ดิจิทัล 36 sp เต็มกรอบขวาบน พร้อมป้ายสถานะ จอดนิ่ง/กำลังขับ และเข็มทิศ ทั้งโหมดเต็มจอ Split-Screen และ Web Companion\n- ย้ายป้ายทะเบียนไทยแตะซ่อนเลข (••• ••••) ไปไว้ที่แถบหัวรถด้านบนเพื่อไม่ให้เบียดแถบแบตเตอรี่"
+  "releaseNotes": "- เพิ่มปุ่มสุ่มเพลง (Shuffle 🔀) ใน Media Player ทั้ง Native Android และ Web Companion โดยคงปุ่ม Play/Pause กึ่งกลางสมมาตรและจัดวางปุ่ม Shuffle ฝั่งขวาใกล้มือคนขับ RHD พร้อมโหมดย่อกันปุ่มทับบนจอแคบ\n- เชื่อมต่อสั่งสุ่มเพลงจริงแบบ 4 ชั้นใน MediaPlaybackListenerService: PlaybackState CustomAction (Spotify / YT Music), Media3 MediaController.shuffleModeEnabled, MediaControllerCompat.setShuffleMode และ Notification.Action fallback พร้อมตรวจยืนยันสถานะกลับจริงและแจ้งเตือนชัดเจนหากแอปสื่อล็อกโหมดสุ่ม\n- โหมดพรีวิว PC (http://localhost:8787) รองรับการสุ่มเพลงถัดไปจริงไม่ซ้ำเพลงเดิมและจำสถานะไว้ใน localStorage"
 }

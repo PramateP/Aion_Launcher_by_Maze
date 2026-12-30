@@ -362,7 +362,20 @@ let mediaState = {
   trackIdx: 0,
   elapsedSec: 102,
   volumePercent: 72,
+  shuffle: (() => {
+    try { return localStorage.getItem('aion_v_media_shuffle') === '1'; } catch (_) { return false; }
+  })(),
 };
+
+function pickNextTrackIndex(curIdx, len, shuffleOn) {
+  if (len <= 1) return 0;
+  if (!shuffleOn) return (curIdx + 1) % len;
+  let next = curIdx;
+  while (next === curIdx) {
+    next = Math.floor(Math.random() * len);
+  }
+  return next;
+}
 
 let nativeMediaSnapshot = androidBridge.getMediaState();
 
@@ -415,6 +428,12 @@ function renderMedia() {
         ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
         : '<path d="M8 5v14l11-7z"/>';
     }
+    const shuffleBtn = document.getElementById('btn-media-shuffle');
+    if (shuffleBtn) {
+      const shOn = Boolean(nativeMediaSnapshot.shuffleEnabled);
+      shuffleBtn.classList.toggle('active', shOn);
+      shuffleBtn.setAttribute('aria-pressed', shOn ? 'true' : 'false');
+    }
   } else {
     const track = PLAYLIST[mediaState.trackIdx];
     document.getElementById('media-source-badge').textContent = MEDIA_SOURCES[mediaState.sourceIdx];
@@ -447,6 +466,12 @@ function renderMedia() {
         ? '<path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/>'
         : '<path d="M8 5v14l11-7z"/>';
     }
+    const shuffleBtn = document.getElementById('btn-media-shuffle');
+    if (shuffleBtn) {
+      const shOn = Boolean(mediaState.shuffle);
+      shuffleBtn.classList.toggle('active', shOn);
+      shuffleBtn.setAttribute('aria-pressed', shOn ? 'true' : 'false');
+    }
   }
 }
 
@@ -469,7 +494,7 @@ setInterval(() => {
     const track = PLAYLIST[mediaState.trackIdx];
     mediaState.elapsedSec += 1;
     if (mediaState.elapsedSec >= track.durSec) {
-      mediaState.trackIdx = (mediaState.trackIdx + 1) % PLAYLIST.length;
+      mediaState.trackIdx = pickNextTrackIndex(mediaState.trackIdx, PLAYLIST.length, mediaState.shuffle);
       mediaState.elapsedSec = 0;
     }
     renderMedia();
@@ -492,10 +517,24 @@ document.getElementById('btn-media-next').addEventListener('click', () => {
   if (androidBridge.isNativeApk && androidBridge.mediaControl('next')) {
     return;
   }
-  mediaState.trackIdx = (mediaState.trackIdx + 1) % PLAYLIST.length;
+  mediaState.trackIdx = pickNextTrackIndex(mediaState.trackIdx, PLAYLIST.length, mediaState.shuffle);
   mediaState.elapsedSec = 0;
   mediaState.playing = true;
   renderMedia();
+});
+
+document.getElementById('btn-media-shuffle')?.addEventListener('click', () => {
+  if (androidBridge.isNativeApk && androidBridge.mediaControl('shuffle')) {
+    if (nativeMediaSnapshot && nativeMediaSnapshot.hasSession) {
+      nativeMediaSnapshot.shuffleEnabled = !nativeMediaSnapshot.shuffleEnabled;
+    }
+    renderMedia();
+    return;
+  }
+  mediaState.shuffle = !mediaState.shuffle;
+  try { localStorage.setItem('aion_v_media_shuffle', mediaState.shuffle ? '1' : '0'); } catch (_) {}
+  renderMedia();
+  showToast(mediaState.shuffle ? '🔀 เปิดสุ่มเพลง (Shuffle ON)' : '➡️ ปิดสุ่มเพลง (เล่นตามลำดับ)');
 });
 
 document.getElementById('btn-media-prev').addEventListener('click', () => {

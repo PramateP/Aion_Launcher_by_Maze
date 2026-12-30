@@ -447,48 +447,155 @@ private fun MediaProgressAndControls(
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(18.dp, Alignment.CenterHorizontally)
-        ) {
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val hasRoomForCenteredRow = maxWidth >= 340.dp
+            if (hasRoomForCenteredRow) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier.align(Alignment.Center),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 58.dp, height = 46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(p.surfaceHigh)
+                                .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                                .clickable { onMediaAction("prev") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.SkipPrevious, contentDescription = "ก่อนหน้า", tint = p.textPrimary, modifier = Modifier.size(26.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(width = 90.dp, height = 50.dp)
+                                .clip(RoundedCornerShape(99.dp))
+                                .background(p.primary)
+                                .clickable { onMediaAction("toggle") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                                contentDescription = if (media.playing) "หยุด" else "เล่น",
+                                tint = p.onPrimary,
+                                modifier = Modifier.size(32.dp)
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .size(width = 58.dp, height = 46.dp)
+                                .clip(RoundedCornerShape(14.dp))
+                                .background(p.surfaceHigh)
+                                .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                                .clickable { onMediaAction("next") },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Rounded.SkipNext, contentDescription = "ถัดไป", tint = p.textPrimary, modifier = Modifier.size(26.dp))
+                        }
+                    }
+
+                    ShuffleControlButton(
+                        modifier = Modifier.align(Alignment.CenterEnd),
+                        shuffleEnabled = media.shuffleEnabled,
+                        compact = false,
+                        p = p,
+                        onClick = { onMediaAction("shuffle") }
+                    )
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 46.dp, height = 42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(p.surfaceHigh)
+                            .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                            .clickable { onMediaAction("prev") },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.SkipPrevious, contentDescription = "ก่อนหน้า", tint = p.textPrimary, modifier = Modifier.size(22.dp))
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(width = 74.dp, height = 46.dp)
+                            .clip(RoundedCornerShape(99.dp))
+                            .background(p.primary)
+                            .clickable { onMediaAction("toggle") },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                            contentDescription = if (media.playing) "หยุด" else "เล่น",
+                            tint = p.onPrimary,
+                            modifier = Modifier.size(28.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(width = 46.dp, height = 42.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(p.surfaceHigh)
+                            .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                            .clickable { onMediaAction("next") },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Rounded.SkipNext, contentDescription = "ถัดไป", tint = p.textPrimary, modifier = Modifier.size(22.dp))
+                    }
+                    ShuffleControlButton(
+                        shuffleEnabled = media.shuffleEnabled,
+                        compact = true,
+                        p = p,
+                        onClick = { onMediaAction("shuffle") }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShuffleControlButton(
+    modifier: Modifier = Modifier,
+    shuffleEnabled: Boolean,
+    compact: Boolean,
+    p: CockpitPalette,
+    onClick: () -> Unit
+) {
+    val activeTint = if (p.isPureMinimal) p.onPrimaryContainer else p.primary
+    val bg = if (shuffleEnabled) p.primaryContainer else p.surfaceHigh
+    val borderColor = if (shuffleEnabled) p.primary else p.outline
+    val borderWidth = if (shuffleEnabled) 1.5.dp else 1.dp
+    val iconTint = if (shuffleEnabled) activeTint else p.textSecondary
+
+    Box(
+        modifier = modifier
+            .size(width = if (compact) 44.dp else 48.dp, height = if (compact) 42.dp else 46.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(bg)
+            .border(borderWidth, borderColor, RoundedCornerShape(14.dp))
+            .clickable { onClick() },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            Icons.Rounded.Shuffle,
+            contentDescription = if (shuffleEnabled) "ปิดสุ่มเพลง" else "เปิดสุ่มเพลง",
+            tint = iconTint,
+            modifier = Modifier.size(if (compact) 20.dp else 22.dp)
+        )
+        if (shuffleEnabled) {
             Box(
                 modifier = Modifier
-                    .size(width = 58.dp, height = 46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(p.surfaceHigh)
-                    .border(1.dp, p.outline, RoundedCornerShape(14.dp))
-                    .clickable { onMediaAction("prev") },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.SkipPrevious, contentDescription = "ก่อนหน้า", tint = p.textPrimary, modifier = Modifier.size(26.dp))
-            }
-            Box(
-                modifier = Modifier
-                    .size(width = 90.dp, height = 50.dp)
-                    .clip(RoundedCornerShape(99.dp))
-                    .background(p.primary)
-                    .clickable { onMediaAction("toggle") },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                    contentDescription = if (media.playing) "หยุด" else "เล่น",
-                    tint = p.onPrimary,
-                    modifier = Modifier.size(32.dp)
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(width = 58.dp, height = 46.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(p.surfaceHigh)
-                    .border(1.dp, p.outline, RoundedCornerShape(14.dp))
-                    .clickable { onMediaAction("next") },
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(Icons.Rounded.SkipNext, contentDescription = "ถัดไป", tint = p.textPrimary, modifier = Modifier.size(26.dp))
-            }
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 4.dp)
+                    .size(4.dp)
+                    .clip(CircleShape)
+                    .background(activeTint)
+            )
         }
     }
 }

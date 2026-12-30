@@ -8133,3 +8133,78 @@ button, input, select {
   border-radius: 50%;
   background: var(--md-success);
 }
+
+/* v2.14.0 Media Player Shuffle Control (Symmetrical Centered Transport + RHD Right Toggle) */
+.apps-media-zone .media-controls-row {
+  position: relative;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 0;
+}
+
+.media-transport-center {
+  display: inline-flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.apps-media-zone .media-btn.shuffle-btn {
+  position: absolute;
+  right: 0;
+  width: 48px !important;
+  height: 46px !important;
+  color: var(--md-on-surface-variant) !important;
+}
+
+.apps-media-zone .media-btn.shuffle-btn.active {
+  background: var(--md-primary-container) !important;
+  border: 1.5px solid var(--md-primary) !important;
+  color: var(--md-primary) !important;
+}
+
+[data-swatch="pure_minimal"] .apps-media-zone .media-btn.shuffle-btn.active {
+  color: var(--md-on-primary-container) !important;
+}
+
+.shuffle-active-dot {
+  position: absolute;
+  bottom: 4px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.media-btn.shuffle-btn.active .shuffle-active-dot {
+  opacity: 1;
+}
+
+@media (max-width: 1120px) {
+  .apps-media-zone .media-controls-row {
+    gap: 10px;
+  }
+  .media-transport-center {
+    gap: 10px;
+  }
+  .apps-media-zone .media-btn {
+    width: 46px !important;
+    height: 42px !important;
+  }
+  .apps-media-zone .media-btn.play-primary {
+    width: 74px !important;
+    height: 46px !important;
+  }
+  .apps-media-zone .media-btn.shuffle-btn {
+    position: static;
+    width: 44px !important;
+    height: 42px !important;
+  }
+}
