@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>AION V Cockpit Launcher — Material Design 3</title>
-  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.12.0" />
-  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.12.0" />
+  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.13.0" />
+  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.13.0" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,7 +31,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/cockpit.css?v=2.12.0" />
+  <link rel="stylesheet" href="css/cockpit.css?v=2.13.0" />
   <script>
     (function () {
       window.__AION_BOOT_ERRORS__ = [];
@@ -86,7 +86,7 @@
           <span id="perm-pill-text">WI 0/9</span>
         </button>
         <button id="btn-app-updater" type="button" class="sr-hidden" aria-hidden="true">
-          <span id="app-version-tag">v2.12.0</span>
+          <span id="app-version-tag">v2.13.0</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden"></span>
         </button>
       </div>
@@ -254,9 +254,14 @@
         <div class="vehicle-header-strip">
           <div class="veh-head-left">
             <span id="veh-brand-logo-slot" class="veh-brand-logo-slot">
-              <img id="official-model-logo" src="assets/gac-aion-v-602-luxury-logo.png?v=2.12.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" title="GAC AION V 602 LUXURY" />
+              <img id="official-model-logo" src="assets/gac-aion-v-602-luxury-logo.png?v=2.13.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" title="GAC AION V 602 LUXURY" />
             </span>
             <span id="veh-nickname-pill" class="veh-nickname-pill hidden"></span>
+            <button type="button" id="thai-plate-badge" class="thai-plate-badge header-plate-badge hidden" title="แตะที่ป้ายทะเบียนเพื่อซ่อน/แสดงเลข (Privacy Mask)">
+              <span id="plate-num-text"></span>
+              <span>·</span>
+              <small id="plate-prov-text">กรุงเทพมหานคร</small>
+            </button>
             <div id="model-eyebrow" class="sr-hidden">MAGAZINE BATTERY 2.0 • 75.3 kWh</div>
             <span id="visual-source-chip" class="sr-hidden">ผังโครงสร้างตัวรถ &amp; ลมยาง TPMS 4 ล้อ</span>
             <h1 id="car-model-title" class="sr-hidden">AION V 602 Luxury</h1>
@@ -292,7 +297,7 @@
           <div class="vehicle-center-col">
             <div class="blueprint-tpms-card">
               <div class="blueprint-head-row">
-                <span class="blueprint-title" id="stage-card-title">🚗 ผังโครงสร้างรถ &amp; ลมยาง 4 ล้อ</span>
+                <span class="blueprint-title" id="stage-card-title">🚗 ตัวรถ • แบตเตอรี่ &amp; ลมยาง 4 ล้อ</span>
                 <button type="button" id="btn-tpms-unit" class="tpms-unit-pill">🔄 หน่วย: PSI</button>
               </div>
 
@@ -385,11 +390,9 @@
                       <rect x="55" y="412" width="110" height="8" rx="4" fill="#FF8A80" stroke="#FF8A80" stroke-width="1"/>
                     </g>
                   </svg>
-                  <button type="button" id="thai-plate-badge" class="thai-plate-badge hidden" title="แตะที่ป้ายทะเบียนเพื่อซ่อน/แสดงเลข (Privacy Mask)">
-                    <span id="plate-num-text"></span>
-                    <span>·</span>
-                    <small id="plate-prov-text">กรุงเทพมหานคร</small>
-                  </button>
+                  <div class="car-center-soc-pill" id="car-center-soc-pill">
+                    <strong id="bat-soc-val">82</strong><span>%</span>
+                  </div>
                 </div>
 
                 <div class="tpms-col right">
@@ -410,6 +413,28 @@
                     <div class="tpms-temp-row"><span id="tpms-rr-health">✅ ปกติ</span> • 🌡️ <span id="tpms-rr-temp">32°C</span></div>
                   </div>
                 </div>
+              </div>
+
+              <!-- Integrated Battery Summary Footer Bar -->
+              <div class="blueprint-battery-footer">
+                <div class="bp-bat-left">
+                  <span class="bp-bat-prefix">🔋 วิ่งได้</span>
+                  <strong id="bat-range-val">494</strong>
+                  <small>กม.</small>
+                  <span class="soc-head-badge" id="battery-mode-label">🟢 พร้อมวิ่ง</span>
+                </div>
+                <div class="bp-bat-right">
+                  <span>🌡️ <span id="bat-temp-val">31.2°C</span></span>
+                  <span>• ⚡ <span id="bat-volt-val">396V</span></span>
+                  <span>• 🔋 <span id="bat-12v-val">12.6V</span></span>
+                </div>
+                <span id="bat-wltp-val" class="sr-hidden"></span>
+                <div id="bat-bar-fill" class="sr-hidden"></div>
+                <span id="charging-pill" class="sr-hidden"></span>
+                <svg class="sr-hidden" width="0" height="0" aria-hidden="true">
+                  <circle id="bat-soc-glow" cx="0" cy="0" r="0"/>
+                  <circle id="bat-soc-arc" cx="0" cy="0" r="0"/>
+                </svg>
               </div>
             </div>
 
@@ -438,142 +463,88 @@
             </div>
           </div>
 
-          <!-- Right Driver Pane (51%): Twin Cockpit Instrument Cluster (58%) + Trip A/B (42%) -->
+          <!-- Right Driver Pane (51%): Full-Width Hero Speedometer (57%) + Trip A/B (43%) — zero remote buttons -->
           <div class="vehicle-right-stack">
-            <!-- Tier 1: Enlarged SoC Ring Pod (48%) | Analog Needle + Digital Speedometer Pod (52%) -->
-            <div class="twin-gauges-card">
-              <!-- Left Pod: Enlarged SoC Ring + Remaining Range + Battery Telemetry -->
-              <div class="soc-gauge-pod">
-                <div class="gauge-pod-head">
-                  <span>🔋 แบตเตอรี่รถ</span>
-                  <strong class="soc-head-badge" id="battery-mode-label">🟢 พร้อมวิ่ง</strong>
-                </div>
+            <div class="hero-speedo-card">
+              <div class="gauge-pod-head">
+                <span id="drive-state-pill" class="drive-state-pill">🅿️ จอดนิ่ง</span>
+                <strong id="compass-badge">🧭 ทิศเหนือ N</strong>
+              </div>
 
-                <div class="soc-ring-wrap soc-ring-lg">
-                  <svg viewBox="0 0 112 112" class="soc-ring-svg">
-                    <g class="soc-inner-ticks">
-                      <line x1="56" y1="19.5" x2="56" y2="16.5" class="soc-tick"/>
-                      <line x1="74.2" y1="24.4" x2="75.8" y2="21.8" class="soc-tick"/>
-                      <line x1="87.6" y1="37.8" x2="90.2" y2="36.2" class="soc-tick"/>
-                      <line x1="92.5" y1="56" x2="95.5" y2="56" class="soc-tick"/>
-                      <line x1="87.6" y1="74.2" x2="90.2" y2="75.8" class="soc-tick"/>
-                      <line x1="74.2" y1="87.6" x2="75.8" y2="90.2" class="soc-tick"/>
-                      <line x1="56" y1="92.5" x2="56" y2="95.5" class="soc-tick"/>
-                      <line x1="37.8" y1="87.6" x2="36.3" y2="90.2" class="soc-tick"/>
-                      <line x1="24.4" y1="74.2" x2="21.8" y2="75.8" class="soc-tick"/>
-                      <line x1="19.5" y1="56" x2="16.5" y2="56" class="soc-tick"/>
-                      <line x1="24.4" y1="37.8" x2="21.8" y2="36.2" class="soc-tick"/>
-                      <line x1="37.7" y1="24.4" x2="36.2" y2="21.8" class="soc-tick"/>
-                    </g>
-                    <circle cx="56" cy="56" r="46" fill="none" stroke="var(--md-track)" stroke-width="9"/>
-                    <circle id="bat-soc-glow" cx="56" cy="56" r="46" fill="none" stroke="#5EE094" stroke-opacity="0.22" stroke-width="14"
-                            stroke-linecap="round" stroke-dasharray="237.00 289.03" transform="rotate(-90 56 56)"/>
-                    <circle id="bat-soc-arc" cx="56" cy="56" r="46" fill="none" stroke="#5EE094" stroke-width="9"
-                            stroke-linecap="round" stroke-dasharray="237.00 289.03" transform="rotate(-90 56 56)"/>
-                  </svg>
-                  <div class="soc-ring-center">
-                    <div class="soc-ring-pct-row soc-pct-lg"><strong id="bat-soc-val">82</strong><span>%</span></div>
-                    <small>แบตคงเหลือ</small>
-                  </div>
-                </div>
+              <div class="analog-speedo-wrap hero-speedo-wrap">
+                <svg id="analog-speedo-svg" viewBox="0 0 200 185" class="analog-speedo-svg" aria-label="มาตรวัดความเร็วเข็มและดิจิทัล">
+                  <!-- 250-deg Background Track (145° to 395°) -->
+                  <circle cx="100" cy="98" r="74" fill="none" stroke="var(--md-track)" stroke-width="9"
+                          stroke-linecap="round" stroke-dasharray="322.89 464.96" transform="rotate(145 100 98)"/>
+                  <!-- Redline Zone (150-180 km/h) -->
+                  <circle cx="100" cy="98" r="74" fill="none" stroke="var(--md-error)" stroke-opacity="0.28" stroke-width="9"
+                          stroke-linecap="round" stroke-dasharray="53.81 464.96" transform="rotate(353.3 100 98)"/>
+                  <!-- Glow Halo Arc -->
+                  <circle id="speedo-arc-glow" cx="100" cy="98" r="74" fill="none" stroke="var(--md-primary)" stroke-opacity="0.24" stroke-width="14"
+                          stroke-linecap="round" stroke-dasharray="0 464.96" transform="rotate(145 100 98)"/>
+                  <!-- Active Progress Arc -->
+                  <circle id="speedo-arc" cx="100" cy="98" r="74" fill="none" stroke="var(--md-primary)" stroke-width="9"
+                          stroke-linecap="round" stroke-dasharray="0 464.96" transform="rotate(145 100 98)"/>
 
-                <div class="soc-pod-footer">
-                  <div class="bat-range-row bat-range-lg">
-                    <span class="bat-range-prefix">🛣️ วิ่งได้อีก</span>
-                    <strong id="bat-range-val">494</strong>
-                    <span>กม.</span>
-                  </div>
-                  <div class="bat-inline-stats bat-stats-center">
-                    <span>🌡️ แบต <span id="bat-temp-val">31.2°C</span></span>
-                    <span>• ⚡ ไฟหลัก <span id="bat-volt-val">396V</span></span>
-                    <span>• 🔋 แบตเล็ก <span id="bat-12v-val">12.6V</span></span>
-                  </div>
-                  <span id="bat-wltp-val" class="sr-hidden"></span>
-                  <div id="bat-bar-fill" class="sr-hidden"></div>
-                  <span id="charging-pill" class="sr-hidden"></span>
+                  <!-- 19 Radial Tick Marks (every 10 km/h) -->
+                  <g class="speedo-ticks">
+                    <line x1="50.4" y1="132.7" x2="42.7" y2="138.2" class="tick major"/>
+                    <line x1="39.8" y1="121.2" x2="34.7" y2="123.2" class="tick"/>
+                    <line x1="36" y1="106.1" x2="30.6" y2="106.8" class="tick"/>
+                    <line x1="39.9" y1="91" x2="30.5" y2="89.9" class="tick major"/>
+                    <line x1="39.6" y1="75.4" x2="34.5" y2="73.4" class="tick"/>
+                    <line x1="46.8" y1="61.5" x2="42.3" y2="58.4" class="tick"/>
+                    <line x1="59.8" y1="52.8" x2="53.5" y2="45.7" class="tick major"/>
+                    <line x1="69.9" y1="40.9" x2="67.4" y2="36.1" class="tick"/>
+                    <line x1="84.5" y1="35.4" x2="83.2" y2="30" class="tick"/>
+                    <line x1="100" y1="37.5" x2="100" y2="28" class="tick major"/>
+                    <line x1="115.5" y1="35.4" x2="116.8" y2="30" class="tick"/>
+                    <line x1="130.1" y1="40.9" x2="132.6" y2="36.1" class="tick"/>
+                    <line x1="140.2" y1="52.8" x2="146.5" y2="45.7" class="tick major"/>
+                    <line x1="153.2" y1="61.5" x2="157.7" y2="58.4" class="tick"/>
+                    <line x1="160.4" y1="75.4" x2="165.5" y2="73.4" class="tick"/>
+                    <line x1="160.1" y1="91" x2="169.5" y2="89.9" class="tick major red"/>
+                    <line x1="164" y1="106.1" x2="169.4" y2="106.8" class="tick red"/>
+                    <line x1="160.2" y1="121.2" x2="165.3" y2="123.2" class="tick red"/>
+                    <line x1="149.6" y1="132.7" x2="157.3" y2="138.2" class="tick major red"/>
+                  </g>
+
+                  <!-- Small Scale Numbers (0, 30, 60, 90, 120, 150, 180) -->
+                  <g class="speedo-labels">
+                    <text x="59.5" y="129.6" class="dial-num">0</text>
+                    <text x="50.8" y="95.5" class="dial-num">30</text>
+                    <text x="67.1" y="64.2" class="dial-num">60</text>
+                    <text x="100" y="51.7" class="dial-num">90</text>
+                    <text x="132.9" y="64.2" class="dial-num">120</text>
+                    <text x="149.2" y="95.5" class="dial-num red">150</text>
+                    <text x="140.5" y="129.6" class="dial-num red">180</text>
+                  </g>
+
+                  <!-- Animated Tapered Needle (0° points right along +X; 145° = 0 km/h) -->
+                  <g id="speedo-needle" transform="rotate(145 100 98)">
+                    <polygon points="156,98 86,94.6 86,101.4" class="needle-glow"/>
+                    <polygon points="156,98 86,94.8 86,101.2" class="needle-body"/>
+                  </g>
+
+                  <!-- Dual-Ring Metallic Hub Cap -->
+                  <circle cx="100" cy="98" r="8.5" class="hub-outer"/>
+                  <circle cx="100" cy="98" r="3.6" class="hub-inner"/>
+                </svg>
+
+                <div class="digital-speed-window hero-digital-window">
+                  <strong id="speed-value">0</strong>
+                  <span>กม./ชม.</span>
                 </div>
               </div>
 
-              <!-- Right Pod: Analog Needle + Small Scale Numbers + Digital Speedometer -->
-              <div class="speed-dial-pod">
-                <div class="gauge-pod-head">
-                  <span>🚀 ความเร็วรถ</span>
-                  <strong id="compass-badge">🧭 ทิศเหนือ N</strong>
-                </div>
-
-                <div class="analog-speedo-wrap">
-                  <svg id="analog-speedo-svg" viewBox="0 0 200 185" class="analog-speedo-svg" aria-label="มาตรวัดความเร็วเข็มและดิจิทัล">
-                    <!-- 250-deg Background Track (145° to 395°) -->
-                    <circle cx="100" cy="98" r="74" fill="none" stroke="var(--md-track)" stroke-width="9"
-                            stroke-linecap="round" stroke-dasharray="322.89 464.96" transform="rotate(145 100 98)"/>
-                    <!-- Redline Zone (150-180 km/h) -->
-                    <circle cx="100" cy="98" r="74" fill="none" stroke="var(--md-error)" stroke-opacity="0.28" stroke-width="9"
-                            stroke-linecap="round" stroke-dasharray="53.81 464.96" transform="rotate(353.3 100 98)"/>
-                    <!-- Glow Halo Arc -->
-                    <circle id="speedo-arc-glow" cx="100" cy="98" r="74" fill="none" stroke="var(--md-primary)" stroke-opacity="0.24" stroke-width="14"
-                            stroke-linecap="round" stroke-dasharray="0 464.96" transform="rotate(145 100 98)"/>
-                    <!-- Active Progress Arc -->
-                    <circle id="speedo-arc" cx="100" cy="98" r="74" fill="none" stroke="var(--md-primary)" stroke-width="9"
-                            stroke-linecap="round" stroke-dasharray="0 464.96" transform="rotate(145 100 98)"/>
-
-                    <!-- 19 Radial Tick Marks (every 10 km/h) -->
-                    <g class="speedo-ticks">
-                      <line x1="50.4" y1="132.7" x2="42.7" y2="138.2" class="tick major"/>
-                      <line x1="39.8" y1="121.2" x2="34.7" y2="123.2" class="tick"/>
-                      <line x1="36" y1="106.1" x2="30.6" y2="106.8" class="tick"/>
-                      <line x1="39.9" y1="91" x2="30.5" y2="89.9" class="tick major"/>
-                      <line x1="39.6" y1="75.4" x2="34.5" y2="73.4" class="tick"/>
-                      <line x1="46.8" y1="61.5" x2="42.3" y2="58.4" class="tick"/>
-                      <line x1="59.8" y1="52.8" x2="53.5" y2="45.7" class="tick major"/>
-                      <line x1="69.9" y1="40.9" x2="67.4" y2="36.1" class="tick"/>
-                      <line x1="84.5" y1="35.4" x2="83.2" y2="30" class="tick"/>
-                      <line x1="100" y1="37.5" x2="100" y2="28" class="tick major"/>
-                      <line x1="115.5" y1="35.4" x2="116.8" y2="30" class="tick"/>
-                      <line x1="130.1" y1="40.9" x2="132.6" y2="36.1" class="tick"/>
-                      <line x1="140.2" y1="52.8" x2="146.5" y2="45.7" class="tick major"/>
-                      <line x1="153.2" y1="61.5" x2="157.7" y2="58.4" class="tick"/>
-                      <line x1="160.4" y1="75.4" x2="165.5" y2="73.4" class="tick"/>
-                      <line x1="160.1" y1="91" x2="169.5" y2="89.9" class="tick major red"/>
-                      <line x1="164" y1="106.1" x2="169.4" y2="106.8" class="tick red"/>
-                      <line x1="160.2" y1="121.2" x2="165.3" y2="123.2" class="tick red"/>
-                      <line x1="149.6" y1="132.7" x2="157.3" y2="138.2" class="tick major red"/>
-                    </g>
-
-                    <!-- Small Scale Numbers (0, 30, 60, 90, 120, 150, 180) -->
-                    <g class="speedo-labels">
-                      <text x="59.5" y="129.6" class="dial-num">0</text>
-                      <text x="50.8" y="95.5" class="dial-num">30</text>
-                      <text x="67.1" y="64.2" class="dial-num">60</text>
-                      <text x="100" y="51.7" class="dial-num">90</text>
-                      <text x="132.9" y="64.2" class="dial-num">120</text>
-                      <text x="149.2" y="95.5" class="dial-num red">150</text>
-                      <text x="140.5" y="129.6" class="dial-num red">180</text>
-                    </g>
-
-                    <!-- Animated Tapered Needle (0° points right along +X; 145° = 0 km/h) -->
-                    <g id="speedo-needle" transform="rotate(145 100 98)">
-                      <polygon points="156,98 86,94.6 86,101.4" class="needle-glow"/>
-                      <polygon points="156,98 86,94.8 86,101.2" class="needle-body"/>
-                    </g>
-
-                    <!-- Dual-Ring Metallic Hub Cap -->
-                    <circle cx="100" cy="98" r="8.5" class="hub-outer"/>
-                    <circle cx="100" cy="98" r="3.6" class="hub-inner"/>
-                  </svg>
-
-                  <div class="digital-speed-window">
-                    <strong id="speed-value">0</strong>
-                    <span>กม./ชม.</span>
-                  </div>
-                </div>
-
-                <strong id="power-kw-val" class="sr-hidden">0.0</strong>
-                <span id="gps-status-sub" class="sr-hidden"></span>
+              <div class="hero-speedo-footer">
+                <span id="hero-max-speed">🚀 สูงสุดทริป 108 กม./ชม.</span>
+                <span id="hero-avg-cons">⚡ เฉลี่ย 14.2 kWh/100</span>
               </div>
+
+              <strong id="power-kw-val" class="sr-hidden">0.0</strong>
+              <span id="gps-status-sub" class="sr-hidden"></span>
             </div>
-
-            <!-- Capability-Filtered 52px+ RHD Quick Vehicle Controls -->
-            <div id="rhd-quick-controls-row" class="rhd-quick-controls-row"></div>
 
             <!-- Tier 2: Enlarged Trip A / Trip B Cards with Electricity & Cost Estimator (2569) -->
             <div class="trip-pair-row">
@@ -1504,7 +1475,7 @@
           <button type="button" class="settings-tile-btn" id="sh-tile-gac"><strong>บัญชี GAC Cloud</strong><span id="sh-gac-sub">โหมดจำลอง (Demo)</span></button>
           <button type="button" class="settings-tile-btn" id="sh-tile-net"><strong>เครือข่าย &amp; ซิงค์</strong><span id="sh-net-sub">Online</span></button>
           <button type="button" class="settings-tile-btn" id="sh-tile-tariff"><strong>เรทค่าไฟทริป</strong><span id="sh-tariff-sub">TOU Off-Peak (3.00 ฿)</span></button>
-          <button type="button" class="settings-tile-btn" id="sh-tile-updater"><strong>อัปเดตแอป OTA</strong><span id="sh-updater-sub">v2.12.0</span></button>
+          <button type="button" class="settings-tile-btn" id="sh-tile-updater"><strong>อัปเดตแอป OTA</strong><span id="sh-updater-sub">v2.13.0</span></button>
           <button type="button" class="settings-tile-btn" id="sh-tile-wizard"><strong>สิทธิ์กล่อง AI Box</strong><span id="sh-wizard-sub">WI 0/9</span></button>
           <button type="button" class="settings-tile-btn" id="sh-tile-tools"><strong>กู้คืน &amp; สำรองข้อมูล</strong><span>Home / Force-Stop / JSON</span></button>
         </div>
@@ -1575,6 +1546,6 @@
     <div id="cockpit-toast" class="cockpit-toast hidden"></div>
   </div>
 
-  <script type="module" src="js/app.js?v=2.12.0"></script>
+  <script type="module" src="js/app.js?v=2.13.0"></script>
 </body>
 </html>

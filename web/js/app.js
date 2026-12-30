@@ -1280,58 +1280,7 @@ document.getElementById('btn-close-split').addEventListener('click', () => {
 
 renderAppsAndSplitPresets();
 
-// ==================== STRUCTURAL CHASSIS & TPMS CONTROLS ====================
-
-// Floating Badges & Chassis Quick Tap
-document.getElementById('badge-lock-status').addEventListener('click', () => {
-  gac.sendCommand('TOGGLE_LOCK');
-});
-
-document.getElementById('badge-trunk-status').addEventListener('click', () => {
-  gac.sendCommand('TOGGLE_TRUNK');
-});
-document.getElementById('svg-trunk').addEventListener('click', () => {
-  gac.sendCommand('TOGGLE_TRUNK');
-});
-
-document.getElementById('badge-chargeport-status').addEventListener('click', () => {
-  gac.sendCommand('TOGGLE_CHARGE_PORT');
-});
-document.getElementById('svg-charge-port').addEventListener('click', () => {
-  gac.sendCommand('TOGGLE_CHARGING_SIM');
-});
-
-document.querySelectorAll('[data-door]').forEach((doorEl) => {
-  doorEl.addEventListener('click', () => {
-    const d = doorEl.getAttribute('data-door');
-    gac.sendCommand('TOGGLE_DOOR', { door: d });
-  });
-});
-
-document.getElementById('badge-ac-status').addEventListener('click', () => {
-  gac.sendCommand('TOGGLE_AC');
-});
-
-const fridgeBadgeBtn = document.getElementById('badge-fridge-status');
-if (fridgeBadgeBtn) {
-  fridgeBadgeBtn.addEventListener('click', async () => {
-    const res = await gac.sendCommand('SET_FRIDGE', { cycle: true });
-    if (res && !res.ok && res.error) {
-      showToast(res.error);
-      return;
-    }
-    const fr = gac.state.fridge;
-    if (!fr.on) {
-      showToast('สั่งปิดตู้เย็น AION V แล้ว');
-    } else if (fr.mode === 'WARM') {
-      showToast(`ตั้งตู้เย็นโหมดอุ่นร้อน ${fr.tempC.toFixed(0)}°C`);
-    } else if (fr.mode === 'FREEZE') {
-      showToast(`ตั้งตู้เย็นโหมดแช่แข็ง ${fr.tempC.toFixed(0)}°C`);
-    } else {
-      showToast(`ตั้งตู้เย็นโหมดแช่เย็น ${fr.tempC.toFixed(0)}°C`);
-    }
-  });
-}
+// ==================== STRUCTURAL CHASSIS & TPMS (READ-ONLY TELEMETRY) ====================
 
 document.getElementById('btn-tpms-unit').addEventListener('click', () => {
   gac.sendCommand('CYCLE_TPMS_UNIT');
@@ -1947,6 +1896,17 @@ function updateSpeedometerUI(kmh, heading = 0, powerKw = 0) {
   }
   const speedEl = document.getElementById('speed-value');
   if (speedEl) speedEl.textContent = Math.round(kmh);
+  const drivePill = document.getElementById('drive-state-pill');
+  if (drivePill) {
+    const moving = kmh >= 1.5;
+    drivePill.textContent = moving ? '🟢 กำลังขับ' : '🅿️ จอดนิ่ง';
+    drivePill.classList.toggle('driving', moving);
+  }
+  const maxEl = document.getElementById('hero-max-speed');
+  if (maxEl) maxEl.textContent = `🚀 สูงสุดทริป ${Math.max(speedState.maxSpeedKmh || 0, Math.round(kmh))} กม./ชม.`;
+  const avgEl = document.getElementById('hero-avg-cons');
+  const consSrc = document.getElementById('hud-consumption');
+  if (avgEl && consSrc) avgEl.textContent = `⚡ เฉลี่ย ${consSrc.textContent} kWh/100`;
   const compEl = document.getElementById('compass-badge');
   if (compEl) compEl.textContent = headingToCompass(heading);
   const kwEl = document.getElementById('power-kw-val');
@@ -3944,47 +3904,6 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
       <rect x="55" y="412" width="110" height="7" rx="3.5" fill="var(--md-error)"/>
     </svg>`;
 
-  const renderQuickControls = () => {
-    const row = document.getElementById('rhd-quick-controls-row');
-    if (!row) return;
-    const model = GAC_THAILAND_MODELS[activeProfile.modelId] || GAC_THAILAND_MODELS.AION_V_602;
-    const feats = model.supportedFeatures || { hasRemoteLock: true, hasClimateControl: true, hasTailgateControl: true, hasSmartFridge: !!model.hasSmartFridge };
-    const btns = [];
-    if (feats.hasRemoteLock) btns.push({ cmd: 'lock', icon: '🔒', label: 'ล็อกรถ' });
-    if (feats.hasClimateControl) btns.push({ cmd: 'aircon-on', icon: '❄️', label: 'เปิดแอร์' });
-    if (feats.hasTailgateControl) {
-      const lbl = feats.hasGullwingDoors ? 'Gullwing' : feats.hasSlidingDoors ? 'ประตูสไลด์' : 'ฝาท้าย';
-      btns.push({ cmd: 'tailgate-open', icon: '🚗', label: lbl });
-    }
-    if (feats.hasSmartFridge) btns.push({ cmd: 'fridge-on', icon: '🧊', label: 'ตู้เย็น' });
-    row.innerHTML = '';
-    btns.forEach((b) => {
-      const isSending = cmdState.cmd === b.cmd && cmdState.phase === 'sending';
-      const isDone = cmdState.cmd === b.cmd && cmdState.phase === 'done';
-      const el = document.createElement('button');
-      el.type = 'button';
-      el.className = `rhd-ctrl-btn${isDone ? ' done' : ''}`;
-      el.disabled = isSending;
-      el.innerHTML = `<span>${isDone ? '✅' : b.icon}</span><span>${isSending ? 'กำลังส่ง...' : isDone ? 'สำเร็จ' : b.label}</span>`;
-      el.addEventListener('click', async () => {
-        cmdState = { cmd: b.cmd, phase: 'sending' };
-        renderQuickControls();
-        try {
-          if (typeof gac.sendCommand === 'function') await gac.sendCommand(b.cmd);
-          else await new Promise((r) => setTimeout(r, 420));
-          cmdState = { cmd: b.cmd, phase: 'done' };
-        } catch (_) {
-          cmdState = { cmd: null, phase: 'idle' };
-        }
-        renderQuickControls();
-        setTimeout(() => {
-          if (cmdState.cmd === b.cmd) { cmdState = { cmd: null, phase: 'idle' }; renderQuickControls(); }
-        }, 2200);
-      });
-      row.appendChild(el);
-    });
-  };
-
   const renderCockpitBranding = () => {
     const logoSlot = document.getElementById('veh-brand-logo-slot');
     if (logoSlot) {
@@ -4011,7 +3930,6 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
       plateProv.textContent = activeProfile.plateProvince || 'กรุงเทพมหานคร';
     }
 
-    renderQuickControls();
     applyThemeAndSwatch();
   };
 

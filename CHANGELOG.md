@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.13.0] - 2026-12-30
+
+### Changed & Removed (Integrated Car+Battery Blueprint, Hero Speedometer & Zero Remote Buttons)
+- **รวมข้อมูลแบตเตอรี่ไว้ในการ์ดตัวรถ & ลมยาง (`RightVehicleColumn.kt`, `GacVehicleSplitScreen.kt`, `CockpitDialogs.kt`, `web/`)**:
+  - แสดง **`% แบตเตอรี่`** ในกรอบ Capsule คอนทราสต์สูง (`CarCenterBatteryBadge` / `.car-center-soc-pill`) กลางแพ็กแบตในผังโครงสร้างรถ Top-Down ทั้งหน้าหลัก, Split-Screen และหน้า Preview
+  - เพิ่มแถบสรุปแบตเตอรี่ด้านล่างของการ์ดตัวรถ (`BatteryDetailsFooterBar` / `.blueprint-battery-footer`): **ซ้าย** ระยะทางวิ่งได้ตัวใหญ่ + สถานะพร้อมวิ่ง/ชาร์จ • **ขวา** `อุณหภูมิแบต • HV Voltage • 12V`
+  - ย้าย **ป้ายทะเบียนไทยแตะซ่อนเลข (`••• ••••`)** ไปไว้ที่แถบหัวรถด้านบนข้างชื่อเล่นรถ
+- **ยกเลิกปุ่มสั่งงานรีโมตทั้งหมด (`CockpitScreen.kt`, `RightVehicleColumn.kt`, `web/`)**:
+  - ลบ `QuickVehicleControlsRow` / `#rhd-quick-controls-row` และยกเลิก click listener คำสั่งรีโมตบนชิปสถานะ/ผัง SVG เพื่อให้หน้าจอแสดงข้อมูลอ่านอย่างเดียวที่สะอาดและไม่สับสน
+- **ขยายหน้าปัดความเร็วขนาดใหญ่ (`HeroSpeedometerCard` / `SplitHeroSpeedometerCard` / `.hero-speedo-card`)**:
+  - ขยายมาตรวัดเข็มอนาล็อก `250°` + ตัวเลขดิจิทัล **`36 sp`** เต็มพื้นที่กรอบขวาบน (`57%`) และเต็มความกว้างในโหมด Split-Screen พร้อมป้าย **`🅿️ จอดนิ่ง` / `🟢 กำลังขับ`**, เข็มทิศ, `MAX Speed` ของทริป และค่าเฉลี่ยกินไฟ
+
+---
+
 ## [2.12.0] - 2026-12-30
 
 ### Changed & Removed (Blueprint-Only Top-Down View + Ambient Aura — Zero Real Car Images)

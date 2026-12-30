@@ -7979,6 +7979,154 @@ button, input, select {
   transform: none;
   margin-top: 2px;
 }
+.svg-car-wrap .thai-plate-badge {
+  position: static;
+  transform: none;
+  margin-top: 2px;
+}
+.thai-plate-badge.header-plate-badge {
+  position: static;
+  transform: none;
+  padding: 2px 8px;
+  font-size: 0.68rem;
+}
+.car-center-soc-pill {
+  position: absolute;
+  left: 50%;
+  top: 54%;
+  transform: translate(-50%, -50%);
+  z-index: 4;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 1px;
+  padding: 3px 9px;
+  border-radius: 10px;
+  background: rgba(11, 16, 24, 0.88);
+  border: 1.4px solid var(--md-success);
+  color: var(--md-on-surface);
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+[data-theme="light"] .car-center-soc-pill {
+  background: rgba(255, 255, 255, 0.94);
+}
+.car-center-soc-pill strong {
+  font-family: var(--font-num);
+  font-size: 1.18rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.car-center-soc-pill span {
+  font-family: var(--font-num);
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: var(--md-success);
+}
+.blueprint-battery-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 7px 11px;
+  border-radius: 12px;
+  background: var(--md-surface-high);
+  border: 1px solid var(--md-outline-variant);
+  font-variant-numeric: tabular-nums;
+}
+.bp-bat-left {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+}
+.bp-bat-prefix, .bp-bat-left small {
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+}
+.bp-bat-left strong {
+  font-family: var(--font-num);
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--md-primary);
+  line-height: 1;
+}
+[data-swatch="pure_minimal"] .bp-bat-left strong {
+  color: var(--md-on-surface);
+}
+.bp-bat-right {
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.bp-bat-right::-webkit-scrollbar { display: none; }
+.hero-speedo-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 0.57 1 0;
+  min-height: 0;
+  padding: 10px 14px;
+  border-radius: 16px;
+  background: var(--md-surface-lowest);
+  border: 1px solid var(--md-outline-variant);
+}
+.hero-speedo-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.hero-speedo-wrap .analog-speedo-svg {
+  max-height: 100%;
+  width: auto;
+}
+.hero-digital-window strong {
+  font-size: 2.2rem !important;
+  line-height: 1 !important;
+}
+.drive-state-pill {
+  font-size: 0.70rem;
+  font-weight: 700;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--md-surface-high);
+  color: var(--md-on-surface-variant);
+  white-space: nowrap;
+}
+.drive-state-pill.driving {
+  background: var(--md-success-container);
+  color: var(--md-on-success-container);
+}
+.hero-speedo-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.66rem;
+  font-weight: 600;
+  color: var(--md-outline);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.self-split-active .hero-speedo-footer {
+  display: none;
+}
+.self-split-active .car-center-soc-pill strong {
+  font-size: 0.90rem;
+}
+.self-split-active .blueprint-battery-footer {
+  padding: 4px 8px;
+}
+.self-split-active .bp-bat-left strong {
+  font-size: 0.95rem;
+}
 .settings-dot-badge {
   width: 7px;
   height: 7px;

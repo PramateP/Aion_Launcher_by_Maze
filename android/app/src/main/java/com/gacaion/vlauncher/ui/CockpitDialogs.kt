@@ -1823,13 +1823,25 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
                                 contentAlignment = Alignment.Center
                             ) {
                                 BlueprintAmbientAura(isCharging = vehicle.isCharging, p = prevP)
-                                StructuralChassisCanvas(
+                                Box(
                                     modifier = Modifier
                                         .fillMaxHeight(0.92f)
                                         .aspectRatio(0.49f),
-                                    vehicle = vehicle,
-                                    p = prevP
-                                )
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    StructuralChassisCanvas(
+                                        modifier = Modifier.fillMaxSize(),
+                                        vehicle = vehicle,
+                                        p = prevP
+                                    )
+                                    CarCenterBatteryBadge(
+                                        socPct = vehicle.socPct,
+                                        isCharging = vehicle.isCharging,
+                                        compact = true,
+                                        p = prevP,
+                                        modifier = Modifier.offset(y = 4.dp)
+                                    )
+                                }
                             }
                             ThaiLicensePlateBadge(
                                 plate = draft.licensePlate,

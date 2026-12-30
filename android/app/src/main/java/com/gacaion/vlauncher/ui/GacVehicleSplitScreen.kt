@@ -281,6 +281,15 @@ fun GacVehicleSplitScreen(
                                             .padding(horizontal = 5.dp, vertical = 2.dp)
                                     )
                                 }
+                                if (ownerProfile.licensePlate.isNotBlank()) {
+                                    ThaiLicensePlateBadge(
+                                        plate = ownerProfile.licensePlate,
+                                        province = ownerProfile.plateProvince,
+                                        masked = ownerProfile.plateMasked,
+                                        compact = true,
+                                        onToggleMask = controller::toggleLicensePlateMask
+                                    )
+                                }
                                 SplitMiniStatusChip(
                                     label = when {
                                         vehicle.anyDoorOpen -> "🚪 เปิด!"
@@ -342,36 +351,33 @@ fun GacVehicleSplitScreen(
                             }
                         }
 
-                        // Row 2: Compact Twin Gauges (SoC Ring + Analog-Digital Speedometer)
-                        SplitTwinGaugesRow(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(148.dp) else Modifier.fillMaxWidth().weight(0.30f),
-                            vehicle = vehicle,
+                        // Row 2: Full-Width Hero Analog-Digital Speedometer
+                        SplitHeroSpeedometerCard(
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(144.dp) else Modifier.fillMaxWidth().weight(0.30f),
                             speedKmh = gps.speedKmh,
                             headingDeg = gps.headingDeg,
                             p = p
                         )
 
-                        // Row 3: Adaptive Showroom Stage + Tap-to-Mask Plate + 4-Wheel TPMS
+                        // Row 3: Structural Blueprint (SoC% centered) + Battery Footer + 4-Wheel TPMS
                         SplitBlueprintTpmsCard(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(176.dp) else Modifier.fillMaxWidth().weight(0.35f),
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(188.dp) else Modifier.fillMaxWidth().weight(0.37f),
                             vehicle = vehicle,
                             brandProfile = brandProfile,
-                            ownerProfile = ownerProfile,
                             p = p,
-                            onCycleTpmsUnit = controller::cycleTpmsUnit,
-                            onTogglePlateMask = controller::toggleLicensePlateMask
+                            onCycleTpmsUnit = controller::cycleTpmsUnit
                         )
 
                         // Row 4: 4 Sub-Metrics Strip
                         FourSubMetricsRow(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(56.dp) else Modifier.fillMaxWidth().weight(0.13f),
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(54.dp) else Modifier.fillMaxWidth().weight(0.12f),
                             vehicle = vehicle,
                             p = p
                         )
 
                         // Row 5: Compact Trip A / Trip B Row with Cost Estimator
                         SplitTripPairRow(
-                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(106.dp) else Modifier.fillMaxWidth().weight(0.22f),
+                            modifier = if (needsScroll) Modifier.fillMaxWidth().height(104.dp) else Modifier.fillMaxWidth().weight(0.21f),
                             tripA = tripA,
                             tripB = tripB,
                             batteryCapacityKwh = brandProfile.batteryCapacityKwh,
@@ -433,151 +439,55 @@ private fun SplitMiniStatusChip(label: String, warn: Boolean, p: CockpitPalette)
 }
 
 @Composable
-private fun SplitTwinGaugesRow(
+private fun SplitHeroSpeedometerCard(
     modifier: Modifier,
-    vehicle: VehicleState,
     speedKmh: Float,
     headingDeg: Float,
     p: CockpitPalette
 ) {
-    Row(
+    val isMoving = speedKmh >= 1.5f
+    Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(p.surfaceHigh)
-            .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
-            .padding(6.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
+            .background(p.surfaceLowest)
+            .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+            .padding(horizontal = 10.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Left: Compact SoC Ring + Range + Temp/HV/12V
-        Column(
-            modifier = Modifier
-                .weight(0.48f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(12.dp))
-                .background(p.surfaceLowest)
-                .border(1.dp, p.outline.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("🔋 แบตเตอรี่", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = p.textMuted, maxLines = 1)
-                Text(
-                    when {
-                        vehicle.isCharging -> "⚡ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)}kW"
-                        vehicle.socPct >= 35.0 -> "🟢 พร้อมวิ่ง"
-                        vehicle.socPct >= 20.0 -> "🟡 ควรชาร์จ"
-                        else -> "🔴 แบตต่ำ!"
-                    },
-                    fontSize = 9.5.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = when {
-                        vehicle.isCharging || vehicle.socPct >= 35.0 -> p.success
-                        vehicle.socPct >= 20.0 -> p.warning
-                        else -> p.error
-                    },
-                    style = SplitTabNum,
-                    maxLines = 1
-                )
-            }
-
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                contentAlignment = Alignment.Center
-            ) {
-                val ringSize = minOf(maxWidth, maxHeight).coerceIn(54.dp, 96.dp)
-                val targetSweep = ((vehicle.socPct.coerceIn(0.0, 100.0) / 100.0) * 360.0).toFloat()
-                val animatedSweep by animateFloatAsState(targetValue = targetSweep, animationSpec = tween(420), label = "splitSoc")
-                val ringColor = when {
-                    vehicle.socPct < 20.0 -> p.error
-                    vehicle.socPct < 35.0 -> p.warning
-                    else -> p.success
-                }
-                Box(modifier = Modifier.size(ringSize), contentAlignment = Alignment.Center) {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
-                        val strokeW = (size.minDimension * 0.1f).coerceIn(8f, 13f)
-                        val inset = strokeW * 0.72f
-                        val arcSize = Size(size.width - inset * 2f, size.height - inset * 2f)
-                        val topLeft = Offset(inset, inset)
-                        val cx = size.width / 2f
-                        val cy = size.height / 2f
-                        val tickOuter = (size.minDimension / 2f) - inset - strokeW * 0.85f
-                        val tickInner = tickOuter - 3.5f
-                        for (i in 0 until 12) {
-                            val rad = Math.toRadians(-90.0 + i * 30.0)
-                            drawLine(
-                                p.outline.copy(alpha = 0.5f),
-                                Offset(cx + tickInner * cos(rad).toFloat(), cy + tickInner * sin(rad).toFloat()),
-                                Offset(cx + tickOuter * cos(rad).toFloat(), cy + tickOuter * sin(rad).toFloat()),
-                                strokeWidth = 1.6f,
-                                cap = StrokeCap.Round
-                            )
-                        }
-                        drawArc(p.track, -90f, 360f, false, topLeft, arcSize, style = Stroke(strokeW, cap = StrokeCap.Round))
-                        if (!p.isPureMinimal) {
-                            drawArc(ringColor.copy(alpha = 0.22f), -90f, animatedSweep, false, topLeft, arcSize, style = Stroke(strokeW + 5f, cap = StrokeCap.Round))
-                        }
-                        drawArc(ringColor, -90f, animatedSweep, false, topLeft, arcSize, style = Stroke(strokeW, cap = StrokeCap.Round))
-                    }
-                    Row(verticalAlignment = Alignment.Bottom) {
-                        Text(
-                            "${vehicle.socPct.roundToInt()}",
-                            fontSize = if (ringSize >= 84.dp) 21.sp else 17.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = p.textPrimary,
-                            style = SplitTabNum
-                        )
-                        Text("%", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = ringColor, modifier = Modifier.padding(bottom = 2.dp))
-                    }
-                }
-            }
-
-            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text("วิ่งได้", fontSize = 10.sp, color = p.textSecondary, modifier = Modifier.padding(bottom = 1.dp))
-                    Text("${vehicle.rangeKm}", fontSize = 18.5.sp, lineHeight = 19.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, style = SplitTabNum)
-                    Text("กม.", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, modifier = Modifier.padding(bottom = 1.dp))
-                }
-                Text(
-                    "🌡️${String.format(Locale.US, "%.0f", vehicle.batteryTempC)}° • ⚡${String.format(Locale.US, "%.0f", vehicle.hvVoltage)}V • 🔋${String.format(Locale.US, "%.1f", vehicle.aux12v)}V",
-                    fontSize = 8.8.sp,
-                    color = p.textSecondary,
-                    style = SplitTabNum,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-            }
-        }
-
-        // Right: Analog-Digital Speedometer
-        Column(
-            modifier = Modifier
-                .weight(0.52f)
-                .fillMaxHeight()
-                .clip(RoundedCornerShape(12.dp))
-                .background(p.surfaceLowest)
-                .border(1.dp, p.outline.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
-                .padding(horizontal = 8.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("🚀 ความเร็วรถ", fontSize = 10.sp, fontWeight = FontWeight.SemiBold, color = p.textMuted, maxLines = 1)
-                Text("🧭 ${headingFriendlyThai(headingDeg)}", fontSize = 9.5.sp, fontWeight = FontWeight.Bold, color = p.primary, maxLines = 1)
-            }
-            AnalogDigitalSpeedometerGauge(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                speedKmh = speedKmh,
-                p = p
+            Text(
+                if (isMoving) "🟢 กำลังขับ" else "🅿️ จอดนิ่ง",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isMoving) p.success else p.textSecondary,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(99.dp))
+                    .background(if (isMoving) p.successContainer else p.surfaceHigh)
+                    .padding(horizontal = 8.dp, vertical = 2.dp)
+            )
+            Text(
+                "🧭 ${headingFriendlyThai(headingDeg)}",
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                color = p.primary,
+                maxLines = 1,
+                softWrap = false
             )
         }
+        AnalogDigitalSpeedometerGauge(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            speedKmh = speedKmh,
+            heroMode = true,
+            p = p
+        )
     }
 }
 
@@ -586,10 +496,8 @@ private fun SplitBlueprintTpmsCard(
     modifier: Modifier,
     vehicle: VehicleState,
     brandProfile: VehicleBrandProfile,
-    ownerProfile: OwnerVehicleCustomization,
     p: CockpitPalette,
-    onCycleTpmsUnit: () -> Unit,
-    onTogglePlateMask: () -> Unit
+    onCycleTpmsUnit: () -> Unit
 ) {
     Column(
         modifier = modifier
@@ -597,14 +505,14 @@ private fun SplitBlueprintTpmsCard(
             .background(p.surfaceLowest)
             .border(1.dp, p.outline, RoundedCornerShape(14.dp))
             .padding(horizontal = 8.dp, vertical = 5.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("🚗 ตัวรถ & ลมยาง 4 ล้อ", fontSize = 10.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1)
+            Text("🚗 ตัวรถ • แบต & ลมยาง", fontSize = 10.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1)
             if (brandProfile.supportedFeatures.hasTpms) {
                 Text(
                     "🔄 ${vehicle.tpmsUnit}",
@@ -634,29 +542,26 @@ private fun SplitBlueprintTpmsCard(
                     SplitTpmsPod(Modifier.weight(1f), "🛞 หลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
                 }
             }
-            Column(
+            Box(
                 modifier = Modifier.weight(if (brandProfile.supportedFeatures.hasTpms) 0.92f else 1f).fillMaxHeight(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+                contentAlignment = Alignment.Center
             ) {
+                BlueprintAmbientAura(isCharging = vehicle.isCharging, p = p)
                 Box(
-                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    modifier = Modifier.fillMaxHeight(0.92f).aspectRatio(0.49f),
                     contentAlignment = Alignment.Center
                 ) {
-                    BlueprintAmbientAura(isCharging = vehicle.isCharging, p = p)
                     StructuralChassisCanvas(
-                        modifier = Modifier.fillMaxHeight(0.92f).aspectRatio(0.49f),
+                        modifier = Modifier.fillMaxSize(),
                         vehicle = vehicle,
                         p = p
                     )
-                }
-                if (ownerProfile.licensePlate.isNotBlank()) {
-                    ThaiLicensePlateBadge(
-                        plate = ownerProfile.licensePlate,
-                        province = ownerProfile.plateProvince,
-                        masked = ownerProfile.plateMasked,
+                    CarCenterBatteryBadge(
+                        socPct = vehicle.socPct,
+                        isCharging = vehicle.isCharging,
                         compact = true,
-                        onToggleMask = onTogglePlateMask
+                        p = p,
+                        modifier = Modifier.offset(y = 3.dp)
                     )
                 }
             }
@@ -671,6 +576,11 @@ private fun SplitBlueprintTpmsCard(
                 }
             }
         }
+        BatteryDetailsFooterBar(
+            vehicle = vehicle,
+            compact = true,
+            p = p
+        )
     }
 }
 

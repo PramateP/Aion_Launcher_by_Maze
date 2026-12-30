@@ -44,7 +44,6 @@ fun CockpitScreen(
     val network by controller.network.collectAsState()
     val vehicle by controller.vehicle.collectAsState()
     val ownerProfile by controller.ownerProfile.collectAsState()
-    val commandState by controller.commandState.collectAsState()
     val updater by controller.updater.collectAsState()
     val media by controller.media.collectAsState()
     val gps by controller.gps.collectAsState()
@@ -330,7 +329,6 @@ fun CockpitScreen(
                             modifier = Modifier.weight(0.62f),
                             vehicle = vehicle,
                             ownerProfile = ownerProfile,
-                            commandState = commandState,
                             gps = gps,
                             tripA = tripA,
                             tripB = tripB,
@@ -338,7 +336,6 @@ fun CockpitScreen(
                             tariff = tariff,
                             onCycleTpmsUnit = controller::cycleTpmsUnit,
                             onTogglePlateMask = controller::toggleLicensePlateMask,
-                            onSendQuickCommand = controller::sendVehicleQuickCommand,
                             onResetTrip = controller::resetTrip,
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
@@ -372,7 +369,6 @@ fun CockpitScreen(
                                 .height(580.dp),
                             vehicle = vehicle,
                             ownerProfile = ownerProfile,
-                            commandState = commandState,
                             gps = gps,
                             tripA = tripA,
                             tripB = tripB,
@@ -380,7 +376,6 @@ fun CockpitScreen(
                             tariff = tariff,
                             onCycleTpmsUnit = controller::cycleTpmsUnit,
                             onTogglePlateMask = controller::toggleLicensePlateMask,
-                            onSendQuickCommand = controller::sendVehicleQuickCommand,
                             onResetTrip = controller::resetTrip,
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
