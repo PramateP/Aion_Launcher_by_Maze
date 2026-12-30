@@ -82,9 +82,9 @@ class GitAppUpdater(
     fun getCurrentVersionName(): String {
         return try {
             val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
-            info.versionName?.takeIf { it.isNotBlank() } ?: "2.11.1"
+            info.versionName?.takeIf { it.isNotBlank() } ?: "2.12.0"
         } catch (_: Exception) {
-            "2.11.1"
+            "2.12.0"
         }
     }
 

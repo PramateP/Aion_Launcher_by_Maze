@@ -20,15 +20,15 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -88,7 +88,6 @@ fun RightVehicleColumn(
 ) {
     val p = LocalCockpitPalette.current
     val brandProfile = remember(ownerProfile.modelId) { GacVehicleCatalog.byId(ownerProfile.modelId) }
-    var showTopDownBlueprint by remember { mutableStateOf(false) }
 
     Surface(
         modifier = modifier.fillMaxHeight(),
@@ -137,8 +136,6 @@ fun RightVehicleColumn(
                                 vehicle = vehicle,
                                 brandProfile = brandProfile,
                                 ownerProfile = ownerProfile,
-                                showTopDownBlueprint = showTopDownBlueprint,
-                                onToggleBlueprintView = { showTopDownBlueprint = !showTopDownBlueprint },
                                 onTogglePlateMask = onTogglePlateMask,
                                 p = p,
                                 onCycleTpmsUnit = onCycleTpmsUnit
@@ -222,8 +219,6 @@ fun RightVehicleColumn(
                         vehicle = vehicle,
                         brandProfile = brandProfile,
                         ownerProfile = ownerProfile,
-                        showTopDownBlueprint = showTopDownBlueprint,
-                        onToggleBlueprintView = { showTopDownBlueprint = !showTopDownBlueprint },
                         onTogglePlateMask = onTogglePlateMask,
                         p = p,
                         onCycleTpmsUnit = onCycleTpmsUnit
@@ -417,8 +412,6 @@ private fun ChassisTpmsBlueprintCard(
     vehicle: VehicleState,
     brandProfile: VehicleBrandProfile,
     ownerProfile: OwnerVehicleCustomization,
-    showTopDownBlueprint: Boolean,
-    onToggleBlueprintView: () -> Unit,
     onTogglePlateMask: () -> Unit,
     p: CockpitPalette,
     onCycleTpmsUnit: () -> Unit
@@ -437,124 +430,90 @@ private fun ChassisTpmsBlueprintCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                if (showTopDownBlueprint) "🚗 ผังโครงสร้าง & ลมยาง 4 ล้อ" else "✨ โชว์รูมรถ & ลมยาง TPMS",
+                "🚗 ผังโครงสร้างรถ & ลมยาง 4 ล้อ",
                 fontSize = 12.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = p.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
+            if (brandProfile.supportedFeatures.hasTpms) {
+                Text(
+                    "🔄 หน่วย: ${vehicle.tpmsUnit}",
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = p.primary,
+                    maxLines = 1,
+                    softWrap = false,
                     modifier = Modifier
-                        .size(26.dp)
-                        .clip(CircleShape)
+                        .clip(RoundedCornerShape(99.dp))
                         .background(p.surfaceHigh)
-                        .border(1.dp, p.outline.copy(alpha = 0.6f), CircleShape)
-                        .clickable { onToggleBlueprintView() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        if (showTopDownBlueprint) Icons.Rounded.DirectionsCar else Icons.Rounded.ViewInAr,
-                        contentDescription = "สลับมุมมองรถ",
-                        tint = p.textSecondary,
-                        modifier = Modifier.size(14.dp)
-                    )
-                }
-                if (brandProfile.supportedFeatures.hasTpms) {
-                    Text(
-                        "🔄 ${vehicle.tpmsUnit}",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = p.primary,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(p.surfaceHigh)
-                            .clickable { onCycleTpmsUnit() }
-                            .padding(horizontal = 9.dp, vertical = 4.dp)
-                    )
-                }
+                        .clickable { onCycleTpmsUnit() }
+                        .padding(horizontal = 9.dp, vertical = 4.dp)
+                )
             }
         }
 
-        if (!showTopDownBlueprint) {
-            // Adaptive Showroom Stage (Daylight Studio / Night Cyber-Lounge / Pure Minimal Matte Zen)
-            Column(
-                modifier = Modifier.fillMaxWidth().weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                VehicleShowroomStage(
-                    profile = brandProfile,
-                    customization = ownerProfile,
-                    isCharging = vehicle.isCharging,
-                    compact = false,
-                    showPlateBelow = true,
-                    onTogglePlateMask = onTogglePlateMask,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .clip(RoundedCornerShape(14.dp))
-                        .border(1.dp, p.outline.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-                )
-
-                if (brandProfile.supportedFeatures.hasTpms) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { onCycleTpmsUnit() },
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        CompactTpmsChip(Modifier.weight(1f), "FL", vehicle.fl, vehicle.tpmsUnit, p)
-                        CompactTpmsChip(Modifier.weight(1f), "FR", vehicle.fr, vehicle.tpmsUnit, p)
-                        CompactTpmsChip(Modifier.weight(1f), "RL", vehicle.rl, vehicle.tpmsUnit, p)
-                        CompactTpmsChip(Modifier.weight(1f), "RR", vehicle.rr, vehicle.tpmsUnit, p)
-                    }
-                }
-            }
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .clickable { onCycleTpmsUnit() },
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            if (brandProfile.supportedFeatures.hasTpms) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
+                        .fillMaxHeight()
+                        .clickable { onCycleTpmsUnit() },
                     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.Start
                 ) {
                     TpmsWheelPod("🛞 ล้อหน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
                     TpmsWheelPod("🛞 ล้อหลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
                 }
+            }
 
+            Column(
+                modifier = Modifier
+                    .weight(if (brandProfile.supportedFeatures.hasTpms) 1.14f else 1f)
+                    .fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically)
+            ) {
                 Box(
                     modifier = Modifier
-                        .weight(1.12f)
-                        .fillMaxHeight(),
+                        .fillMaxWidth()
+                        .weight(1f),
                     contentAlignment = Alignment.Center
                 ) {
+                    BlueprintAmbientAura(isCharging = vehicle.isCharging, p = p)
                     StructuralChassisCanvas(
                         modifier = Modifier
-                            .fillMaxHeight(0.92f)
+                            .fillMaxHeight(0.94f)
                             .aspectRatio(0.49f),
                         vehicle = vehicle,
                         p = p
                     )
                 }
+                if (ownerProfile.licensePlate.isNotBlank()) {
+                    ThaiLicensePlateBadge(
+                        plate = ownerProfile.licensePlate,
+                        province = ownerProfile.plateProvince,
+                        masked = ownerProfile.plateMasked,
+                        compact = true,
+                        onToggleMask = onTogglePlateMask
+                    )
+                }
+            }
 
+            if (brandProfile.supportedFeatures.hasTpms) {
                 Column(
                     modifier = Modifier
                         .weight(1f)
-                        .fillMaxHeight(),
+                        .fillMaxHeight()
+                        .clickable { onCycleTpmsUnit() },
                     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.End
                 ) {
@@ -567,42 +526,38 @@ private fun ChassisTpmsBlueprintCard(
 }
 
 @Composable
-private fun CompactTpmsChip(
-    modifier: Modifier,
-    pos: String,
-    tire: TireData,
-    unit: String,
-    p: CockpitPalette
+internal fun BlueprintAmbientAura(
+    isCharging: Boolean,
+    p: CockpitPalette,
+    modifier: Modifier = Modifier
 ) {
-    val isAlert = tire.psi < 31.0 || tire.psi > 42.0 || tire.tempC >= 60
-    val valStr = when (unit) {
-        "BAR" -> String.format(Locale.US, "%.2f", tire.psi / 14.5038)
-        "kPa" -> (tire.psi * 6.89476).roundToInt().toString()
-        else -> String.format(Locale.US, "%.1f", tire.psi)
-    }
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (isAlert) p.warningContainer.copy(alpha = 0.55f) else p.surfaceHigh)
-            .border(1.dp, if (isAlert) p.warning else p.outline.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 6.dp, vertical = 5.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Text(
-            "$pos · ${tire.tempC}°C",
-            fontSize = 9.sp,
-            fontWeight = FontWeight.Bold,
-            color = if (isAlert) p.warning else p.textMuted,
-            style = TabularNum,
-            maxLines = 1
-        )
-        Text(
-            "$valStr $unit",
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.ExtraBold,
-            color = if (isAlert) p.warning else p.primary,
-            style = TabularNum,
-            maxLines = 1
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val auraColor = when {
+            isCharging -> p.success
+            p.isPureMinimal -> p.textPrimary
+            else -> p.primary
+        }
+        val alphaPeak = when {
+            p.isPureMinimal && isCharging -> 0.14f
+            p.isPureMinimal && p.isDark -> 0.07f
+            p.isPureMinimal -> 0.04f
+            p.isDark -> 0.24f
+            else -> 0.14f
+        }
+        drawOval(
+            brush = Brush.radialGradient(
+                colors = listOf(
+                    auraColor.copy(alpha = alphaPeak),
+                    auraColor.copy(alpha = alphaPeak * 0.36f),
+                    Color.Transparent
+                ),
+                center = Offset(w * 0.5f, h * 0.5f),
+                radius = maxOf(w, h) * 0.52f
+            ),
+            topLeft = Offset(-w * 0.10f, h * 0.02f),
+            size = Size(w * 1.20f, h * 0.96f)
         )
     }
 }

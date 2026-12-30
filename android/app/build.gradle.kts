@@ -11,8 +11,8 @@ android {
         applicationId = "com.gacaion.vlauncher"
         minSdk = 26 // Supports Android 8.0 through Android 13/14 AI Boxes (CarlinKit / Ottocast)
         targetSdk = 34
-        versionCode = 29
-        versionName = "2.11.1"
+        versionCode = 30
+        versionName = "2.12.0"
     }
 
     val keystoreFile = rootProject.file("aion-v-release.jks")
@@ -76,17 +76,16 @@ dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
 }
 
-// Sync official GAC vehicle images into Native APK assets and clean obsolete WebView assets
+// Clean obsolete WebView and real vehicle image assets (app uses vector top-down blueprint only)
 tasks.register<Delete>("cleanLegacyWebAssets") {
     delete("src/main/assets/web")
 }
 
-tasks.register<Copy>("syncVehicleAssets") {
+tasks.register<Delete>("cleanLegacyVehicleAssets") {
     dependsOn("cleanLegacyWebAssets")
-    from("../../web/assets/vehicles")
-    into("src/main/assets/vehicles")
+    delete("src/main/assets/vehicles")
 }
 
 tasks.named("preBuild") {
-    dependsOn("syncVehicleAssets")
+    dependsOn("cleanLegacyVehicleAssets")
 }

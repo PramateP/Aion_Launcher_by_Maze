@@ -16,10 +16,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Path
@@ -324,124 +322,5 @@ fun ThaiLicensePlateBadge(
             tint = p.textMuted,
             modifier = Modifier.size(if (compact) 11.dp else 13.dp)
         )
-    }
-}
-
-/**
- * Sleek automotive 3/4 Canvas silhouette fallback for models without a bundled PNG/WebP render
- * (AION ES sedan, HYPTEC SSR supercar, GAC M8 flagship MPV, and generic fallback).
- */
-@Composable
-fun GacVectorVehicleSilhouette(
-    modelId: String,
-    primaryColor: Color,
-    bodyTint: Color,
-    modifier: Modifier = Modifier
-) {
-    val p = LocalCockpitPalette.current
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        val baseY = h * 0.78f
-        val accent = if (p.isPureMinimal) p.textPrimary else primaryColor
-
-        val bodyPath = Path().apply {
-            when (modelId) {
-                "HYPTEC_SSR" -> {
-                    // Low-slung electric supercar
-                    moveTo(w * 0.08f, baseY - h * 0.08f)
-                    cubicTo(w * 0.14f, baseY - h * 0.24f, w * 0.30f, baseY - h * 0.31f, w * 0.44f, baseY - h * 0.33f)
-                    cubicTo(w * 0.56f, baseY - h * 0.49f, w * 0.72f, baseY - h * 0.51f, w * 0.84f, baseY - h * 0.34f)
-                    cubicTo(w * 0.92f, baseY - h * 0.28f, w * 0.95f, baseY - h * 0.18f, w * 0.93f, baseY - h * 0.06f)
-                    lineTo(w * 0.08f, baseY - h * 0.05f)
-                    close()
-                }
-                "GAC_M8" -> {
-                    // Flagship executive MPV
-                    moveTo(w * 0.09f, baseY - h * 0.07f)
-                    lineTo(w * 0.11f, baseY - h * 0.36f)
-                    cubicTo(w * 0.16f, baseY - h * 0.42f, w * 0.26f, baseY - h * 0.45f, w * 0.33f, baseY - h * 0.61f)
-                    lineTo(w * 0.83f, baseY - h * 0.63f)
-                    cubicTo(w * 0.91f, baseY - h * 0.62f, w * 0.93f, baseY - h * 0.45f, w * 0.93f, baseY - h * 0.08f)
-                    close()
-                }
-                "AION_ES" -> {
-                    // Sleek fastback EV sedan
-                    moveTo(w * 0.07f, baseY - h * 0.08f)
-                    cubicTo(w * 0.12f, baseY - h * 0.27f, w * 0.27f, baseY - h * 0.32f, w * 0.37f, baseY - h * 0.36f)
-                    cubicTo(w * 0.48f, baseY - h * 0.54f, w * 0.70f, baseY - h * 0.54f, w * 0.84f, baseY - h * 0.35f)
-                    cubicTo(w * 0.92f, baseY - h * 0.30f, w * 0.94f, baseY - h * 0.20f, w * 0.93f, baseY - h * 0.08f)
-                    close()
-                }
-                else -> {
-                    // Modern SUV silhouette fallback
-                    moveTo(w * 0.10f, baseY - h * 0.08f)
-                    lineTo(w * 0.13f, baseY - h * 0.34f)
-                    lineTo(w * 0.34f, baseY - h * 0.40f)
-                    lineTo(w * 0.45f, baseY - h * 0.60f)
-                    lineTo(w * 0.84f, baseY - h * 0.58f)
-                    lineTo(w * 0.92f, baseY - h * 0.34f)
-                    lineTo(w * 0.91f, baseY - h * 0.08f)
-                    close()
-                }
-            }
-        }
-
-        val bodyBrush = Brush.verticalGradient(
-            colors = listOf(
-                bodyTint.copy(alpha = 0.95f),
-                bodyTint.copy(alpha = 0.52f)
-            ),
-            startY = h * 0.14f,
-            endY = baseY
-        )
-        drawPath(bodyPath, brush = bodyBrush)
-        drawPath(bodyPath, color = accent.copy(alpha = 0.78f), style = Stroke(width = 3.2f, join = StrokeJoin.Round))
-
-        // Cabin greenhouse glass strip
-        val glassPath = Path().apply {
-            when (modelId) {
-                "HYPTEC_SSR" -> {
-                    moveTo(w * 0.45f, baseY - h * 0.32f)
-                    cubicTo(w * 0.55f, baseY - h * 0.45f, w * 0.69f, baseY - h * 0.46f, w * 0.79f, baseY - h * 0.32f)
-                    close()
-                }
-                "GAC_M8" -> {
-                    moveTo(w * 0.30f, baseY - h * 0.43f)
-                    lineTo(w * 0.36f, baseY - h * 0.56f)
-                    lineTo(w * 0.86f, baseY - h * 0.57f)
-                    lineTo(w * 0.89f, baseY - h * 0.43f)
-                    close()
-                }
-                else -> {
-                    moveTo(w * 0.39f, baseY - h * 0.36f)
-                    lineTo(w * 0.48f, baseY - h * 0.49f)
-                    lineTo(w * 0.78f, baseY - h * 0.48f)
-                    lineTo(w * 0.82f, baseY - h * 0.35f)
-                    close()
-                }
-            }
-        }
-        drawPath(glassPath, color = if (p.isDark) Color(0xCC090D14) else Color(0xCC334155))
-        drawPath(glassPath, color = accent.copy(alpha = 0.35f), style = Stroke(width = 1.6f))
-
-        // Front DRL light bar accent
-        drawRoundRect(
-            color = if (p.isPureMinimal) p.textPrimary.copy(alpha = 0.9f) else accent,
-            topLeft = Offset(w * 0.12f, baseY - h * 0.23f),
-            size = Size(w * 0.11f, h * 0.032f),
-            cornerRadius = CornerRadius(8f, 8f)
-        )
-
-        // Wheels (Front & Rear)
-        val rOuter = (h * 0.125f).coerceAtLeast(12f)
-        val wheelY = baseY - rOuter * 0.35f
-        val leftX = w * 0.26f
-        val rightX = w * 0.74f
-        listOf(leftX, rightX).forEach { wx ->
-            drawCircle(color = Color(0xFF0C0F14), radius = rOuter, center = Offset(wx, wheelY))
-            drawCircle(color = p.textSecondary.copy(alpha = 0.75f), radius = rOuter * 0.62f, center = Offset(wx, wheelY), style = Stroke(width = 2.6f))
-            drawCircle(color = accent.copy(alpha = 0.85f), radius = rOuter * 0.20f, center = Offset(wx, wheelY))
-        }
     }
 }

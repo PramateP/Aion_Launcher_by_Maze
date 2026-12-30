@@ -1,7 +1,7 @@
 {
-  "versionName": "2.11.1",
-  "versionCode": 29,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.11.1.apk",
+  "versionName": "2.12.0",
+  "versionCode": 30,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.12.0.apk",
   "publishedAt": "2026-12-30",
-  "releaseNotes": "- ยกเลิกวงแหวนโพเดียม 3D และเส้นขอบฟ้าใต้ตัวรถใน VehicleShowroomStage (ทั้ง Android และ Web Companion) ปรับเป็นฉากหลัง Ambient Aura แบบฟุ้งนุ่มนวลหลายชั้นคู่กับเงาสัมผัสใต้ล้อธรรมชาติ\n- รองรับทุกโหมดสี: Dark Mode (Aura เรืองแสงตามสีธีม), Light Mode (Daylight Aura นุ่มนวลตามสีธีม) และ Pure Minimal (หมอกโมโนโครมบางเบา / เรืองเขียวอ่อนเมื่อกำลังชาร์จ)"
+  "releaseNotes": "- ยกเลิกการแสดงรูปรถจริง 3/4 Silhouette การอัปโหลดรูปรถเอง และเมนูเลือกสีตัวรถออกทั้งหมด ทั้งหน้า Cockpit หลัก, Split-Screen, หน้าตั้งค่ารถ และไฟล์รูปใน APK\n- มาตรฐานเดียวใช้ผังโครงสร้างรถ Top-Down Blueprint + TPMS 4 ล้อ คู่ฉากหลัง Ambient Aura แบบฟุ้งนุ่มนวล และป้ายทะเบียนไทยแตะเพื่อซ่อนเลข (Privacy Mask)"
 }

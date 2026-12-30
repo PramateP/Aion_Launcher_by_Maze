@@ -1,8 +1,5 @@
 package com.gacaion.vlauncher.ui
 
-import android.graphics.BitmapFactory
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -29,12 +26,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import java.io.File
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -1722,20 +1716,14 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
     val gacAuth by controller.gacAuth.collectAsState()
     val vehicle by controller.vehicle.collectAsState()
 
-    var draft by remember(savedProfile.vin, savedProfile.customCarImagePath) { mutableStateOf(savedProfile) }
+    var draft by remember(savedProfile.vin) { mutableStateOf(savedProfile) }
     var provinceMenu by remember { mutableStateOf(false) }
 
     val activeBrand = remember(draft.modelId) { GacVehicleCatalog.byId(draft.modelId) }
 
-    val imagePicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) {
-            controller.importCustomCarImageFromUri(uri)
-        }
-    }
-
     CockpitDialogShell(
         title = if (draft.confirmed) "ปรับแต่งข้อมูลรถ โลโก้ & ทะเบียน" else "ยืนยันข้อมูลรถ GAC ของคุณ",
-        subtitle = "เลือกรุ่นรถ ป้าย Trim สีตัวรถ โลโก้ ธีมสี M3 ชื่อเล่น และป้ายทะเบียนไทย (ผูกกับ VIN อัตโนมัติ)",
+        subtitle = "เลือกรุ่นรถ ป้าย Trim โลโก้ ธีมสี M3 ชื่อเล่น และป้ายทะเบียนไทย (แสดงเป็นผังโครงสร้างรถ • ผูกกับ VIN อัตโนมัติ)",
         widthFraction = 0.90f,
         maxHeightDp = 660,
         onDismiss = controller::closeDialogs
@@ -1820,19 +1808,37 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
                             )
                         }
 
-                        VehicleShowroomStage(
-                            profile = activeBrand,
-                            customization = draft,
-                            isCharging = vehicle.isCharging,
-                            compact = true,
-                            showPlateBelow = true,
-                            onTogglePlateMask = { draft = draft.copy(plateMasked = !draft.plateMasked) },
+                        Column(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .weight(1f)
-                                .padding(vertical = 6.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                        )
+                                .padding(vertical = 4.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterVertically)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                BlueprintAmbientAura(isCharging = vehicle.isCharging, p = prevP)
+                                StructuralChassisCanvas(
+                                    modifier = Modifier
+                                        .fillMaxHeight(0.92f)
+                                        .aspectRatio(0.49f),
+                                    vehicle = vehicle,
+                                    p = prevP
+                                )
+                            }
+                            ThaiLicensePlateBadge(
+                                plate = draft.licensePlate,
+                                province = draft.plateProvince,
+                                masked = draft.plateMasked,
+                                compact = true,
+                                onToggleMask = { draft = draft.copy(plateMasked = !draft.plateMasked) }
+                            )
+                        }
 
                         Column(
                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -1904,56 +1910,7 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Text("3) สีตัวรถ & รูปภาพ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        activeBrand.colorOptions.forEach { cOpt ->
-                            val selected = draft.colorCode == cOpt.code && draft.customCarImagePath.isBlank()
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .background(if (selected) p.primaryContainer else p.surfaceHigh)
-                                    .border(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) p.primary else p.outline,
-                                        shape = RoundedCornerShape(99.dp)
-                                    )
-                                    .clickable {
-                                        draft = draft.copy(colorCode = cOpt.code, customCarImagePath = "")
-                                    }
-                                    .padding(horizontal = 9.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(cOpt.swatchHex))
-                                        .border(1.dp, p.outline, CircleShape)
-                                )
-                                Text(cOpt.nameTh, fontSize = 10.5.sp, color = p.textPrimary, maxLines = 1, softWrap = false)
-                            }
-                        }
-                        OutlinedButton(
-                            onClick = { imagePicker.launch("image/*") },
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text("📷 เลือกรูปรถเอง", fontSize = 11.sp, maxLines = 1, softWrap = false)
-                        }
-                        if (draft.customCarImagePath.isNotBlank()) {
-                            TextButton(onClick = {
-                                controller.clearCustomCarImage()
-                                draft = draft.copy(customCarImagePath = "")
-                            }) {
-                                Text("ใช้รูปมาตรฐาน", fontSize = 11.sp)
-                            }
-                        }
-                    }
-
-                    Text("4) สไตล์โลโก้ส่วนหัว", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    Text("3) สไตล์โลโก้ส่วนหัว", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         VehicleLogoStyle.values().forEach { ls ->
                             FilterChip(
@@ -1964,7 +1921,7 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
                         }
                     }
 
-                    Text("5) โทนสี Material 3 (รวม Pure Minimal)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    Text("4) โทนสี Material 3 (รวม Pure Minimal)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -1998,7 +1955,7 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
                         }
                     }
 
-                    Text("6) ชื่อเล่นรถ & ป้ายทะเบียนไทย", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    Text("5) ชื่อเล่นรถ & ป้ายทะเบียนไทย", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
                     OutlinedTextField(
                         value = draft.carNickname,
                         onValueChange = { draft = draft.copy(carNickname = it) },

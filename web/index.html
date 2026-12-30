@@ -8,8 +8,8 @@
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>AION V Cockpit Launcher — Material Design 3</title>
-  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.11.1" />
-  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.11.1" />
+  <link rel="icon" type="image/png" href="assets/icon-512.png?v=2.12.0" />
+  <link rel="apple-touch-icon" href="assets/icon-512.png?v=2.12.0" />
   <link rel="manifest" href="manifest.webmanifest" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -31,7 +31,7 @@
       } catch (_) {}
     })();
   </script>
-  <link rel="stylesheet" href="css/cockpit.css?v=2.11.1" />
+  <link rel="stylesheet" href="css/cockpit.css?v=2.12.0" />
   <script>
     (function () {
       window.__AION_BOOT_ERRORS__ = [];
@@ -86,7 +86,7 @@
           <span id="perm-pill-text">WI 0/9</span>
         </button>
         <button id="btn-app-updater" type="button" class="sr-hidden" aria-hidden="true">
-          <span id="app-version-tag">v2.11.1</span>
+          <span id="app-version-tag">v2.12.0</span>
           <span id="updater-badge-dot" class="updater-badge-dot hidden"></span>
         </button>
       </div>
@@ -254,7 +254,7 @@
         <div class="vehicle-header-strip">
           <div class="veh-head-left">
             <span id="veh-brand-logo-slot" class="veh-brand-logo-slot">
-              <img id="official-model-logo" src="assets/gac-aion-v-602-luxury-logo.png?v=2.11.1" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" title="GAC AION V 602 LUXURY" />
+              <img id="official-model-logo" src="assets/gac-aion-v-602-luxury-logo.png?v=2.12.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" title="GAC AION V 602 LUXURY" />
             </span>
             <span id="veh-nickname-pill" class="veh-nickname-pill hidden"></span>
             <div id="model-eyebrow" class="sr-hidden">MAGAZINE BATTERY 2.0 • 75.3 kWh</div>
@@ -292,34 +292,11 @@
           <div class="vehicle-center-col">
             <div class="blueprint-tpms-card">
               <div class="blueprint-head-row">
-                <span class="blueprint-title" id="stage-card-title">✨ โชว์รูมรถ &amp; ลมยาง TPMS</span>
-                <div style="display:flex;align-items:center;gap:6px;">
-                  <button type="button" id="btn-toggle-showroom-view" class="view-toggle-mini-btn" title="สลับมุมมอง 3/4 โชว์รูม / ผัง Top-down">⇄</button>
-                  <button type="button" id="btn-tpms-unit" class="tpms-unit-pill">🔄 หน่วย: PSI</button>
-                </div>
+                <span class="blueprint-title" id="stage-card-title">🚗 ผังโครงสร้างรถ &amp; ลมยาง 4 ล้อ</span>
+                <button type="button" id="btn-tpms-unit" class="tpms-unit-pill">🔄 หน่วย: PSI</button>
               </div>
 
-              <!-- Adaptive Showroom Stage (Daylight Studio / Night Cyber-Lounge / Pure Minimal Matte Zen) -->
-              <div id="showroom-stage-wrap" class="split-showroom-compact">
-                <div id="vehicle-showroom-stage" class="vehicle-showroom-stage">
-                  <div id="showroom-vehicle-media" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;">
-                    <img id="showroom-hero-img" src="assets/vehicles/aion-v-orange-34.png" alt="GAC Vehicle" class="showroom-hero-img" />
-                  </div>
-                  <button type="button" id="thai-plate-badge" class="thai-plate-badge hidden" title="แตะที่ป้ายทะเบียนเพื่อซ่อน/แสดงเลข (Privacy Mask)">
-                    <span id="plate-num-text"></span>
-                    <span>·</span>
-                    <small id="plate-prov-text">กรุงเทพมหานคร</small>
-                  </button>
-                </div>
-                <div id="compact-tpms-strip" class="compact-tpms-strip" title="แตะเพื่อเปลี่ยนหน่วย PSI / BAR / kPa">
-                  <div class="compact-tpms-chip"><small>FL</small><strong id="ctpms-fl">36.2</strong></div>
-                  <div class="compact-tpms-chip"><small>FR</small><strong id="ctpms-fr">36.0</strong></div>
-                  <div class="compact-tpms-chip"><small>RL</small><strong id="ctpms-rl">36.5</strong></div>
-                  <div class="compact-tpms-chip"><small>RR</small><strong id="ctpms-rr">35.8</strong></div>
-                </div>
-              </div>
-
-              <div id="blueprint-body-row" class="blueprint-body-row hidden">
+              <div id="blueprint-body-row" class="blueprint-body-row">
                 <div class="tpms-col left">
                   <div class="tpms-pod" id="tpms-card-fl">
                     <span class="tpms-pos">🛞 ล้อหน้าซ้าย</span>
@@ -408,6 +385,11 @@
                       <rect x="55" y="412" width="110" height="8" rx="4" fill="#FF8A80" stroke="#FF8A80" stroke-width="1"/>
                     </g>
                   </svg>
+                  <button type="button" id="thai-plate-badge" class="thai-plate-badge hidden" title="แตะที่ป้ายทะเบียนเพื่อซ่อน/แสดงเลข (Privacy Mask)">
+                    <span id="plate-num-text"></span>
+                    <span>·</span>
+                    <small id="plate-prov-text">กรุงเทพมหานคร</small>
+                  </button>
                 </div>
 
                 <div class="tpms-col right">
@@ -1522,7 +1504,7 @@
           <button type="button" class="settings-tile-btn" id="sh-tile-gac"><strong>บัญชี GAC Cloud</strong><span id="sh-gac-sub">โหมดจำลอง (Demo)</span></button>
           <button type="button" class="settings-tile-btn" id="sh-tile-net"><strong>เครือข่าย &amp; ซิงค์</strong><span id="sh-net-sub">Online</span></button>
           <button type="button" class="settings-tile-btn" id="sh-tile-tariff"><strong>เรทค่าไฟทริป</strong><span id="sh-tariff-sub">TOU Off-Peak (3.00 ฿)</span></button>
-          <button type="button" class="settings-tile-btn" id="sh-tile-updater"><strong>อัปเดตแอป OTA</strong><span id="sh-updater-sub">v2.11.1</span></button>
+          <button type="button" class="settings-tile-btn" id="sh-tile-updater"><strong>อัปเดตแอป OTA</strong><span id="sh-updater-sub">v2.12.0</span></button>
           <button type="button" class="settings-tile-btn" id="sh-tile-wizard"><strong>สิทธิ์กล่อง AI Box</strong><span id="sh-wizard-sub">WI 0/9</span></button>
           <button type="button" class="settings-tile-btn" id="sh-tile-tools"><strong>กู้คืน &amp; สำรองข้อมูล</strong><span>Home / Force-Stop / JSON</span></button>
         </div>
@@ -1548,7 +1530,7 @@
               <div id="vp-preview-logo"></div>
               <div id="vp-preview-nick" style="font-size:0.76rem;color:var(--md-on-surface-variant);margin-top:3px;"></div>
             </div>
-            <div class="vehicle-showroom-stage" style="width:100%;min-height:190px;">
+            <div class="vehicle-showroom-stage blueprint-preview-stage" style="width:100%;min-height:190px;">
               <div id="vp-preview-media" style="display:flex;align-items:center;justify-content:center;width:100%;height:100%;"></div>
               <button type="button" id="vp-preview-plate" class="thai-plate-badge hidden" title="แตะเพื่อซ่อน/แสดงเลขทะเบียน"></button>
             </div>
@@ -1563,27 +1545,17 @@
             <div id="vp-trim-chips" class="swatch-picker-row"></div>
             <input id="vp-input-trim" type="text" placeholder="กำหนดข้อความ Trim เอง เช่น 602 Luxury" />
 
-            <label class="field-label">3) สีตัวรถ &amp; รูปภาพ</label>
-            <div id="vp-color-chips" class="swatch-picker-row"></div>
-            <div style="display:flex;align-items:center;gap:8px;">
-              <label class="mini-ghost-btn" style="cursor:pointer;">
-                📷 เลือกรูปรถเอง
-                <input id="vp-input-custom-img" type="file" accept="image/*" style="display:none;" />
-              </label>
-              <button id="vp-btn-clear-img" type="button" class="mini-ghost-btn hidden">ใช้รูปมาตรฐาน</button>
-            </div>
-
-            <label class="field-label">4) สไตล์โลโก้ส่วนหัว</label>
+            <label class="field-label">3) สไตล์โลโก้ส่วนหัว</label>
             <div id="vp-logo-style-chips" class="swatch-picker-row">
               <button type="button" class="swatch-chip-btn" data-logo-style="official_lockup">โลโก้ทางการ</button>
               <button type="button" class="swatch-chip-btn" data-logo-style="brand_wordmark">Wordmark รุ่น</button>
               <button type="button" class="swatch-chip-btn" data-logo-style="minimal_badge">มินิมอล</button>
             </div>
 
-            <label class="field-label">5) โทนสี Material 3 (รวม Pure Minimal)</label>
+            <label class="field-label">4) โทนสี Material 3 (รวม Pure Minimal)</label>
             <div id="vp-swatch-chips" class="swatch-picker-row"></div>
 
-            <label class="field-label">6) ชื่อเล่นรถ &amp; ป้ายทะเบียนไทย</label>
+            <label class="field-label">5) ชื่อเล่นรถ &amp; ป้ายทะเบียนไทย</label>
             <input id="vp-input-nickname" type="text" placeholder="ชื่อเล่นรถ เช่น น้องส้ม, My AION" />
             <div class="personalize-input-row">
               <input id="vp-input-plate" type="text" placeholder="เลขทะเบียน เช่น 1กข 9999" />
@@ -1603,6 +1575,6 @@
     <div id="cockpit-toast" class="cockpit-toast hidden"></div>
   </div>
 
-  <script type="module" src="js/app.js?v=2.11.1"></script>
+  <script type="module" src="js/app.js?v=2.12.0"></script>
 </body>
 </html>

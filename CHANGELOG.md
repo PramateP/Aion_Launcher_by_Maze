@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.12.0] - 2026-12-30
+
+### Changed & Removed (Blueprint-Only Top-Down View + Ambient Aura — Zero Real Car Images)
+- **ยกเลิกการแสดงรูปรถจริงทุกรูปแบบทั้ง Android และ Web Companion**:
+  - ลบ `VehicleShowroomStage.kt`, ลบโฟลเดอร์ `android/app/src/main/assets/vehicles/` และปรับ `build.gradle.kts` (`cleanLegacyVehicleAssets`) ไม่ให้แพ็กไฟล์รูปรถ PNG/WebP ลงใน APK
+  - ลบ `GacVectorVehicleSilhouette` ออกจาก `GacBrandLogos.kt`
+  - ลบปุ่มสลับมุมมอง, Compact TPMS Strip, เมนูเลือกสีตัวรถ และการอัปโหลดรูปรถเองออกจาก `RightVehicleColumn.kt`, `GacVehicleSplitScreen.kt`, `CockpitDialogs.kt` (`VehiclePersonalizeDialog`), `web/index.html` และ `web/js/app.js`
+  - **มาตรฐานเดียว:** แสดงเฉพาะ **ผังโครงสร้างรถ Top-Down (`StructuralChassisCanvas` / `#aion-topdown-svg`) + TPMS 4 ล้อ** พร้อมฉากหลัง **`BlueprintAmbientAura`** ฟุ้งนุ่มนวลและป้ายทะเบียนไทยแตะเพื่อซ่อนเลข (`••• ••••`)
+
+---
+
 ## [2.11.1] - 2026-12-30
 
 ### Changed (Ringless Ambient Aura Showroom Stage)

@@ -1,7 +1,7 @@
 {
-  "name": "AION V Cockpit Launcher v2.11.1",
+  "name": "AION V Cockpit Launcher v2.12.0",
   "short_name": "GAC Cockpit",
-  "description": "Universal GAC Multi-Model 14.6-inch RHD Android AI Box Home Launcher (v2.11.1) with Ringless Ambient Aura Showroom Stage, Dynamic Brand Logos, Post-Login Confirmation, M3 + Pure Minimal Theme Engine, Tap-to-Mask Thai Plate, and Decluttered Settings Hub",
+  "description": "Universal GAC Multi-Model 14.6-inch RHD Android AI Box Home Launcher (v2.12.0) — Blueprint-Only Top-Down Structural View with Ambient Aura, Dynamic Brand Logos, M3 + Pure Minimal Theme Engine, Tap-to-Mask Thai Plate, and Decluttered Settings Hub",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",

@@ -7961,6 +7961,24 @@ button, input, select {
   min-height: 92px;
   padding: 4px 8px 26px;
 }
+.vehicle-showroom-stage.blueprint-preview-stage::after {
+  display: none !important;
+}
+.svg-car-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: radial-gradient(ellipse 76% 64% at 50% 48%, var(--stage-glow, rgba(56, 189, 248, 0.22)) 0%, transparent 74%);
+  border-radius: 16px;
+}
+.svg-car-wrap .thai-plate-badge {
+  position: static;
+  transform: none;
+  margin-top: 2px;
+}
 .settings-dot-badge {
   width: 7px;
   height: 7px;

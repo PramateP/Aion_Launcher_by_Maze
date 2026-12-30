@@ -597,14 +597,14 @@ private fun SplitBlueprintTpmsCard(
             .background(p.surfaceLowest)
             .border(1.dp, p.outline, RoundedCornerShape(14.dp))
             .padding(horizontal = 8.dp, vertical = 5.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+        verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("🚗 โชว์รูมรถ & ลมยาง", fontSize = 10.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1)
+            Text("🚗 ตัวรถ & ลมยาง 4 ล้อ", fontSize = 10.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1)
             if (brandProfile.supportedFeatures.hasTpms) {
                 Text(
                     "🔄 ${vehicle.tpmsUnit}",
@@ -627,30 +627,43 @@ private fun SplitBlueprintTpmsCard(
         ) {
             if (brandProfile.supportedFeatures.hasTpms) {
                 Column(
-                    modifier = Modifier.weight(0.56f).fillMaxHeight().clickable { onCycleTpmsUnit() },
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                    modifier = Modifier.weight(1f).fillMaxHeight().clickable { onCycleTpmsUnit() },
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     SplitTpmsPod(Modifier.weight(1f), "🛞 หน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
                     SplitTpmsPod(Modifier.weight(1f), "🛞 หลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
                 }
             }
-            VehicleShowroomStage(
-                profile = brandProfile,
-                customization = ownerProfile,
-                isCharging = vehicle.isCharging,
-                compact = true,
-                showPlateBelow = true,
-                onTogglePlateMask = onTogglePlateMask,
-                modifier = Modifier
-                    .weight(if (brandProfile.supportedFeatures.hasTpms) 1.15f else 1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(10.dp))
-                    .border(0.8.dp, p.outline.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-            )
+            Column(
+                modifier = Modifier.weight(if (brandProfile.supportedFeatures.hasTpms) 0.92f else 1f).fillMaxHeight(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically)
+            ) {
+                Box(
+                    modifier = Modifier.fillMaxWidth().weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    BlueprintAmbientAura(isCharging = vehicle.isCharging, p = p)
+                    StructuralChassisCanvas(
+                        modifier = Modifier.fillMaxHeight(0.92f).aspectRatio(0.49f),
+                        vehicle = vehicle,
+                        p = p
+                    )
+                }
+                if (ownerProfile.licensePlate.isNotBlank()) {
+                    ThaiLicensePlateBadge(
+                        plate = ownerProfile.licensePlate,
+                        province = ownerProfile.plateProvince,
+                        masked = ownerProfile.plateMasked,
+                        compact = true,
+                        onToggleMask = onTogglePlateMask
+                    )
+                }
+            }
             if (brandProfile.supportedFeatures.hasTpms) {
                 Column(
-                    modifier = Modifier.weight(0.56f).fillMaxHeight().clickable { onCycleTpmsUnit() },
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f).fillMaxHeight().clickable { onCycleTpmsUnit() },
+                    verticalArrangement = Arrangement.spacedBy(5.dp),
                     horizontalAlignment = Alignment.End
                 ) {
                     SplitTpmsPod(Modifier.weight(1f), "🛞 หน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)

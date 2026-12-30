@@ -3908,7 +3908,6 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
   };
 
   let activeProfile = getProfileForVin(getActiveVinKey());
-  let showTopDownView = false;
   let cmdState = { cmd: null, phase: 'idle' };
 
   const resolveSwatchId = (swatchId, modelId) => {
@@ -3927,21 +3926,23 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
     try { localStorage.setItem(BRIGHTNESS_KEY, brightnessMode); } catch (_) {}
   };
 
-  const renderShowroomMediaHtml = (profile) => {
-    if (profile.customCarDataUrl) {
-      return `<img src="${profile.customCarDataUrl}" alt="${profile.modelId}" class="showroom-hero-img" />`;
-    }
-    const model = GAC_THAILAND_MODELS[profile.modelId] || GAC_THAILAND_MODELS.AION_V_602;
-    if (model.series === 'AION_V') {
-      const cObj = AION_V_COLORS[profile.colorCode] || AION_V_COLORS.VOLCANO_ORANGE;
-      return `<img src="${cObj.img34}" alt="${model.displayName}" class="showroom-hero-img" style="filter:${cObj.cssFilter34 || 'none'}" />`;
-    }
-    if (model.defaultImg34) {
-      return `<img src="${model.defaultImg34}" alt="${model.displayName}" class="showroom-hero-img" />`;
-    }
-    const silColor = profile.modelId === 'HYPTEC_SSR' ? '#EA580C' : profile.modelId === 'GAC_M8' ? '#B8965A' : '#64748B';
-    return renderModelSilhouetteSvg(profile.modelId, silColor);
-  };
+  const renderBlueprintPreviewSvg = () => `
+    <svg viewBox="0 0 220 450" style="height:142px;width:auto;position:relative;z-index:2;" aria-label="Top-Down Structural Blueprint">
+      <polygon points="48,40 16,2 84,2 78,40" style="fill:var(--stage-glow, rgba(56,189,248,0.16))" />
+      <polygon points="142,40 136,2 204,2 172,40" style="fill:var(--stage-glow, rgba(56,189,248,0.16))" />
+      <rect x="14" y="96" width="24" height="60" rx="10" fill="var(--md-success)"/>
+      <rect x="182" y="96" width="24" height="60" rx="10" fill="var(--md-success)"/>
+      <rect x="14" y="306" width="24" height="60" rx="10" fill="var(--md-success)"/>
+      <rect x="182" y="306" width="24" height="60" rx="10" fill="var(--md-success)"/>
+      <rect x="29" y="38" width="162" height="385" rx="48" fill="var(--md-surface-high)" stroke="var(--md-primary)" stroke-opacity="0.8" stroke-width="3"/>
+      <polygon points="50,115 170,115 162,162 58,162" fill="var(--md-surface-lowest)"/>
+      <rect x="55" y="168" width="110" height="154" rx="14" fill="var(--md-surface-lowest)"/>
+      <polygon points="58,328 162,328 168,374 52,374" fill="var(--md-surface-lowest)"/>
+      <rect x="65" y="179" width="90" height="130" rx="10" fill="rgba(52,211,153,0.22)" stroke="var(--md-success)" stroke-width="2.5"/>
+      <line x1="52" y1="43" x2="87" y2="43" stroke="var(--md-primary)" stroke-width="4" stroke-linecap="round"/>
+      <line x1="133" y1="43" x2="168" y2="43" stroke="var(--md-primary)" stroke-width="4" stroke-linecap="round"/>
+      <rect x="55" y="412" width="110" height="7" rx="3.5" fill="var(--md-error)"/>
+    </svg>`;
 
   const renderQuickControls = () => {
     const row = document.getElementById('rhd-quick-controls-row');
@@ -3999,8 +4000,6 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
       nickPill.textContent = nick;
       nickPill.classList.toggle('hidden', !nick);
     }
-    const mediaBox = document.getElementById('showroom-vehicle-media');
-    if (mediaBox) mediaBox.innerHTML = renderShowroomMediaHtml(activeProfile);
 
     const plateBtn = document.getElementById('thai-plate-badge');
     const plateNum = document.getElementById('plate-num-text');
@@ -4012,41 +4011,9 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
       plateProv.textContent = activeProfile.plateProvince || 'กรุงเทพมหานคร';
     }
 
-    const stageWrap = document.getElementById('showroom-stage-wrap');
-    const bpRow = document.getElementById('blueprint-body-row');
-    const stageTitle = document.getElementById('stage-card-title');
-    if (stageWrap && bpRow && stageTitle) {
-      stageWrap.classList.toggle('hidden', showTopDownView);
-      bpRow.classList.toggle('hidden', !showTopDownView);
-      stageTitle.textContent = showTopDownView ? '🚗 ผังโครงสร้าง & ลมยาง 4 ล้อ' : '✨ โชว์รูมรถ & ลมยาง TPMS';
-    }
-
-    const model = GAC_THAILAND_MODELS[activeProfile.modelId] || GAC_THAILAND_MODELS.AION_V_602;
-    const hasTpms = model.supportedFeatures ? model.supportedFeatures.hasTpms : true;
-    document.getElementById('compact-tpms-strip')?.classList.toggle('hidden', !hasTpms);
     renderQuickControls();
     applyThemeAndSwatch();
   };
-
-  // Sync compact TPMS chip values every second gently without mutating core TPMS logic
-  const syncCompactTpmsValues = () => {
-    ['fl', 'fr', 'rl', 'rr'].forEach((k) => {
-      const src = document.getElementById(`tpms-${k}-val`);
-      const dst = document.getElementById(`ctpms-${k}`);
-      if (src && dst) dst.textContent = src.textContent;
-    });
-  };
-  setInterval(syncCompactTpmsValues, 1500);
-
-  document.getElementById('btn-toggle-showroom-view')?.addEventListener('click', () => {
-    showTopDownView = !showTopDownView;
-    renderCockpitBranding();
-  });
-
-  document.getElementById('compact-tpms-strip')?.addEventListener('click', () => {
-    document.getElementById('btn-tpms-unit')?.click();
-    setTimeout(syncCompactTpmsValues, 80);
-  });
 
   document.getElementById('thai-plate-badge')?.addEventListener('click', () => {
     activeProfile = { ...activeProfile, plateMasked: !activeProfile.plateMasked };
@@ -4158,7 +4125,7 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
     const nickBox = document.getElementById('vp-preview-nick');
     if (nickBox) nickBox.textContent = vpDraft.carNickname ? `“${vpDraft.carNickname}”` : '';
     const mediaBox = document.getElementById('vp-preview-media');
-    if (mediaBox) mediaBox.innerHTML = renderShowroomMediaHtml(vpDraft);
+    if (mediaBox) mediaBox.innerHTML = renderBlueprintPreviewSvg();
     const plateBtn = document.getElementById('vp-preview-plate');
     if (plateBtn) {
       const clean = (vpDraft.licensePlate || '').trim();
@@ -4170,7 +4137,6 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
     if (swLbl) swLbl.textContent = `ธีมที่เลือก: ${swObj.labelTh}`;
     const card = document.getElementById('vp-live-preview-card');
     if (card) card.setAttribute('data-swatch', resolveSwatchId(vpDraft.themeSwatch, vpDraft.modelId));
-    document.getElementById('vp-btn-clear-img')?.classList.toggle('hidden', !vpDraft.customCarDataUrl);
   };
 
   const renderVpForm = () => {
@@ -4211,24 +4177,6 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
           renderVpPreview();
         });
         trimWrap.appendChild(b);
-      });
-    }
-
-    const colorWrap = document.getElementById('vp-color-chips');
-    if (colorWrap) {
-      colorWrap.innerHTML = '';
-      Object.values(AION_V_COLORS).forEach((c) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = `swatch-chip-btn${vpDraft.colorCode === c.code && !vpDraft.customCarDataUrl ? ' active' : ''}`;
-        b.innerHTML = `<span class="swatch-dot" style="background:${c.swatch}"></span><span>${c.nameTh.replace(/^สี/, '')}</span>`;
-        b.addEventListener('click', () => {
-          vpDraft.colorCode = c.code;
-          vpDraft.customCarDataUrl = '';
-          renderVpForm();
-          renderVpPreview();
-        });
-        colorWrap.appendChild(b);
       });
     }
 
@@ -4301,18 +4249,6 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
   provinceSelect?.addEventListener('change', (e) => { vpDraft.plateProvince = e.target.value; renderVpPreview(); });
   document.querySelectorAll('#vp-logo-style-chips [data-logo-style]').forEach((b) => {
     b.addEventListener('click', () => { vpDraft.logoStyle = b.dataset.logoStyle; renderVpForm(); renderVpPreview(); });
-  });
-  document.getElementById('vp-input-custom-img')?.addEventListener('change', (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => { vpDraft.customCarDataUrl = String(reader.result || ''); renderVpForm(); renderVpPreview(); };
-    reader.readAsDataURL(file);
-  });
-  document.getElementById('vp-btn-clear-img')?.addEventListener('click', () => {
-    vpDraft.customCarDataUrl = '';
-    renderVpForm();
-    renderVpPreview();
   });
   document.getElementById('vp-btn-save')?.addEventListener('click', () => {
     activeProfile = { ...vpDraft, confirmed: true, vin: getActiveVinKey() };
