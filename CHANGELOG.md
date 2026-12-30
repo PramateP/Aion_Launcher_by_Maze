@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.11.1] - 2026-12-30
+
+### Changed (Ringless Ambient Aura Showroom Stage)
+- **ยกเลิกวงแหวนโพเดียม 3D และเส้นขอบฟ้าใต้ตัวรถ (`VehicleShowroomStage.kt`, `web/css/cockpit.css`)**:
+  - ถอดเส้นวงรีคู่ (`Stroke` ovals) และเส้นขอบฟ้าใต้ท้องรถออกทั้งหมด เปลี่ยนเป็นฉากหลัง **Ambient Aura** แบบฟุ้งนุ่มนวลหลายชั้นด้านหลังตัวรถ คู่กับเงาสัมผัสใต้ล้อธรรมชาติ
+  - **Dark Mode:** Obsidian base + multi-stop elliptical Ambient Aura (`0.28` → `0.11` → `0.03` → transparent) + soft inner core mist (หายใจเป็นสีเขียวมรกตเบาๆ ขณะชาร์จ)
+  - **Light Mode:** Pearl-alabaster base + overhead soft key-light + swatch-tinted Daylight Aura นุ่มนวลตามโทนสีธีม
+  - **`PURE_MINIMAL`:** Pure matte plane + หมอกโมโนโครมบางเบา (ไร้แสงนีออนและไร้วงแหวน เรืองเขียวอ่อนเฉพาะขณะชาร์จ)
+
+---
+
 ## [2.11.0] - 2026-12-29
 
 ### Added & Changed (Universal GAC Multi-Model, M3 + Pure Minimal Theme Engine, Showroom Stage & Decluttered RHD HMI)

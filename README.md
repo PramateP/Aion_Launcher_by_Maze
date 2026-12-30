@@ -1,7 +1,8 @@
-# AION V Cockpit Launcher v2.11.0 (Universal GAC Multi-Model • Native Kotlin + Jetpack Compose)
+# AION V Cockpit Launcher v2.11.1 (Universal GAC Multi-Model • Native Kotlin + Jetpack Compose)
 
 Custom **Android AI Box Home Launcher** (Material Design 3 Light & Dark) ออกแบบเฉพาะสำหรับหน้าจอกลางแนวนอน **14.6 นิ้ว** ของรถยนต์ไฟฟ้า **GAC AION V** ในประเทศไทย (**RHD Locked — Zero-Scroll Single Page**): ซ้าย **Media Control (ไม่มีปุ่มปรับเสียง สมดุลความสูงพอดีจอ)** • กลาง–ขวา **ผังโครงสร้างรถ + TPMS 4 ล้อ (แรงดัน & อุณหภูมิ) + แบตเตอรี่ + Trip A/B (`tabular-nums`)** • ด้านล่าง **แถบ 2 โซนแยกชัดเจน: `แอปด่วนเดี่ยว (8 ช่อง)` | `คู่แอปแบ่ง 2 จอ (Dual-Icon Split Capsules)`** เชื่อมต่อตรงกับ **GAC International** แบบ **Standalone 100%** ตามโปรโตคอล [`wattferry/gac-connect`](https://github.com/wattferry/gac-connect) (**ไม่ต้องติดตั้งแอป AION บนกล่อง AI Box**):
 
+- **Ringless Ambient Aura Showroom Stage (`v2.11.1`)**: ยกเลิกวงแหวนโพเดียม 3D และเส้นขอบฟ้าใต้ตัวรถ ปรับเป็นฉากหลัง **Ambient Aura** แบบฟุ้งนุ่มนวลหลายชั้นทั้ง Dark / Light / Pure Minimal คู่กับเงาสัมผัสใต้ล้อธรรมชาติ (ทั้ง Android `VehicleShowroomStage.kt` และ Web `cockpit.css`)
 - **Universal GAC Multi-Model, M3 + Pure Minimal Theme & Showroom Stage (`v2.11.0`)**:
   - รองรับรถ GAC ในไทย 7 รุ่น (**AION V, AION Y Plus, AION UT, AION ES, HYPTEC HT, HYPTEC SSR, GAC M8**) พร้อม **Dynamic Brand Wordmarks/Emblems** (`GacBrandLogos.kt`), ชื่อเล่นรถ และ **ป้ายทะเบียนไทยแตะเพื่อซ่อนเลข (`••• ••••`)**
   - **Post-Login Vehicle Confirmation Modal**: เปิดให้ยืนยันรุ่นรถ/Trim/สี/รูปรถ/โลโก้/ธีม/ชื่อเล่น/ทะเบียนอัตโนมัติหลังล็อกอิน GAC Cloud ผูกกับ `VIN` พร้อม Live Showroom Preview Card
@@ -22,7 +23,7 @@ Custom **Android AI Box Home Launcher** (Material Design 3 Light & Dark) ออ�
 - **Distinct Two-Zone Bottom Dock (`v2.4.1`)**: แยกแถบด้านล่างเป็น 2 การ์ดโซนชัดเจน — ซ้าย **`📱 แอปด่วนเดี่ยว`** (โทนเข้ม ปุ่มแนวตั้ง `72×56 dp` ไอคอนเดี่ยว `30 dp` 8 ช่อง เลื่อนแนวนอน) และขวา **`◫ คู่แอปแบ่ง 2 จอ (Split)`** (โทนฟ้า Cockpit Tinted แคปซูลกว้าง `≥178×56 dp` กรอบ 2 ไอคอนพร้อมเส้นแบ่งสีฟ้า ปุ่มสลับสัดส่วน `50/50 · 60/40 · 40/60` และ `⇄` กดง่ายไม่ลั่น)
 - **Fix GAC SMS `1001` (`v2.2.0`)**: อัปเดต `fnc-fnc-os-version-type` เป็น **`2.0.33`** พร้อมช่องแก้ไขเวอร์ชันแอปบนหน้า Login เพื่อผ่านเกต SMS ของ GAC International
 - **Standalone `wattferry/gac-connect` v0.5.0 (`v2.1.0`)**: ลบการอ้างอิง `com.aionauto.www` ออกทั้งหมด รองรับ **24 ภูมิภาค** (รวมไทย `TH +66` และ UK `GB` profile พร้อม `gac_material_uk.pem`), **Offline-Safe Token Rotation** + **Compare-and-Swap**, Rate Limiter, ฟิลด์ **`averageElectricityConsumption` (kWh/100 กม.)** และ **`/api/gac/*`** บนเซิร์ฟเวอร์ PC (`http://localhost:8787`)
-- **Git App Updater (`v2.11.0`)**: เข้าเมนู **`⚙️ ตั้งค่า` → `อัปเดตแอป OTA`** เพื่อเช็กอัปเดตจาก GitHub Releases API หรือ `version.json` บน Branch พร้อมดาวน์โหลด `.apk` และติดตั้งผ่าน **`FileProvider` + `REQUEST_INSTALL_PACKAGES`**
+- **Git App Updater (`v2.11.1`)**: เข้าเมนู **`⚙️ ตั้งค่า` → `อัปเดตแอป OTA`** เพื่อเช็กอัปเดตจาก GitHub Releases API หรือ `version.json` บน Branch พร้อมดาวน์โหลด `.apk` และติดตั้งผ่าน **`FileProvider` + `REQUEST_INSTALL_PACKAGES`**
 - **Right-Column Odometer & Temperature Strip + Auto-Collapsible Car Color Picker**: รวม **เลขไมล์สะสม + อุณหภูมิห้องโดยสาร + อุณหภูมิภายนอก** ไว้ใต้มาตรวัดความเร็วฝั่งขวาอย่างเป็นระเบียบ และพับแถบเลือกสีรถลงอัตโนมัติหลังเลือกสี (กดค้างที่รูปรถเพื่อเปิดเมนูสีรถขึ้นมาใหม่และบันทึกถาวรได้ทุกเมื่อ)
 - **Unified Accessibility Shortcut (Home / Back / Split)**: รวมปุ่มทางลัดเข้ากับ **Accessibility Shortcut / Floating Accessibility Button** ของระบบ Android (`AION V Quick Assist & Split`) แสดงแผงควบคุม `TYPE_ACCESSIBILITY_OVERLAY` กด **Home / Back / Split** ได้จริงจากทุกแอป without needing extra overlay setup (รองรับพรีวิวจำลองบน PC)
 

@@ -21,7 +21,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -32,13 +31,12 @@ import java.io.File
 
 /**
  * Adaptive GPU-friendly Vehicle Showroom Stage (Compose Canvas + layered gradients):
- * - Standard Light ("Daylight Studio"): Pearl-white -> cool alabaster, overhead key-light,
- *   subtle M3 primary floor ring, multi-layered contact shadow.
- * - Standard Dark ("Night Cyber-Lounge"): Deep obsidian anti-glare backdrop, soft radial
- *   back-glow spotlight, 3D perspective elliptical podium ring, deep chassis shadow.
- * - PURE_MINIMAL ("Architectural Matte Zen Stage"): Pure matte plane, hairline horizon
- *   whisper, grounded soft contact shadow, zero neon glow/rings (minimal pulse line only
- *   when actively charging).
+ * - Standard Light ("Daylight Studio"): Soft pearl-alabaster base with gentle overhead
+ *   key-light and M3 primary-tinted Ambient Aura behind the vehicle + soft contact shadow.
+ * - Standard Dark ("Night Cyber-Lounge"): Anti-glare obsidian backdrop with a wide
+ *   multi-layered Ambient Aura bloom behind the car + natural soft contact shadow (no floor rings).
+ * - PURE_MINIMAL ("Architectural Matte Zen Stage"): Pure matte plane with ultra-subtle
+ *   monochrome ambient mist (or gentle emerald charging breath) and soft contact shadow.
  */
 @Composable
 fun VehicleShowroomStage(
@@ -101,125 +99,117 @@ fun VehicleShowroomStage(
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val horizonY = h * if (compact) 0.68f else 0.70f
-            val ringCenterY = h * if (compact) 0.73f else 0.75f
-            val ringColor = if (isCharging) p.success else p.primary
+            val auraCenterY = h * if (compact) 0.45f else 0.46f
+            val shadowCenterY = h * if (compact) 0.72f else 0.74f
+            val auraColor = if (isCharging) p.success else p.primary
 
-            // 1. Backdrop gradient
+            // 1. Base backdrop gradient
             drawRect(
                 brush = Brush.verticalGradient(
                     colors = listOf(p.stageBgTop, p.stageBgBottom)
                 )
             )
 
+            // 2. Soft Ambient Aura behind the vehicle (no floor rings or horizon lines)
             if (p.isPureMinimal) {
-                // Architectural Matte Zen Stage: hairline horizon whisper + soft grounded shadow only
-                drawLine(
-                    color = p.outline.copy(alpha = if (p.isDark) 0.72f else 0.85f),
-                    start = Offset(w * 0.06f, horizonY),
-                    end = Offset(w * 0.94f, horizonY),
-                    strokeWidth = 1.dp.toPx()
-                )
-
-                val shadowAlpha = if (p.isDark) 0.55f else 0.14f
+                val minimalMistColor = if (isCharging) p.success else p.textPrimary
+                val minimalMistAlpha = when {
+                    isCharging -> 0.14f * pulseAlpha + 0.04f
+                    p.isDark -> 0.065f
+                    else -> 0.035f
+                }
+                val mistW = w * 0.90f
+                val mistH = h * 0.78f
                 drawOval(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = shadowAlpha),
-                            Color.Black.copy(alpha = shadowAlpha * 0.35f),
+                            minimalMistColor.copy(alpha = minimalMistAlpha),
+                            minimalMistColor.copy(alpha = minimalMistAlpha * 0.35f),
                             Color.Transparent
                         ),
-                        center = Offset(w * 0.5f, ringCenterY),
-                        radius = w * 0.38f
+                        center = Offset(w * 0.5f, auraCenterY),
+                        radius = maxOf(mistW, mistH) * 0.55f
                     ),
-                    topLeft = Offset(w * 0.16f, ringCenterY - h * 0.07f),
-                    size = Size(w * 0.68f, h * 0.13f)
+                    topLeft = Offset((w - mistW) / 2f, auraCenterY - mistH / 2f),
+                    size = Size(mistW, mistH)
                 )
-
-                if (isCharging) {
-                    drawLine(
-                        color = p.success.copy(alpha = pulseAlpha),
-                        start = Offset(w * 0.28f, horizonY),
-                        end = Offset(w * 0.72f, horizonY),
-                        strokeWidth = 2.dp.toPx()
-                    )
-                }
             } else {
-                // Standard Light ("Daylight Studio") / Dark ("Night Cyber-Lounge")
-                if (p.isDark) {
-                    val glowAccent = if (isCharging) p.success else p.primary
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                glowAccent.copy(alpha = if (isCharging) 0.28f * pulseAlpha + 0.08f else 0.22f),
-                                glowAccent.copy(alpha = 0.06f),
-                                Color.Transparent
-                            ),
-                            center = Offset(w * 0.5f, h * 0.44f),
-                            radius = maxOf(w * 0.48f, h * 0.48f)
-                        ),
-                        center = Offset(w * 0.5f, h * 0.44f),
-                        radius = maxOf(w * 0.48f, h * 0.48f)
-                    )
+                val outerAuraAlpha = if (p.isDark) {
+                    if (isCharging) 0.24f * pulseAlpha + 0.12f else 0.28f
                 } else {
-                    // Overhead key-light
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.92f),
-                                Color.White.copy(alpha = 0.25f),
-                                Color.Transparent
-                            ),
-                            center = Offset(w * 0.5f, h * 0.12f),
-                            radius = maxOf(w * 0.60f, h * 0.60f)
-                        ),
-                        center = Offset(w * 0.5f, h * 0.12f),
-                        radius = maxOf(w * 0.60f, h * 0.60f)
-                    )
-                    // Floor horizon
-                    drawLine(
-                        color = p.outline.copy(alpha = 0.55f),
-                        start = Offset(0f, horizonY),
-                        end = Offset(w, horizonY),
-                        strokeWidth = 1.dp.toPx()
-                    )
+                    if (isCharging) 0.14f * pulseAlpha + 0.06f else 0.16f
                 }
-
-                // 3D perspective elliptical floor podium rings
-                val outerW = w * 0.80f
-                val outerH = h * (if (compact) 0.20f else 0.22f)
-                val outerTopLeft = Offset((w - outerW) / 2f, ringCenterY - outerH / 2f)
-                drawOval(
-                    color = ringColor.copy(alpha = if (p.isDark) (if (isCharging) 0.55f * pulseAlpha + 0.2f else 0.46f) else 0.26f),
-                    topLeft = outerTopLeft,
-                    size = Size(outerW, outerH),
-                    style = Stroke(width = if (p.isDark) 2.2.dp.toPx() else 1.4.dp.toPx())
-                )
-                val innerW = outerW * 0.82f
-                val innerH = outerH * 0.72f
-                drawOval(
-                    color = ringColor.copy(alpha = if (p.isDark) 0.20f else 0.12f),
-                    topLeft = Offset((w - innerW) / 2f, ringCenterY - innerH / 2f),
-                    size = Size(innerW, innerH),
-                    style = Stroke(width = 1.dp.toPx())
-                )
-
-                // Multi-layered soft contact shadow under tires & chassis
-                val deepShadow = if (p.isDark) 0.72f else 0.22f
+                val outerW = w * 1.04f
+                val outerH = h * 0.88f
                 drawOval(
                     brush = Brush.radialGradient(
                         colors = listOf(
-                            Color.Black.copy(alpha = deepShadow),
-                            Color.Black.copy(alpha = deepShadow * 0.42f),
+                            auraColor.copy(alpha = outerAuraAlpha),
+                            auraColor.copy(alpha = outerAuraAlpha * 0.42f),
+                            auraColor.copy(alpha = outerAuraAlpha * 0.12f),
                             Color.Transparent
                         ),
-                        center = Offset(w * 0.5f, ringCenterY),
-                        radius = w * 0.36f
+                        center = Offset(w * 0.5f, auraCenterY),
+                        radius = maxOf(outerW, outerH) * 0.54f
                     ),
-                    topLeft = Offset(w * 0.15f, ringCenterY - h * 0.08f),
-                    size = Size(w * 0.70f, h * 0.16f)
+                    topLeft = Offset((w - outerW) / 2f, auraCenterY - outerH / 2f),
+                    size = Size(outerW, outerH)
                 )
+
+                // Soft inner core mist behind the body
+                val innerW = w * 0.62f
+                val innerH = h * 0.50f
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(
+                            auraColor.copy(alpha = if (p.isDark) 0.14f else 0.07f),
+                            Color.Transparent
+                        ),
+                        center = Offset(w * 0.5f, auraCenterY),
+                        radius = maxOf(innerW, innerH) * 0.56f
+                    ),
+                    topLeft = Offset((w - innerW) / 2f, auraCenterY - innerH / 2f),
+                    size = Size(innerW, innerH)
+                )
+
+                // Gentle overhead key-light in Daylight Studio mode
+                if (!p.isDark) {
+                    drawCircle(
+                        brush = Brush.radialGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.72f),
+                                Color.White.copy(alpha = 0.18f),
+                                Color.Transparent
+                            ),
+                            center = Offset(w * 0.5f, h * 0.10f),
+                            radius = maxOf(w * 0.56f, h * 0.56f)
+                        ),
+                        center = Offset(w * 0.5f, h * 0.10f),
+                        radius = maxOf(w * 0.56f, h * 0.56f)
+                    )
+                }
             }
+
+            // 3. Soft natural chassis contact shadow beneath the wheels
+            val shadowAlpha = when {
+                p.isPureMinimal && p.isDark -> 0.55f
+                p.isPureMinimal -> 0.14f
+                p.isDark -> 0.68f
+                else -> 0.20f
+            }
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        Color.Black.copy(alpha = shadowAlpha),
+                        Color.Black.copy(alpha = shadowAlpha * 0.38f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.5f, shadowCenterY),
+                    radius = w * 0.38f
+                ),
+                topLeft = Offset(w * 0.15f, shadowCenterY - h * 0.075f),
+                size = Size(w * 0.70f, h * 0.15f)
+            )
         }
 
         // 2. Hero Vehicle Render (Custom Photo / Asset PNG-WebP / Vector Silhouette)
