@@ -84,7 +84,7 @@ class GitAppUpdater(
             val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
             info.versionName?.takeIf { it.isNotBlank() } ?: "2.17.0"
         } catch (_: Exception) {
-            "2.18.0"
+            "2.18.1"
         }
     }
 

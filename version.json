@@ -1,7 +1,7 @@
 {
-  "versionName": "2.18.0",
-  "versionCode": 36,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.18.0.apk",
+  "versionName": "2.18.1",
+  "versionCode": 37,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.18.1.apk",
   "publishedAt": "2026-12-31",
-  "releaseNotes": "- **Trip A / Trip B Full Cockpit ไม่โดนตัดข้อความ:** ปรับการจัดวางป้ายประสิทธิภาพและแถบข้อมูลพลังงาน/ค่าไฟใน `TripCompactCard` ให้แสดงผลครบทุกคำและตัวเลขในบรรทัดเดียว ไม่มี `...` หรือตัวอักษรแหว่ง\n- **ฉากหลังส่วนตัวรถแบบรูปภาพจริงตามธีม (ยกเลิก Aura):** ลบวงแสง `BlueprintAmbientAura` ออกทั้งหมด แล้วใส่ภาพฉากหลังสถาปัตยกรรมที่ออกแบบเฉพาะแต่ละธีมครบทั้ง 6 ภาพ (`Cyber Neon`, `RS Track Carbon`, `Executive Gold`, `Aero Glass`, `M3 Minimal Dark/Light`) ทั้งโหมดเต็มจอ Split-Screen และ Web Companion\n- **`Cyber Neon` เป็นสีฟ้า Electric Cyan ล้วน:** ถอดสีชมพู/Magenta/ม่วงออกทั้งหมด เหลือโทนฟ้า `#00F5FF` / `#00B8E6` คมชัดคู่แกนหลอดสีขาว White-Hot Filament"
+  "releaseNotes": "- **กรอบปกอัลบั้มอัตราส่วนมาตรฐาน 1:1 (`LeftMediaAppsColumn.kt`, `web/`):** ล็อกกรอบ Album Artwork ให้เป็นสี่เหลี่ยมจัตุรัส `1:1` กึ่งกลางเสมอไม่ว่าซ่อนหรือเปิด Bottom Dock ลดอาการภาพถูกยืด/ครอปจนล้นขอบ\n- **รองรับ Thumbnail วิดีโอแนวนอน (YouTube):** ตรวจจับอัตราส่วนภาพอัตโนมัติ หากไม่ใช่ `1:1` จะแสดงพื้นหลังเบลอจางและ `ContentScale.Fit` เพื่อไม่ให้ตัดขอบซ้าย–ขวาของปกวิดีโอ"
 }

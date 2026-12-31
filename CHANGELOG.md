@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.18.1] - 2026-12-31
+
+### Fixed (True 1:1 Square Album Artwork Frame — Zero Stretch / Zero Overflow)
+- **ล็อกกรอบ Album Artwork เป็นสี่เหลี่ยมจัตุรัส `1:1` (`LeftMediaAppsColumn.kt`, `web/index.html`, `web/css/cockpit.css`)**:
+  - เปลี่ยนกรอบปกอัลบั้มทั้งโหมดเต็มจอและโหมดย่อ Split-Pane ให้คำนวณขนาดจัตุรัสใหญ่สุดพอดีพื้นที่ด้วย `BoxWithConstraints` (`minOf(maxWidth - 16.dp, maxHeight - 4.dp)`) และ CSS Container Query (`min(100cqw, 100cqh)`) จัดกึ่งกลางพร้อมขอบสมมาตร ไม่ยืดสูง/กว้างจนภาพล้นเมื่อซ่อนหรือเปิด Bottom Dock
+  - เพิ่ม `AlbumArtworkContent`: ปกสี่เหลี่ยมจัตุรัส (`0.85..1.18`) ใช้ `ContentScale.Crop` คมเต็มกรอบ ส่วน Thumbnail แนวนอน/แนวตั้ง (เช่น YouTube `16:9`) แสดงภาพเต็มใบด้วย `ContentScale.Fit` บนพื้นหลังจางเพื่อไม่ให้ตัดขอบ
+
+---
+
 ## [2.18.0] - 2026-12-31
 
 ### Changed & Fixed (Full-Line Trip Cards, Theme Stage Backgrounds & Pure Cyan Cyber Neon)

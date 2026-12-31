@@ -79,62 +79,27 @@ fun LeftMediaAppsColumn(
                         onOpenMediaApp = onOpenMediaApp
                     )
 
-                    // 2. Half-Card Framed Album Artwork (~50%-54% of Card height, symmetrical margins)
-                    CockpitSubCard(
+                    // 2. True 1:1 Square Album Artwork Frame (centered with balanced margins, zero stretch/overflow)
+                    BoxWithConstraints(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
                             .weight(1f)
-                            .clickable { onOpenMediaApp() },
-                        highlight = p.isNeon,
-                        lowSurface = true
+                            .padding(vertical = 2.dp),
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(
+                        val artSize = minOf(maxWidth - 16.dp, maxHeight - 4.dp).coerceAtLeast(120.dp)
+                        CockpitSubCard(
                             modifier = Modifier
-                                .fillMaxSize()
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(p.primaryContainer, p.surfaceHigh, p.surfaceLowest)
-                                    )
-                                ),
-                            contentAlignment = Alignment.Center
+                                .size(artSize)
+                                .clickable { onOpenMediaApp() },
+                            highlight = p.isNeon,
+                            lowSurface = true
                         ) {
-                        if (media.artwork != null) {
-                            Image(
-                                bitmap = media.artwork,
-                                contentDescription = media.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize()
+                            AlbumArtworkContent(
+                                media = media,
+                                p = p,
+                                compact = false
                             )
-                        } else {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(68.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.18f))
-                                        .border(1.dp, p.outline.copy(alpha = 0.6f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.MusicNote,
-                                        contentDescription = null,
-                                        tint = p.primary,
-                                        modifier = Modifier.size(36.dp)
-                                    )
-                                }
-                                Text(
-                                    "แตะเพื่อเปิดแอปสื่อ",
-                                    fontSize = 12.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    color = p.textSecondary,
-                                    maxLines = 1
-                                )
-                            }
-                        }
                         }
                     }
 
@@ -212,44 +177,25 @@ fun LeftMediaAppsColumn(
                         horizontalArrangement = Arrangement.spacedBy(14.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
+                        BoxWithConstraints(
                             modifier = Modifier
                                 .fillMaxHeight()
-                                .padding(vertical = 2.dp)
-                                .weight(0.46f)
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(
-                                    Brush.linearGradient(
-                                        listOf(p.primaryContainer, p.surfaceHigh, p.surfaceLowest)
-                                    )
-                                )
-                                .border(1.dp, p.outline.copy(alpha = 0.8f), RoundedCornerShape(18.dp))
-                                .clickable { onOpenMediaApp() },
+                                .weight(0.44f),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (media.artwork != null) {
-                                Image(
-                                    bitmap = media.artwork,
-                                    contentDescription = media.title,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier.fillMaxSize()
+                            val artSize = minOf(maxWidth, maxHeight - 4.dp).coerceAtLeast(88.dp)
+                            CockpitSubCard(
+                                modifier = Modifier
+                                    .size(artSize)
+                                    .clickable { onOpenMediaApp() },
+                                highlight = p.isNeon,
+                                lowSurface = true
+                            ) {
+                                AlbumArtworkContent(
+                                    media = media,
+                                    p = p,
+                                    compact = true
                                 )
-                            } else {
-                                Box(
-                                    modifier = Modifier
-                                        .size(54.dp)
-                                        .clip(CircleShape)
-                                        .background(Color.Black.copy(alpha = 0.18f))
-                                        .border(1.dp, p.outline.copy(alpha = 0.6f), CircleShape),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.MusicNote,
-                                        contentDescription = null,
-                                        tint = p.primary,
-                                        modifier = Modifier.size(28.dp)
-                                    )
-                                }
                             }
                         }
 
@@ -299,6 +245,97 @@ fun LeftMediaAppsColumn(
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AlbumArtworkContent(
+    media: MediaState,
+    p: CockpitPalette,
+    compact: Boolean
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.linearGradient(
+                    listOf(p.primaryContainer, p.surfaceHigh, p.surfaceLowest)
+                )
+            ),
+        contentAlignment = Alignment.Center
+    ) {
+        val art = media.artwork
+        if (art != null) {
+            val ratio = art.width.toFloat() / art.height.coerceAtLeast(1).toFloat()
+            val isSquareCover = ratio in 0.85f..1.18f
+            if (isSquareCover) {
+                Image(
+                    bitmap = art,
+                    contentDescription = media.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            } else {
+                // Wide/tall video thumbnail: soft dimmed backdrop + uncropped fit so sides are never chopped
+                Image(
+                    bitmap = art,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alpha = 0.28f,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Image(
+                    bitmap = art,
+                    contentDescription = media.title,
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        } else if (compact) {
+            Box(
+                modifier = Modifier
+                    .size(54.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.18f))
+                    .border(1.dp, p.outline.copy(alpha = 0.6f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    Icons.Rounded.MusicNote,
+                    contentDescription = null,
+                    tint = p.primary,
+                    modifier = Modifier.size(28.dp)
+                )
+            }
+        } else {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(68.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.18f))
+                        .border(1.dp, p.outline.copy(alpha = 0.6f), CircleShape),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Rounded.MusicNote,
+                        contentDescription = null,
+                        tint = p.primary,
+                        modifier = Modifier.size(36.dp)
+                    )
+                }
+                Text(
+                    "แตะเพื่อเปิดแอปสื่อ",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = p.textSecondary,
+                    maxLines = 1
+                )
             }
         }
     }

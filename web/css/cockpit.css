@@ -5833,14 +5833,31 @@ button, input, select {
   flex-shrink: 0;
 }
 
+.apps-media-zone .media-artwork-stage {
+  flex: 1 1 0;
+  min-height: 150px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  container-type: size;
+}
+
 .apps-media-zone .media-artwork {
-  width: calc(100% - 12px) !important;
-  flex: 1 1 52% !important;
-  min-height: 150px !important;
-  margin: 2px auto !important;
+  width: min(100cqw, 100cqh) !important;
+  height: min(100cqw, 100cqh) !important;
+  aspect-ratio: 1 / 1 !important;
+  flex: 0 0 auto !important;
+  min-height: 0 !important;
+  margin: 0 auto !important;
   border-radius: 22px !important;
   border: 1px solid var(--md-outline-variant) !important;
   background: linear-gradient(135deg, var(--md-primary-container), var(--md-surface-high), var(--md-surface-lowest)) !important;
+}
+
+.apps-media-zone .media-artwork-img {
+  object-fit: cover;
 }
 
 .apps-media-zone .media-artwork-placeholder {
