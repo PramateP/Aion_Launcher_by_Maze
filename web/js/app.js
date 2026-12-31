@@ -1967,10 +1967,16 @@ function renderDigitalSevenSegSpeedo(kmh) {
   const isNeon = sw === 'cyber_neon';
   const isSport = sw === 'sport_carbon';
   const isLux = sw === 'luxury_gold';
+  const isAero = sw === 'aero_glass';
+  const isLight = document.documentElement.getAttribute('data-theme') === 'light';
   const activeColor = val >= 150
     ? 'var(--md-error)'
     : isNeon
     ? '#00F5FF'
+    : isAero && val >= 125
+    ? 'var(--md-warning)'
+    : isAero
+    ? (isLight ? '#0369A1' : '#7EE8FF')
     : isSport && val >= 120
     ? '#FFB800'
     : isSport
@@ -2002,9 +2008,7 @@ function renderDigitalSevenSegSpeedo(kmh) {
       for (let s = 0; s < 7; s += 1) {
         if ((mask & (1 << s)) !== 0) {
           segHtml += `<polygon points="${buildSevenSegPolygon(s, ox, oy, dw, dh)}" class="dig-seg-lit" style="fill:${activeColor}"/>`;
-          if (isNeon) {
-            segHtml += `<polygon points="${buildSevenSegPolygon(s, ox, oy, dw, dh, 0.072)}" fill="rgba(255,255,255,0.94)"/>`;
-          } else if (isLux) {
+          if (isLux) {
             segHtml += `<polygon points="${buildSevenSegPolygon(s, ox, oy, dw, dh, 0.085)}" fill="rgba(254,243,199,0.52)"/>`;
           }
         }

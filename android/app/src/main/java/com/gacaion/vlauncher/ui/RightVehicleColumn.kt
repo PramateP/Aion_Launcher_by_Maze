@@ -1171,7 +1171,8 @@ internal fun DigitalSpeedometerGauge(
         p.visualKind == CockpitVisualKind.SPORT_TRACK && displaySpeed >= 120 -> p.accentSecondary
         p.visualKind == CockpitVisualKind.SPORT_TRACK -> p.textPrimary
         p.visualKind == CockpitVisualKind.LUXURY_EXECUTIVE -> Color(0xFFF5D061)
-        p.visualKind == CockpitVisualKind.AERO_GLASS -> p.primary
+        p.visualKind == CockpitVisualKind.AERO_GLASS && displaySpeed >= 125 -> p.warning
+        p.visualKind == CockpitVisualKind.AERO_GLASS -> if (p.isDark) Color(0xFF7EE8FF) else Color(0xFF0369A1)
         displaySpeed >= 125 -> p.warning
         else -> p.textPrimary
     }
@@ -1206,7 +1207,6 @@ internal fun DigitalSpeedometerGauge(
             displaySpeed % 10
         )
 
-        val glowStroke = Stroke(width = (dh * 0.055f).coerceIn(3f, 8f), join = StrokeJoin.Round)
         val neonBlurPaint = if (p.isNeon) {
             android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
                 style = android.graphics.Paint.Style.FILL_AND_STROKE
@@ -1215,7 +1215,6 @@ internal fun DigitalSpeedometerGauge(
                 maskFilter = android.graphics.BlurMaskFilter((dh * 0.13f).coerceAtLeast(2f), android.graphics.BlurMaskFilter.Blur.NORMAL)
             }
         } else null
-        val neonFilamentCoreColor = Color(0xF0FFFFFF)
         val luxCoreColor = Color(0x88FEF3C7)
 
         for (slotIdx in 0..2) {
@@ -1237,11 +1236,8 @@ internal fun DigitalSpeedometerGauge(
                                 neonBlurPaint?.let {
                                     drawContext.canvas.nativeCanvas.drawPath(path.asAndroidPath(), it)
                                 }
-                                // 2) Crisp saturated neon glass tube
+                                // 2) Clean solid saturated electric cyan neon digit (zero white stripe)
                                 drawPath(path = path, color = activeColor)
-                                // 3) White-hot incandescent filament core
-                                val corePath = buildSevenSegPath(seg, dx, digitTopY, dw, dh, thicknessRatio = 0.072f)
-                                drawPath(path = corePath, color = neonFilamentCoreColor)
                             }
                             CockpitVisualKind.LUXURY_EXECUTIVE -> {
                                 drawPath(path = path, color = activeColor)
@@ -1249,7 +1245,6 @@ internal fun DigitalSpeedometerGauge(
                                 drawPath(path = corePath, color = luxCoreColor)
                             }
                             CockpitVisualKind.AERO_GLASS -> {
-                                drawPath(path = path, color = activeColor.copy(alpha = 0.24f), style = glowStroke)
                                 drawPath(path = path, color = activeColor)
                             }
                             CockpitVisualKind.SPORT_TRACK -> {
@@ -1271,7 +1266,13 @@ internal fun DigitalSpeedometerGauge(
             textSize = (dh * 0.135f).coerceIn(13f, 22f)
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
             letterSpacing = 0.08f
-            color = (if (p.isNeon) p.primary else p.textMuted).toArgb()
+            color = (
+                when {
+                    p.isNeon -> p.primary
+                    p.visualKind == CockpitVisualKind.AERO_GLASS -> p.textSecondary
+                    else -> p.textMuted
+                }
+            ).toArgb()
         }
         drawContext.canvas.nativeCanvas.drawText(modeLabelText, unitX, digitTopY + dh * 0.22f, tagPaint)
 
@@ -1364,7 +1365,13 @@ internal fun DigitalSpeedometerGauge(
                 180 -> android.graphics.Paint.Align.RIGHT
                 else -> android.graphics.Paint.Align.CENTER
             }
-            scalePaint.color = (if (v >= 150) p.error else p.textMuted).toArgb()
+            scalePaint.color = (
+                when {
+                    v >= 150 -> p.error
+                    p.visualKind == CockpitVisualKind.AERO_GLASS -> p.textSecondary
+                    else -> p.textMuted
+                }
+            ).toArgb()
             drawContext.canvas.nativeCanvas.drawText(v.toString(), tx, scaleY, scalePaint)
         }
     }

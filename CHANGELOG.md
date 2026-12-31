@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.18.2] - 2026-12-31
+
+### Fixed (Clean Cyber Neon Digital Digits & Crisp Aero Glass HUD)
+- **Cyber Neon (`RightVehicleColumn.kt`, `web/js/app.js`):** ลบเส้นแกนสีขาว (`neonFilamentCoreColor` / `rgba(255,255,255,0.94)`) ภายในตัวเลข Digital Speedometer 7-Segment ออกทั้งหมด เหลือแสงเรือง Electric Cyan `#00F5FF` สะอาดคมชัด
+- **Aero Glass HUD (`RightVehicleColumn.kt`, `CockpitTheme.kt`, `web/css/cockpit.css`, `web/js/app.js`):** ลบขอบฟุ้งเบลอ (`glowStroke` / `drop-shadow`) บนตัวเลขดิจิทัล ปรับสีตัวเลขให้คมชัดคอนทราสต์สูง (`#7EE8FF` โหมดมืด / `#0369A1` โหมดสว่าง), ปรับสี `HOLO HUD` และสเกล `0–180` รวมถึงเพิ่มความทึบพื้นรองการ์ด `CockpitSubCard(lowSurface = true)` เพื่อให้อ่านตัวเลขทุกจุดได้อย่างชัดเจน
+
+---
+
 ## [2.18.1] - 2026-12-31
 
 ### Fixed (True 1:1 Square Album Artwork Frame — Zero Stretch / Zero Overflow)

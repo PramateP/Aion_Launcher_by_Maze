@@ -289,8 +289,8 @@ fun buildCockpitPalette(
                 error = Color(0xFFFB7185),
                 errorContainer = Color(0x38E11D48),
                 textPrimary = Color(0xFFF0F9FF),
-                textSecondary = Color(0xFFBAE6FD),
-                textMuted = Color(0xFF7FA6C9),
+                textSecondary = Color(0xFFC8ECFF),
+                textMuted = Color(0xFF9AC4E6),
                 track = Color(0x337DD3FC),
                 stageBgTop = Color(0xFF071326),
                 stageBgBottom = Color(0xFF10223D),
@@ -323,8 +323,8 @@ fun buildCockpitPalette(
                 error = Color(0xFFE11D48),
                 errorContainer = Color(0x88FFE4E6),
                 textPrimary = Color(0xFF0C2340),
-                textSecondary = Color(0xFF2B4C73),
-                textMuted = Color(0xFF5A7D9F),
+                textSecondary = Color(0xFF1F3E61),
+                textMuted = Color(0xFF3E6184),
                 track = Color(0x220284C7),
                 stageBgTop = Color(0xFFE6F4FE),
                 stageBgBottom = Color(0xFFCDE7F9),
@@ -975,13 +975,16 @@ fun CockpitSubCard(
 
         CockpitVisualKind.AERO_GLASS -> {
             val shape = RoundedCornerShape(18.dp)
+            val cardBg = when {
+                alert -> p.warningContainer.copy(alpha = 0.50f)
+                lowSurface -> if (p.isDark) Color(0xAD061122) else Color(0xCCFFFFFF)
+                translucentOverlay -> if (p.isDark) Color(0x6E0B1A30) else Color(0x99FFFFFF)
+                else -> if (p.isDark) Color(0x6E0B1A30) else Color(0x99FFFFFF)
+            }
             Box(
                 modifier = modifier
                     .clip(shape)
-                    .background(
-                        if (alert) p.warningContainer.copy(alpha = 0.50f)
-                        else Color.White.copy(alpha = if (p.isDark) (if (translucentOverlay) 0.08f else 0.07f) else (if (translucentOverlay) 0.56f else 0.48f))
-                    )
+                    .background(cardBg)
                     .border(
                         width = 1.dp,
                         brush = Brush.linearGradient(

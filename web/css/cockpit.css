@@ -8551,7 +8551,8 @@ button, input, select {
   --md-primary-container: rgba(2, 132, 199, 0.36);
   --md-on-primary-container: #E0F2FE;
   --md-on-surface: #F0F9FF;
-  --md-on-surface-variant: #BAE6FD;
+  --md-on-surface-variant: #C8ECFF;
+  --md-outline: #9AC4E6;
   --md-outline-variant: rgba(125, 211, 252, 0.42);
 }
 [data-theme="light"][data-swatch="aero_glass"] {
@@ -8565,9 +8566,13 @@ button, input, select {
   --md-primary-container: rgba(186, 230, 253, 0.60);
   --md-on-primary-container: #0C4A6E;
   --md-on-surface: #0C2340;
-  --md-on-surface-variant: #2B4C73;
+  --md-on-surface-variant: #1F3E61;
+  --md-outline: #3E6184;
   --md-outline-variant: rgba(255, 255, 255, 0.78);
 }
+[data-swatch="aero_glass"] .dig-seg-lit { filter: none !important; }
+[data-theme="dark"][data-swatch="aero_glass"] .hero-speedo-card { background: rgba(6, 17, 34, 0.78) !important; }
+[data-theme="light"][data-swatch="aero_glass"] .hero-speedo-card { background: rgba(255, 255, 255, 0.84) !important; }
 [data-swatch="aero_glass"] .cockpit-shell {
   background-image:
     radial-gradient(ellipse 46% 48% at 18% 22%, rgba(6, 182, 212, 0.34) 0%, transparent 72%),

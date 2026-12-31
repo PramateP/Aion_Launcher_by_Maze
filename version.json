@@ -1,7 +1,7 @@
 {
-  "versionName": "2.18.1",
-  "versionCode": 37,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.18.1.apk",
+  "versionName": "2.18.2",
+  "versionCode": 38,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.18.2.apk",
   "publishedAt": "2026-12-31",
-  "releaseNotes": "- **กรอบปกอัลบั้มอัตราส่วนมาตรฐาน 1:1 (`LeftMediaAppsColumn.kt`, `web/`):** ล็อกกรอบ Album Artwork ให้เป็นสี่เหลี่ยมจัตุรัส `1:1` กึ่งกลางเสมอไม่ว่าซ่อนหรือเปิด Bottom Dock ลดอาการภาพถูกยืด/ครอปจนล้นขอบ\n- **รองรับ Thumbnail วิดีโอแนวนอน (YouTube):** ตรวจจับอัตราส่วนภาพอัตโนมัติ หากไม่ใช่ `1:1` จะแสดงพื้นหลังเบลอจางและ `ContentScale.Fit` เพื่อไม่ให้ตัดขอบซ้าย–ขวาของปกวิดีโอ"
+  "releaseNotes": "- **Cyber Neon Digital Speedometer คมสะอาด:** ถอดเส้นสีขาวตรงกลางตัวเลข 7-Segment ออกทั้งหมด เหลือแสงเรือง Electric Cyan `#00F5FF` สะอาดตา\n- **Aero Glass HUD คมชัดสูงขึ้น:** ลบขอบฟุ้งเบลอบนตัวเลขดิจิทัล เพิ่มความคอนทราสต์ของสีตัวเลข (`#7EE8FF` โหมดมืด / `#0369A1` โหมดสว่าง), ป้าย `HOLO HUD`, สเกล `0–180` และพื้นรองการ์ด Hero Speedometer ให้คมชัดอ่านง่ายขึ้นชัดเจน"
 }
