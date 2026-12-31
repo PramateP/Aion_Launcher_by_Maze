@@ -61,17 +61,19 @@ fun CockpitScreen(
     val sysInsets = WindowInsets.systemBars.asPaddingValues()
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(p.background)
-            .padding(
-                start = sysInsets.calculateStartPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 8.dp,
-                end = sysInsets.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 8.dp,
-                top = sysInsets.calculateTopPadding() + 8.dp,
-                bottom = sysInsets.calculateBottomPadding() + 8.dp
-            )
+        modifier = Modifier.fillMaxSize()
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        CockpitScreenBackdrop()
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    start = sysInsets.calculateStartPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 8.dp,
+                    end = sysInsets.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 8.dp,
+                    top = sysInsets.calculateTopPadding() + 8.dp,
+                    bottom = sysInsets.calculateBottomPadding() + 8.dp
+                )
+        ) {
             val isCompactWidth = maxWidth < 960.dp
             val isSplitPaneWidth = maxWidth < 760.dp
             val colGap = if (isCompactWidth) 8.dp else 10.dp
@@ -81,13 +83,11 @@ fun CockpitScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // ==================== TOP BAR (48.dp, TABULAR NUMS) ====================
-                Surface(
+                CockpitPanelSurface(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = p.surface,
-                    border = androidx.compose.foundation.BorderStroke(1.dp, p.outline)
+                    isTopBar = true
                 ) {
                     Row(
                         modifier = Modifier

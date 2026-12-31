@@ -138,11 +138,8 @@ private fun SingleQuickAppsZone(
     onPickQuickSlot: (Int) -> Unit,
     onOpenAppDrawer: () -> Unit
 ) {
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = p.surface,
-        border = BorderStroke(1.dp, p.outline)
+    CockpitPanelSurface(
+        modifier = modifier
     ) {
         Column(
             modifier = Modifier
@@ -183,8 +180,9 @@ private fun SingleQuickAppsZone(
                 Box(
                     modifier = Modifier
                         .size(56.dp)
-                        .clip(RoundedCornerShape(15.dp))
+                        .clip(p.controlShape)
                         .background(p.primaryContainer)
+                        .border(1.dp, p.primary.copy(alpha = 0.55f), p.controlShape)
                         .clickable { onOpenAppDrawer() },
                     contentAlignment = Alignment.Center
                 ) {
@@ -211,12 +209,12 @@ private fun SingleQuickAppsZone(
                         Box(
                             modifier = Modifier
                                 .size(56.dp)
-                                .clip(RoundedCornerShape(15.dp))
+                                .clip(p.controlShape)
                                 .background(if (isEmpty) p.surfaceLowest else p.surfaceHigh)
                                 .border(
                                     width = 1.dp,
-                                    color = if (isEmpty) p.primary.copy(alpha = 0.45f) else p.outline.copy(alpha = 0.55f),
-                                    shape = RoundedCornerShape(15.dp)
+                                    color = if (isEmpty) p.primary.copy(alpha = 0.55f) else p.outline.copy(alpha = if (p.isNeon) 0.72f else 0.55f),
+                                    shape = p.controlShape
                                 )
                                 .combinedClickable(
                                     onClick = {
@@ -278,11 +276,9 @@ private fun SplitPresetsZone(
     onSplitRatioChange: (String, Int) -> Unit,
     onOpenSplitManager: () -> Unit
 ) {
-    Surface(
+    CockpitPanelSurface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = p.surface,
-        border = BorderStroke(1.2.dp, p.primary.copy(alpha = 0.5f))
+        accentOverride = if (p.isNeon) p.accentSecondary else p.primary.copy(alpha = 0.75f)
     ) {
         Box(
             modifier = Modifier

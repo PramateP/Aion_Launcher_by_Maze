@@ -1,7 +1,7 @@
 {
-  "name": "AION V Cockpit Launcher v2.16.0",
+  "name": "AION V Cockpit Launcher v2.17.0",
   "short_name": "GAC Cockpit",
-  "description": "Universal GAC Multi-Model 14.6-inch RHD Android AI Box Home Launcher (v2.16.0) — Cyber Neon Theme Style, 7-Segment Automotive Digital Speedometer, Real Multi-Layer MediaSession Shuffle & Ambient Aura",
+  "description": "Universal GAC Multi-Model 14.6-inch RHD Android AI Box Home Launcher (v2.17.0) — 5 Distinct Cockpit Theme Architectures: True Emissive Cyber Neon, M3 Minimal, Executive Gold, RS Track Carbon & Aero Glass HUD",
   "start_url": "./index.html",
   "display": "fullscreen",
   "orientation": "landscape",

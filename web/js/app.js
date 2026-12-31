@@ -1924,8 +1924,8 @@ const SEVEN_SEG_MASKS = [
   0b1101111, // 9
 ];
 
-function buildSevenSegPolygon(segIdx, ox, oy, dw, dh) {
-  const t = dw * 0.205;
+function buildSevenSegPolygon(segIdx, ox, oy, dw, dh, tRatio = 0.205) {
+  const t = dw * tRatio;
   const r = t * 0.5;
   const g = t * 0.16;
   const midY = dh * 0.5;
@@ -1963,8 +1963,25 @@ function renderDigitalSevenSegSpeedo(kmh) {
   if (!segLayer || !barLayer) return;
 
   const val = Math.max(0, Math.min(999, Math.round(Number(kmh) || 0)));
-  const isNeon = document.documentElement.getAttribute('data-swatch') === 'cyber_neon';
-  const activeColor = val >= 150 ? 'var(--md-error)' : (!isNeon && val >= 125) ? 'var(--md-warning)' : 'var(--md-primary)';
+  const sw = document.documentElement.getAttribute('data-swatch') || 'aero_glass';
+  const isNeon = sw === 'cyber_neon';
+  const isSport = sw === 'sport_carbon';
+  const isLux = sw === 'luxury_gold';
+  const activeColor = val >= 150
+    ? 'var(--md-error)'
+    : isNeon && val >= 105
+    ? '#FF00AA'
+    : isNeon
+    ? '#00F5FF'
+    : isSport && val >= 120
+    ? '#FFB800'
+    : isSport
+    ? '#F3F6FA'
+    : isLux
+    ? '#F5D061'
+    : val >= 125
+    ? 'var(--md-warning)'
+    : 'var(--md-primary)';
   if (unitEl) unitEl.style.fill = activeColor;
 
   const slots = [
@@ -1987,6 +2004,11 @@ function renderDigitalSevenSegSpeedo(kmh) {
       for (let s = 0; s < 7; s += 1) {
         if ((mask & (1 << s)) !== 0) {
           segHtml += `<polygon points="${buildSevenSegPolygon(s, ox, oy, dw, dh)}" class="dig-seg-lit" style="fill:${activeColor}"/>`;
+          if (isNeon) {
+            segHtml += `<polygon points="${buildSevenSegPolygon(s, ox, oy, dw, dh, 0.072)}" fill="rgba(255,255,255,0.94)"/>`;
+          } else if (isLux) {
+            segHtml += `<polygon points="${buildSevenSegPolygon(s, ox, oy, dw, dh, 0.085)}" fill="rgba(254,243,199,0.52)"/>`;
+          }
         }
       }
     }
@@ -2010,12 +2032,16 @@ function renderDigitalSevenSegSpeedo(kmh) {
     const lit = i < litCount;
     let fill = segKmh > 150 ? 'rgba(255, 138, 128, 0.24)' : 'var(--md-track)';
     if (lit) {
-      if (segKmh > 150) {
+      if (isSport) {
+        fill = segKmh > 144 ? '#FF1E1E' : segKmh > 90 ? '#FFB800' : '#22C55E';
+      } else if (segKmh > 150) {
         fill = 'var(--md-error)';
-      } else if (isNeon && segKmh > 102) {
-        fill = '#E879F9';
+      } else if (isNeon && segKmh > 96) {
+        fill = '#FF00AA';
       } else if (isNeon) {
-        fill = 'var(--md-primary)';
+        fill = '#00F5FF';
+      } else if (isLux) {
+        fill = segKmh > 120 ? '#FDE68A' : '#D4AF37';
       } else {
         fill = segKmh > 125 ? 'var(--md-warning)' : activeColor;
       }
@@ -4007,17 +4033,26 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
   let cmdState = { cmd: null, phase: 'idle' };
 
   const resolveSwatchId = (swatchId, modelId) => {
-    if (!swatchId || swatchId === 'auto_model') {
+    const raw = String(swatchId || '').toLowerCase();
+    const migrated =
+      raw === 'pure_minimal' || raw === 'titanium_slate' ? 'm3_minimal'
+      : raw === 'nebula_purple' ? 'cyber_neon'
+      : raw === 'hyptec_champagne' ? 'luxury_gold'
+      : raw === 'sunset_orange' ? 'sport_carbon'
+      : raw === 'aion_cyan' || raw === 'emerald_mint' ? 'aero_glass'
+      : raw;
+    if (!migrated || migrated === 'auto_model') {
       const m = MODEL_LIST.find((x) => x.id === modelId) || MODEL_LIST[0];
-      return m.defaultSwatch || 'aion_cyan';
+      return m.defaultSwatch || 'aero_glass';
     }
-    return swatchId;
+    return migrated;
   };
 
   const applyThemeAndSwatch = () => {
-    const effTheme = evaluateEffectiveTheme(brightnessMode);
-    applyThemeMode(effTheme);
     const resolved = resolveSwatchId(activeProfile.themeSwatch, activeProfile.modelId);
+    const meta = M3_THEME_SWATCHES.find((s) => s.id === resolved);
+    const effTheme = meta && meta.forcesDark ? 'dark' : evaluateEffectiveTheme(brightnessMode);
+    applyThemeMode(effTheme);
     document.documentElement.setAttribute('data-swatch', resolved);
     try { localStorage.setItem(BRIGHTNESS_KEY, brightnessMode); } catch (_) {}
     if (typeof renderDigitalSevenSegSpeedo === 'function') {
@@ -4103,13 +4138,15 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
     });
     const swWrap = document.getElementById('sh-swatch-picker');
     if (swWrap) {
+      swWrap.className = 'theme-studio-grid';
       swWrap.innerHTML = '';
       M3_THEME_SWATCHES.forEach((sw) => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = `swatch-chip-btn${activeProfile.themeSwatch === sw.id ? ' active' : ''}`;
-        const dotColor = currentTheme === 'light' ? sw.light : sw.dark;
-        btn.innerHTML = `<span class="swatch-dot" style="background:${dotColor}"></span><span>${sw.labelTh}</span>`;
+        const isSel = activeProfile.themeSwatch === sw.id;
+        btn.className = `theme-studio-card${isSel ? ' active' : ''}`;
+        btn.style.borderColor = isSel ? sw.dark : '';
+        btn.innerHTML = `<div class="ts-bars"><span class="ts-bar-a" style="background:${sw.dark}"></span><span class="ts-bar-b" style="background:${sw.secondary || sw.light}"></span></div><strong>${sw.labelTh}</strong><small>${sw.subtitleTh || ''}</small>`;
         btn.addEventListener('click', () => {
           activeProfile = { ...activeProfile, themeSwatch: sw.id };
           profilesMap[activeProfile.vin] = activeProfile;
@@ -4243,12 +4280,16 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
 
     const swWrap = document.getElementById('vp-swatch-chips');
     if (swWrap) {
+      swWrap.className = 'theme-studio-grid';
+      swWrap.style.gridTemplateColumns = 'repeat(2, minmax(0, 1fr))';
       swWrap.innerHTML = '';
       M3_THEME_SWATCHES.forEach((sw) => {
         const b = document.createElement('button');
         b.type = 'button';
-        b.className = `swatch-chip-btn${vpDraft.themeSwatch === sw.id ? ' active' : ''}`;
-        b.innerHTML = `<span class="swatch-dot" style="background:${currentTheme === 'light' ? sw.light : sw.dark}"></span><span>${sw.labelTh}</span>`;
+        const isSel = vpDraft.themeSwatch === sw.id;
+        b.className = `theme-studio-card${isSel ? ' active' : ''}`;
+        b.style.borderColor = isSel ? sw.dark : '';
+        b.innerHTML = `<div class="ts-bars"><span class="ts-bar-a" style="background:${sw.dark}"></span><span class="ts-bar-b" style="background:${sw.secondary || sw.light}"></span></div><strong>${sw.labelTh}</strong><small>${sw.subtitleTh || ''}</small>`;
         b.addEventListener('click', () => {
           vpDraft.themeSwatch = sw.id;
           renderVpForm();

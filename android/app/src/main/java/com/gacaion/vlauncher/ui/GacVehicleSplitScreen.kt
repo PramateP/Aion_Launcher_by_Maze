@@ -81,28 +81,26 @@ fun GacVehicleSplitScreen(
     val sysInsets = WindowInsets.systemBars.asPaddingValues()
 
     Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(p.background)
-            .padding(
-                start = sysInsets.calculateStartPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 6.dp,
-                end = sysInsets.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 6.dp,
-                top = sysInsets.calculateTopPadding() + 6.dp,
-                bottom = sysInsets.calculateBottomPadding() + 6.dp
-            )
+        modifier = Modifier.fillMaxSize()
     ) {
+        CockpitScreenBackdrop()
         Column(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(
+                    start = sysInsets.calculateStartPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 6.dp,
+                    end = sysInsets.calculateEndPadding(androidx.compose.ui.unit.LayoutDirection.Ltr) + 6.dp,
+                    top = sysInsets.calculateTopPadding() + 6.dp,
+                    bottom = sysInsets.calculateBottomPadding() + 6.dp
+                ),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             // 1. Compact Split Top Bar (36.dp — no App Drawer, no Dock Toggle, no Media)
-            Surface(
+            CockpitPanelSurface(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(36.dp),
-                shape = RoundedCornerShape(14.dp),
-                color = p.surface,
-                border = BorderStroke(1.dp, p.outline)
+                isTopBar = true
             ) {
                 Row(
                     modifier = Modifier
@@ -205,30 +203,27 @@ fun GacVehicleSplitScreen(
                     }
 
                     // Exit Split Mode Button
-                    Row(
-                        modifier = Modifier
-                            .height(28.dp)
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(p.primary)
-                            .clickable { controller.exitSelfSplitMode() }
-                            .padding(horizontal = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    CockpitPrimaryButton(
+                        modifier = Modifier.height(28.dp),
+                        onClick = { controller.exitSelfSplitMode() }
                     ) {
-                        Icon(Icons.Rounded.Fullscreen, contentDescription = "ออก Split", tint = p.onPrimary, modifier = Modifier.size(15.dp))
-                        Text("ออก Split", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = p.onPrimary, maxLines = 1, softWrap = false)
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        ) {
+                            Icon(Icons.Rounded.Fullscreen, contentDescription = "ออก Split", tint = p.onPrimary, modifier = Modifier.size(15.dp))
+                            Text("ออก Split", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = p.onPrimary, maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }
 
             // 2. Main GAC Vehicle-Only Card
-            Surface(
+            CockpitPanelSurface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f),
-                shape = RoundedCornerShape(18.dp),
-                color = p.surface,
-                border = BorderStroke(1.dp, p.outline)
+                    .weight(1f)
             ) {
                 BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                     val needsScroll = maxHeight < 490.dp
@@ -447,26 +442,17 @@ private fun SplitHeroSpeedometerCard(
     p: CockpitPalette
 ) {
     val isMoving = speedKmh >= 1.5f
-    val neonBg = if (p.isNeon) {
-        Brush.verticalGradient(
-            listOf(
-                p.primary.copy(alpha = if (p.isDark) 0.11f else 0.07f),
-                p.surfaceLowest,
-                p.neonSecondary.copy(alpha = if (p.isDark) 0.08f else 0.05f)
-            )
-        )
-    } else null
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .then(
-                if (neonBg != null) Modifier.background(neonBg)
-                else Modifier.background(p.surfaceLowest)
-            )
-            .border(if (p.isNeon) 1.2.dp else 1.dp, p.outline, RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
+    CockpitSubCard(
+        modifier = modifier,
+        highlight = p.isNeon,
+        lowSurface = true
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -501,6 +487,7 @@ private fun SplitHeroSpeedometerCard(
             heroMode = false,
             p = p
         )
+        }
     }
 }
 
@@ -512,26 +499,16 @@ private fun SplitBlueprintTpmsCard(
     p: CockpitPalette,
     onCycleTpmsUnit: () -> Unit
 ) {
-    val neonBg = if (p.isNeon) {
-        Brush.verticalGradient(
-            listOf(
-                p.primary.copy(alpha = if (p.isDark) 0.08f else 0.05f),
-                p.surfaceLowest,
-                p.neonSecondary.copy(alpha = if (p.isDark) 0.07f else 0.04f)
-            )
-        )
-    } else null
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .then(
-                if (neonBg != null) Modifier.background(neonBg)
-                else Modifier.background(p.surfaceLowest)
-            )
-            .border(if (p.isNeon) 1.2.dp else 1.dp, p.outline, RoundedCornerShape(14.dp))
-            .padding(horizontal = 8.dp, vertical = 5.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+    CockpitSubCard(
+        modifier = modifier,
+        lowSurface = true
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -606,6 +583,7 @@ private fun SplitBlueprintTpmsCard(
             compact = true,
             p = p
         )
+        }
     }
 }
 
@@ -625,22 +603,24 @@ private fun SplitTpmsPod(
         "kPa" -> (tire.psi * 6.89476).roundToInt().toString()
         else -> String.format(Locale.US, "%.1f", tire.psi)
     }
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(if (isAlert) p.warningContainer.copy(alpha = 0.55f) else p.surfaceHigh)
-            .border(1.dp, if (isAlert) p.warning else p.outline.copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-            .padding(horizontal = 7.dp, vertical = 3.dp),
-        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
-        verticalArrangement = Arrangement.SpaceEvenly
+    CockpitSubCard(
+        modifier = modifier.fillMaxWidth(),
+        alert = isAlert
     ) {
-        Text(label, fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold, color = p.textSecondary, maxLines = 1, softWrap = false)
-        Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(formatted, fontSize = 16.sp, lineHeight = 17.sp, fontWeight = FontWeight.ExtraBold, color = accent, style = SplitTabNum, maxLines = 1, softWrap = false)
-            Text(unit, fontSize = 8.5.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold, color = p.textSecondary, modifier = Modifier.padding(bottom = 1.dp), softWrap = false)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 7.dp, vertical = 3.dp),
+            horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+            verticalArrangement = Arrangement.SpaceEvenly
+        ) {
+            Text(label, fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold, color = p.textSecondary, maxLines = 1, softWrap = false)
+            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(formatted, fontSize = 16.sp, lineHeight = 17.sp, fontWeight = FontWeight.ExtraBold, color = accent, style = SplitTabNum, maxLines = 1, softWrap = false)
+                Text(unit, fontSize = 8.5.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold, color = p.textSecondary, modifier = Modifier.padding(bottom = 1.dp), softWrap = false)
+            }
+            Text("${tireHealthText(tire)} • 🌡️${tire.tempC}°C", fontSize = 8.8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, color = if (isAlert) p.warning else p.textSecondary, style = SplitTabNum, maxLines = 1, softWrap = false)
         }
-        Text("${tireHealthText(tire)} • 🌡️${tire.tempC}°C", fontSize = 8.8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, color = if (isAlert) p.warning else p.textSecondary, style = SplitTabNum, maxLines = 1, softWrap = false)
     }
 }
 
@@ -680,14 +660,15 @@ private fun SplitTripCard(
 ) {
     val costBaht = trip.estimatedCostBaht(tariff.rateBahtPerKwh)
     val costPerKm = trip.costPerKmBaht(tariff.rateBahtPerKwh)
-    Column(
+    CockpitSubCard(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(p.surfaceHigh)
-            .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 7.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.SpaceBetween
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 7.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(label, fontSize = 9.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, maxLines = 1, softWrap = false)
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -795,17 +776,15 @@ private fun SplitTripCard(
             ) {
                 Text("↺ เริ่มใหม่", fontSize = 9.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, maxLines = 1, softWrap = false)
             }
-            Box(
+            CockpitPrimaryButton(
                 modifier = Modifier
                     .weight(1f)
-                    .height(21.dp)
-                    .clip(RoundedCornerShape(6.dp))
-                    .background(p.primary)
-                    .clickable { onSave() },
-                contentAlignment = Alignment.Center
+                    .height(21.dp),
+                onClick = { onSave() }
             ) {
                 Text("💾 บันทึก", fontSize = 9.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, color = p.onPrimary, maxLines = 1, softWrap = false)
             }
+        }
         }
     }
 }

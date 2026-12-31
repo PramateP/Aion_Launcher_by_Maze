@@ -1,7 +1,7 @@
 {
-  "versionName": "2.16.0",
-  "versionCode": 34,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.16.0.apk",
+  "versionName": "2.17.0",
+  "versionCode": 35,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.17.0.apk",
   "publishedAt": "2026-12-31",
-  "releaseNotes": "- เพิ่ม **Cyber Neon Theme Style** (`cyber_neon` — ธีมนีออนเรืองแสง Electric Cyan `#00F5FF` + Magenta `#E879F9` + Hot Pink `#FF2A85`) ทั้งโหมดมืดและสว่าง เลือกได้ใน `⚙️ ตั้งค่า` และหน้ายืนยันรถหลังล็อกอิน\n- เสริมเอฟเฟกต์นีออนเฉพาะตัว: ขอบการ์ดเรืองแสงสีฟ้าไซเบอร์, ฉากออร่ารถ 2 ชั้น (Cyan + Magenta), แสง Bloom รอบผังตัวรถ/ไฟท้าย และมาตรวัด 7-Segment LED แบบหลอดพลาสม่าพร้อมแถบความเร็วไล่สี Cyan → Magenta → Hot Pink\n- ปรับระยะขอบ/ขนาดฟอนต์ `BatteryDetailsFooterBar` และ `TpmsWheelPod` ในโหมดเต็มจอแก้ปัญหาตัวท้าย `12.6V` / `°C` ชิดขอบขวา"
+  "releaseNotes": "- รื้อสถาปัตยกรรม Theme ใหม่ทั้งระบบ: เก็บ Material Design 3 ไว้เฉพาะ **`M3 Minimal`** ส่วนธีมอื่นแยกฉากหลัง รูปทรงการ์ด วัสดุผิว ขอบ ปุ่ม ฉากรถ และหน้าปัดความเร็วออกจากกันอย่างแท้จริง\n- **`Cyber Neon` (หลอดนีออนเรืองแสงจริง):** ฉากตารางเลเซอร์ไซเบอร์, แสงฟุ้ง Gaussian Blur นอกกรอบ, หลอดนีออนสองสี Cyan + Magenta แกนขาว White-Hot Filament, ปุ่มกลวงเรืองแสง, ไฟใต้ท้องรถนีออน และเลข 7-Segment พลาสม่า\n- **`Executive Gold`:** ออบซิเดียนขัดเงา ขอบทอง 24K สองชั้น (Inset Gold Pinstripe) • **`RS Track Carbon`:** ลายคาร์บอนไฟเบอร์ มุมตัด 45° + แถบไฟเปลี่ยนเกียร์ F1 • **`Aero Glass HUD`:** กระจกฝ้าโปร่งแสงลอยบนออโรร่าโฮโลแกรม"
 }

@@ -16,6 +16,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -25,6 +26,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -1933,39 +1935,14 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
                         }
                     }
 
-                    Text("4) โทนสี Material 3 (รวม Pure Minimal)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        CockpitThemeSwatch.values().forEach { sw ->
-                            val selected = draft.themeSwatch == sw
-                            val dotHex = if (p.isDark) sw.previewHexDark else sw.previewHexLight
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .background(if (selected) p.primaryContainer else p.surfaceHigh)
-                                    .border(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) p.primary else p.outline,
-                                        shape = RoundedCornerShape(99.dp)
-                                    )
-                                    .clickable { draft = draft.copy(themeSwatch = sw) }
-                                    .padding(horizontal = 9.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(5.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(12.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(dotHex))
-                                        .border(0.8.dp, p.outline, CircleShape)
-                                )
-                                Text(sw.labelTh, fontSize = 10.5.sp, color = p.textPrimary, maxLines = 1, softWrap = false)
-                            }
-                        }
-                    }
+                    Text("4) 🎨 สไตล์ห้องโดยสาร (Cockpit Theme Style)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    ThemeArchitectureGallery(
+                        selected = draft.themeSwatch,
+                        isDark = p.isDark,
+                        columns = 2,
+                        p = p,
+                        onSelect = { draft = draft.copy(themeSwatch = it) }
+                    )
 
                     Text("5) ชื่อเล่นรถ & ป้ายทะเบียนไทย", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
                     OutlinedTextField(
@@ -2106,9 +2083,9 @@ private fun SettingsHubDialog(controller: CockpitController) {
                 }
             }
 
-            // Section 2: Material 3 Theme & Brightness Mode
+            // Section 2: Cockpit Theme Architecture Studio Gallery
             Surface(
-                shape = RoundedCornerShape(16.dp),
+                shape = p.subCardShape,
                 color = p.surfaceHigh,
                 border = androidx.compose.foundation.BorderStroke(1.dp, p.outline),
                 modifier = Modifier.fillMaxWidth()
@@ -2122,57 +2099,35 @@ private fun SettingsHubDialog(controller: CockpitController) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("ธีม Material 3 & แสงหน้าจอ", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            ThemeBrightnessMode.values().forEach { bm ->
-                                FilterChip(
-                                    selected = brightnessMode == bm,
-                                    onClick = { controller.setThemeBrightnessMode(bm) },
-                                    label = { Text(bm.labelTh, maxLines = 1, softWrap = false, fontSize = 11.5.sp) }
-                                )
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("🎨 สไตล์ห้องโดยสาร (Cockpit Theme Style)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                            Text(
+                                if (p.forcesDarkAtmosphere) "โทนมืดเฉพาะสไตล์ (ล็อกพื้นหลังเข้มเพื่อให้แสงนีออน/คาร์บอน/ทองสมจริง)"
+                                else "โหมด M3 Minimal & Aero Glass รองรับปรับแสงสว่าง/มืดได้",
+                                fontSize = 10.5.sp,
+                                color = p.textMuted
+                            )
+                        }
+                        if (!p.forcesDarkAtmosphere) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                ThemeBrightnessMode.values().forEach { bm ->
+                                    FilterChip(
+                                        selected = brightnessMode == bm,
+                                        onClick = { controller.setThemeBrightnessMode(bm) },
+                                        label = { Text(bm.labelTh, maxLines = 1, softWrap = false, fontSize = 11.5.sp) }
+                                    )
+                                }
                             }
                         }
                     }
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        CockpitThemeSwatch.values().forEach { sw ->
-                            val selected = ownerProfile.themeSwatch == sw
-                            val dotHex = if (p.isDark) sw.previewHexDark else sw.previewHexLight
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(99.dp))
-                                    .background(if (selected) p.primaryContainer else p.surfaceLowest)
-                                    .border(
-                                        width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) p.primary else p.outline,
-                                        shape = RoundedCornerShape(99.dp)
-                                    )
-                                    .clickable { controller.setThemeSwatch(sw) }
-                                    .padding(horizontal = 11.dp, vertical = 6.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(13.dp)
-                                        .clip(CircleShape)
-                                        .background(Color(dotHex))
-                                        .border(0.8.dp, p.outline, CircleShape)
-                                )
-                                Text(
-                                    sw.labelTh,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                                    color = p.textPrimary,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                            }
-                        }
-                    }
+                    ThemeArchitectureGallery(
+                        selected = ownerProfile.themeSwatch,
+                        isDark = p.isDark,
+                        columns = 3,
+                        p = p,
+                        onSelect = { controller.setThemeSwatch(it) }
+                    )
                 }
             }
 
@@ -2236,6 +2191,117 @@ private fun SettingsHubDialog(controller: CockpitController) {
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ThemeArchitectureGallery(
+    selected: CockpitThemeSwatch,
+    isDark: Boolean,
+    columns: Int,
+    p: CockpitPalette,
+    onSelect: (CockpitThemeSwatch) -> Unit
+) {
+    val rows = CockpitThemeSwatch.values().toList().chunked(columns)
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.forEach { rowItems ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                rowItems.forEach { sw ->
+                    ThemeArchitectureCard(
+                        modifier = Modifier.weight(1f),
+                        sw = sw,
+                        selected = selected == sw,
+                        isDark = isDark,
+                        p = p,
+                        onClick = { onSelect(sw) }
+                    )
+                }
+                repeat((columns - rowItems.size).coerceAtLeast(0)) {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ThemeArchitectureCard(
+    modifier: Modifier,
+    sw: CockpitThemeSwatch,
+    selected: Boolean,
+    isDark: Boolean,
+    p: CockpitPalette,
+    onClick: () -> Unit
+) {
+    val cardShape = when (sw) {
+        CockpitThemeSwatch.SPORT_TRACK -> CutCornerShape(10.dp)
+        CockpitThemeSwatch.CYBER_NEON -> RoundedCornerShape(10.dp)
+        CockpitThemeSwatch.LUXURY_EXECUTIVE -> RoundedCornerShape(9.dp)
+        CockpitThemeSwatch.AERO_GLASS -> RoundedCornerShape(16.dp)
+        else -> RoundedCornerShape(12.dp)
+    }
+    val previewBg: Brush = when (sw) {
+        CockpitThemeSwatch.CYBER_NEON -> Brush.linearGradient(listOf(Color(0xFF020308), Color(0xFF08213A), Color(0xFF28052A)))
+        CockpitThemeSwatch.LUXURY_EXECUTIVE -> Brush.linearGradient(listOf(Color(0xFF14100C), Color(0xFF281F12), Color(0xFF0A0806)))
+        CockpitThemeSwatch.SPORT_TRACK -> Brush.linearGradient(listOf(Color(0xFF0B0E14), Color(0xFF191F2A), Color(0xFF2C100C)))
+        CockpitThemeSwatch.AERO_GLASS -> Brush.linearGradient(
+            if (isDark) listOf(Color(0xFF081B33), Color(0xFF1C2957), Color(0xFF09322C))
+            else listOf(Color(0xFFC6E9FA), Color(0xFFDCE4FD), Color(0xFFD1FAE5))
+        )
+        CockpitThemeSwatch.M3_MINIMAL -> Brush.linearGradient(
+            if (isDark) listOf(Color(0xFF121215), Color(0xFF18181B)) else listOf(Color(0xFFFFFFFF), Color(0xFFF4F4F5))
+        )
+        CockpitThemeSwatch.AUTO_MODEL -> Brush.linearGradient(listOf(Color(0xFF0A192F), Color(0xFF1D3557)))
+    }
+    val c1 = Color(sw.previewHexDark)
+    val c2 = Color(sw.previewHexLight)
+    val onPreview = if ((sw == CockpitThemeSwatch.M3_MINIMAL || sw == CockpitThemeSwatch.AERO_GLASS) && !isDark) Color(0xFF0F172A) else Color(0xFFF8FAFC)
+
+    Column(
+        modifier = modifier
+            .clip(cardShape)
+            .background(previewBg)
+            .border(
+                width = if (selected) 2.dp else 1.dp,
+                brush = Brush.linearGradient(listOf(if (selected) c1 else c1.copy(alpha = 0.45f), if (selected) c2 else p.outline)),
+                shape = cardShape
+            )
+            .clickable { onClick() }
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = Modifier.size(16.dp, 5.dp).clip(RoundedCornerShape(99.dp)).background(c1))
+                Box(modifier = Modifier.size(10.dp, 5.dp).clip(RoundedCornerShape(99.dp)).background(c2))
+            }
+            if (selected) {
+                Text("✓ ใช้อยู่", fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, color = c1)
+            }
+        }
+        Text(
+            sw.labelTh,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.ExtraBold,
+            color = onPreview,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            sw.subtitleTh,
+            fontSize = 9.sp,
+            lineHeight = 11.sp,
+            color = onPreview.copy(alpha = 0.72f),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

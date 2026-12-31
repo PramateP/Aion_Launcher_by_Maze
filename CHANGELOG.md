@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.17.0] - 2026-12-31
+
+### Changed (Complete Theme Architecture Overhaul — 5 Truly Distinct Cockpit Styles)
+- **รื้อระบบ Theme ใหม่ทั้งหมด (`CockpitModels.kt`, `CockpitTheme.kt`, `CockpitScreen.kt`, `LeftMediaAppsColumn.kt`, `RightVehicleColumn.kt`, `BottomAppsSplitDock.kt`, `GacVehicleSplitScreen.kt`, `CockpitDialogs.kt`, `web/`)**:
+  - จำกัด Material Design 3 ไว้เฉพาะ **`M3 Minimal`** (`m3_minimal`) เท่านั้น และยกเลิกสีจุด M3 clones เดิมทั้งหมด (รองรับ migrate ค่าเก่าอัตโนมัติ)
+  - **`Cyber Neon` (`cyber_neon`) — True Emissive Neon:** ฉากหลัง `#020308` + **Synthwave Perspective Laser Grid**, แสงฟุ้ง `BlurMaskFilter` นอกกรอบ (unclipped `drawBehind`), หลอดนีออน Cyan `#00F5FF` + Hot Magenta `#FF00AA` แกนขาว **`#FFFFFF` filament core** + มุมวงเล็บเรืองแสง, ปุ่มหลักแบบกลวงเรืองแสง, ไฟใต้ท้องรถนีออน และเลข 7-Segment พลาสม่าแกนขาว
+  - **`Executive Gold` (`luxury_gold`):** พื้นหลังออบซิเดียนขัดเงา + ขอบทองแชมเปญ 24K สองชั้น (Inset Pinstripe) + ปุ่มโลหะทองและตัวเลขแชมเปญ
+  - **`RS Track Carbon` (`sport_carbon`):** **มุมตัด 45° (`CutCornerShape`)**, ลายคาร์บอนไฟเบอร์, แถบ Racing Red ด้านบน, เรดาร์ crosshair รอบผังรถ และแถบ LED **F1 Shift-Light (Green → Amber → Red)**
+  - **`Aero Glass HUD` (`aero_glass`):** ลูกแก้ว **Aurora Mesh** 3 สีส่องทะลุการ์ดกระจกฝ้าโปร่งแสงพร้อมขอบสะท้อนแสงทแยง (รองรับทั้งโหมดมืดและสว่าง)
+  - เปลี่ยนตัวเลือกธีมใน `⚙️ ตั้งค่า` และหน้ายืนยันรถเป็น **Visual Theme Studio Gallery** การ์ดตัวอย่างรูปร่าง/โทนสีจริง 3 คอลัมน์
+
+---
+
 ## [2.16.0] - 2026-12-31
 
 ### Added & Fixed (Cyber Neon Theme Style + Full Cockpit Text Fit Polish)

@@ -8286,79 +8286,280 @@ button, input, select {
 }
 
 /* ==========================================================================
-   v2.16.0 CYBER NEON THEME STYLE (Electric Cyan + Magenta Plasma Glow)
+   v2.17.0 COMPLETE THEME ARCHITECTURE OVERHAUL
+   M3 Minimal | True Emissive Cyber Neon | Executive Gold | RS Carbon | Aero Glass
    ========================================================================== */
-[data-theme="dark"][data-swatch="cyber_neon"] {
-  --md-bg: #04060C;
-  --md-surface-lowest: #060A14;
-  --md-surface-low: #070B16;
-  --md-surface: #0A0F1D;
-  --md-surface-high: #111A2E;
-  --md-surface-highest: #16233D;
+
+/* 1. M3 MINIMAL (Pure Flat Material Design 3 — Light & Dark) */
+[data-theme="dark"][data-swatch="m3_minimal"],
+[data-theme="dark"][data-swatch="pure_minimal"] {
+  --md-bg: #09090B; --md-surface-lowest: #0C0C0E; --md-surface-low: #0E0E11; --md-surface: #121215; --md-surface-high: #18181B; --md-surface-highest: #27272A;
+  --md-primary: #E4E4E7; --md-on-primary: #09090B; --md-primary-container: #27272A; --md-on-primary-container: #FAFAFA;
+  --md-on-surface: #FAFAFA; --md-on-surface-variant: #A1A1AA; --md-outline: #71717A; --md-outline-variant: #27272A;
+  --stage-top: #09090B; --stage-bot: #121215; --stage-glow: rgba(228, 228, 231, 0.05); --stage-ring: transparent;
+}
+[data-theme="light"][data-swatch="m3_minimal"],
+[data-theme="light"][data-swatch="pure_minimal"] {
+  --md-bg: #FAFAFA; --md-surface-lowest: #FFFFFF; --md-surface-low: #F4F4F5; --md-surface: #FFFFFF; --md-surface-high: #F4F4F5; --md-surface-highest: #E4E4E7;
+  --md-primary: #18181B; --md-on-primary: #FAFAFA; --md-primary-container: #E4E4E7; --md-on-primary-container: #09090B;
+  --md-on-surface: #09090B; --md-on-surface-variant: #52525B; --md-outline: #71717A; --md-outline-variant: #E4E4E7;
+  --stage-top: #FAFAFA; --stage-bot: #F4F4F5; --stage-glow: rgba(24, 24, 27, 0.03); --stage-ring: transparent;
+}
+[data-swatch="m3_minimal"] .panel-card,
+[data-swatch="m3_minimal"] .hud-topbar { box-shadow: none !important; }
+[data-swatch="m3_minimal"] .dig-seg-lit { fill: var(--md-on-surface) !important; filter: none !important; }
+
+/* 2. CYBER NEON (True Emissive Neon Tube Lighting + Synthwave Laser Grid) */
+[data-swatch="cyber_neon"] {
+  --md-bg: #020308;
+  --md-surface-lowest: rgba(4, 7, 17, 0.88);
+  --md-surface-low: rgba(6, 11, 24, 0.84);
+  --md-surface: rgba(6, 11, 24, 0.84);
+  --md-surface-high: rgba(10, 19, 40, 0.80);
+  --md-surface-highest: rgba(16, 30, 62, 0.88);
   --md-primary: #00F5FF;
-  --md-on-primary: #001F24;
-  --md-primary-container: #083344;
-  --md-on-primary-container: #A5F3FC;
+  --md-on-primary: #E8FFFF;
+  --md-primary-container: rgba(0, 245, 255, 0.22);
+  --md-on-primary-container: #E8FFFF;
   --md-success: #00FF9D;
-  --md-success-container: #033A28;
-  --md-warning: #FACC15;
-  --md-error: #FF2A85;
-  --md-on-surface: #F0FDFF;
-  --md-on-surface-variant: #9AC2E4;
-  --md-outline: #6285A8;
-  --md-outline-variant: rgba(0, 245, 255, 0.54);
+  --md-success-container: rgba(0, 255, 157, 0.20);
+  --md-warning: #FFEA00;
+  --md-error: #FF1744;
+  --md-on-surface: #F2FFFF;
+  --md-on-surface-variant: #8BE9FD;
+  --md-outline: #5A8BB4;
+  --md-outline-variant: #00F5FF;
   --md-track: rgba(0, 245, 255, 0.16);
-  --neon-secondary: #E879F9;
-  --stage-top: #04060C;
-  --stage-bot: #0D1426;
-  --stage-glow: rgba(0, 245, 255, 0.34);
-  --stage-ring: rgba(232, 121, 249, 0.45);
+  --neon-secondary: #FF00AA;
+  --stage-top: #020308;
+  --stage-bot: #080D1C;
+  --stage-glow: rgba(0, 245, 255, 0.42);
 }
-
-[data-theme="light"][data-swatch="cyber_neon"] {
-  --md-bg: #E8F4FA;
-  --md-surface-lowest: #FFFFFF;
-  --md-surface-low: #D8ECF8;
-  --md-surface: #F8FDFF;
-  --md-surface-high: #E3F2FC;
-  --md-surface-highest: #D2EBF8;
-  --md-primary: #0096C7;
-  --md-on-primary: #FFFFFF;
-  --md-primary-container: #CFFAFE;
-  --md-on-primary-container: #083344;
-  --md-success: #00A86B;
-  --md-warning: #D97706;
-  --md-error: #E11D48;
-  --md-on-surface: #061325;
-  --md-on-surface-variant: #284B6E;
-  --md-outline: #56789A;
-  --md-outline-variant: rgba(0, 150, 199, 0.50);
-  --md-track: rgba(0, 150, 199, 0.14);
-  --neon-secondary: #D946EF;
-  --stage-top: #F0FAFF;
-  --stage-bot: #DDF0FA;
-  --stage-glow: rgba(0, 150, 199, 0.20);
-  --stage-ring: rgba(217, 70, 239, 0.24);
+[data-swatch="cyber_neon"] .cockpit-shell {
+  background-color: #020308 !important;
+  background-image:
+    radial-gradient(ellipse 52% 46% at 18% 35%, rgba(0, 245, 255, 0.22) 0%, transparent 72%),
+    radial-gradient(ellipse 52% 46% at 82% 38%, rgba(255, 0, 170, 0.22) 0%, transparent 72%),
+    linear-gradient(180deg, transparent 48%, rgba(0, 245, 255, 0.16) 48.3%, transparent 48.9%),
+    repeating-linear-gradient(0deg, transparent 0 38px, rgba(0, 245, 255, 0.08) 38px 39px),
+    repeating-linear-gradient(90deg, transparent 0 58px, rgba(255, 0, 170, 0.06) 58px 59px) !important;
 }
-
-[data-theme="dark"][data-swatch="cyber_neon"] .panel-card,
-[data-theme="dark"][data-swatch="cyber_neon"] .hud-topbar,
-[data-theme="dark"][data-swatch="cyber_neon"] .hero-speedo-card,
-[data-theme="dark"][data-swatch="cyber_neon"] .blueprint-tpms-card,
-[data-theme="dark"][data-swatch="cyber_neon"] .bottom-dock-zone {
-  box-shadow: 0 0 18px rgba(0, 245, 255, 0.14), inset 0 0 16px rgba(0, 245, 255, 0.05);
+[data-swatch="cyber_neon"] .panel-card,
+[data-swatch="cyber_neon"] .hud-topbar,
+[data-swatch="cyber_neon"] .bottom-dock-zone {
+  border-radius: 14px !important;
+  border: 1.8px solid #00F5FF !important;
+  background: linear-gradient(180deg, rgba(8, 19, 38, 0.86) 0%, rgba(4, 7, 16, 0.90) 54%, rgba(15, 7, 28, 0.86) 100%) !important;
+  box-shadow:
+    0 0 0 0.7px rgba(255, 255, 255, 0.65) inset,
+    0 0 22px rgba(0, 245, 255, 0.36),
+    0 0 42px rgba(255, 0, 170, 0.16),
+    inset 0 0 18px rgba(0, 245, 255, 0.10) !important;
 }
-
-[data-swatch="cyber_neon"] .hero-speedo-card {
-  background: linear-gradient(180deg, rgba(0, 245, 255, 0.11) 0%, var(--md-surface-lowest) 48%, rgba(232, 121, 249, 0.08) 100%) !important;
+[data-swatch="cyber_neon"] .hero-speedo-card,
+[data-swatch="cyber_neon"] .blueprint-tpms-card,
+[data-swatch="cyber_neon"] .tpms-pod,
+[data-swatch="cyber_neon"] .sub-metric-card,
+[data-swatch="cyber_neon"] .trip-compact-card {
+  border-radius: 10px !important;
+  border: 1.4px solid #00F5FF !important;
+  background: rgba(4, 8, 20, 0.82) !important;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.5) inset, 0 0 12px rgba(0, 245, 255, 0.24) !important;
 }
-
+[data-swatch="cyber_neon"] .media-btn.play-primary,
+[data-swatch="cyber_neon"] .trip-btn.primary,
+[data-swatch="cyber_neon"] .split-bar-btn.exit {
+  border-radius: 10px !important;
+  background: #051C2B !important;
+  color: #E8FFFF !important;
+  border: 1.8px solid #00F5FF !important;
+  box-shadow: 0 0 0 0.6px rgba(255, 255, 255, 0.78) inset, 0 0 18px rgba(0, 245, 255, 0.62) !important;
+}
 [data-swatch="cyber_neon"] .svg-car-wrap {
   background:
-    radial-gradient(ellipse 68% 58% at 50% 48%, rgba(0, 245, 255, 0.32) 0%, transparent 66%),
-    radial-gradient(ellipse 84% 70% at 50% 54%, rgba(232, 121, 249, 0.20) 0%, transparent 76%);
+    radial-gradient(ellipse 64% 52% at 50% 46%, rgba(0, 245, 255, 0.44) 0%, transparent 66%),
+    radial-gradient(ellipse 84% 72% at 50% 58%, rgba(255, 0, 170, 0.30) 0%, transparent 78%) !important;
+}
+[data-swatch="cyber_neon"] .dig-seg-lit {
+  filter: drop-shadow(0 0 6px #00F5FF) drop-shadow(0 0 16px rgba(255, 0, 170, 0.55)) !important;
 }
 
-[data-swatch="cyber_neon"] .dig-seg-lit {
-  filter: drop-shadow(0 0 6px rgba(0, 245, 255, 0.55)) drop-shadow(0 0 13px rgba(232, 121, 249, 0.32));
+/* 3. EXECUTIVE GOLD (Brushed Obsidian + Double 24K Champagne Gold Bezel) */
+[data-swatch="luxury_gold"] {
+  --md-bg: #070605;
+  --md-surface-lowest: #0A0806;
+  --md-surface-low: #120F0C;
+  --md-surface: #120F0C;
+  --md-surface-high: #1B1612;
+  --md-surface-highest: #261E16;
+  --md-primary: #E5C158;
+  --md-on-primary: #171103;
+  --md-primary-container: #3A2E10;
+  --md-on-primary-container: #FEF3C7;
+  --md-success: #34D399;
+  --md-warning: #F59E0B;
+  --md-error: #F87171;
+  --md-on-surface: #FAF5EC;
+  --md-on-surface-variant: #CBBBA0;
+  --md-outline: #8E7F68;
+  --md-outline-variant: #D4AF37;
+  --md-track: rgba(212, 175, 55, 0.16);
+}
+[data-swatch="luxury_gold"] .cockpit-shell {
+  background: radial-gradient(ellipse 70% 45% at 55% 12%, rgba(212, 175, 55, 0.15) 0%, #070605 70%) !important;
+}
+[data-swatch="luxury_gold"] .panel-card,
+[data-swatch="luxury_gold"] .hud-topbar,
+[data-swatch="luxury_gold"] .bottom-dock-zone {
+  border-radius: 13px !important;
+  background: linear-gradient(180deg, #1A1510 0%, #0E0B08 55%, #15110C 100%) !important;
+  border: 1.4px solid #D4AF37 !important;
+  outline: 1px solid rgba(212, 175, 55, 0.34);
+  outline-offset: -5px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.52) !important;
+}
+[data-swatch="luxury_gold"] .media-btn.play-primary,
+[data-swatch="luxury_gold"] .trip-btn.primary {
+  background: linear-gradient(90deg, #FDE68A 0%, #D4AF37 55%, #B58E25 100%) !important;
+  color: #171103 !important;
+  border: none !important;
+}
+[data-swatch="luxury_gold"] .dig-seg-lit { fill: #F5D061 !important; filter: drop-shadow(0 0 5px rgba(212, 175, 55, 0.45)); }
+
+/* 4. RS TRACK CARBON (45° Chamfered Tactical Panels + Carbon Weave + F1 Shift Lights) */
+[data-swatch="sport_carbon"] {
+  --md-bg: #06080B;
+  --md-surface-lowest: #090C10;
+  --md-surface-low: #101318;
+  --md-surface: #101318;
+  --md-surface-high: #171C23;
+  --md-surface-highest: #202731;
+  --md-primary: #FF3B1D;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #4C130A;
+  --md-on-primary-container: #FFE4DE;
+  --md-success: #22C55E;
+  --md-warning: #FFB800;
+  --md-error: #FF1E1E;
+  --md-on-surface: #F3F6FA;
+  --md-on-surface-variant: #A3B1C6;
+  --md-outline: #69778C;
+  --md-outline-variant: #3A4454;
+  --md-track: rgba(148, 163, 184, 0.20);
+}
+[data-swatch="sport_carbon"] .panel-card,
+[data-swatch="sport_carbon"] .hud-topbar,
+[data-swatch="sport_carbon"] .bottom-dock-zone {
+  border-radius: 4px !important;
+  clip-path: polygon(14px 0, calc(100% - 14px) 0, 100% 14px, 100% calc(100% - 14px), calc(100% - 14px) 100%, 14px 100%, 0 calc(100% - 14px), 0 14px);
+  border-top: 3px solid #FF3B1D !important;
+  background:
+    repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.025) 0 2px, transparent 2px 9px),
+    #101318 !important;
+}
+[data-swatch="sport_carbon"] .hero-speedo-card,
+[data-swatch="sport_carbon"] .blueprint-tpms-card,
+[data-swatch="sport_carbon"] .tpms-pod,
+[data-swatch="sport_carbon"] .sub-metric-card,
+[data-swatch="sport_carbon"] .trip-compact-card {
+  border-radius: 3px !important;
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% calc(100% - 10px), calc(100% - 10px) 100%, 10px 100%, 0 calc(100% - 10px), 0 10px);
+}
+[data-swatch="sport_carbon"] .media-btn.play-primary,
+[data-swatch="sport_carbon"] .trip-btn.primary {
+  border-radius: 4px !important;
+  background: linear-gradient(90deg, #FF3B1D, #CC240B) !important;
+  color: #FFFFFF !important;
+}
+[data-swatch="sport_carbon"] .dig-seg-lit { filter: none !important; }
+
+/* 5. AERO GLASS HUD (Multi-Orb Aurora Mesh + Frosted Translucent Glass) */
+[data-theme="dark"][data-swatch="aero_glass"] {
+  --md-bg: #050C18;
+  --md-surface-lowest: rgba(9, 19, 36, 0.58);
+  --md-surface-low: rgba(13, 27, 48, 0.62);
+  --md-surface: rgba(13, 27, 48, 0.62);
+  --md-surface-high: rgba(255, 255, 255, 0.08);
+  --md-primary: #38BDF8;
+  --md-on-primary: #00253A;
+  --md-primary-container: rgba(2, 132, 199, 0.36);
+  --md-on-primary-container: #E0F2FE;
+  --md-on-surface: #F0F9FF;
+  --md-on-surface-variant: #BAE6FD;
+  --md-outline-variant: rgba(125, 211, 252, 0.42);
+}
+[data-theme="light"][data-swatch="aero_glass"] {
+  --md-bg: #D8ECFA;
+  --md-surface-lowest: rgba(255, 255, 255, 0.72);
+  --md-surface-low: rgba(255, 255, 255, 0.68);
+  --md-surface: rgba(255, 255, 255, 0.68);
+  --md-surface-high: rgba(255, 255, 255, 0.48);
+  --md-primary: #0284C7;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: rgba(186, 230, 253, 0.60);
+  --md-on-primary-container: #0C4A6E;
+  --md-on-surface: #0C2340;
+  --md-on-surface-variant: #2B4C73;
+  --md-outline-variant: rgba(255, 255, 255, 0.78);
+}
+[data-swatch="aero_glass"] .cockpit-shell {
+  background-image:
+    radial-gradient(ellipse 46% 48% at 18% 22%, rgba(6, 182, 212, 0.34) 0%, transparent 72%),
+    radial-gradient(ellipse 48% 50% at 82% 26%, rgba(99, 102, 241, 0.34) 0%, transparent 72%),
+    radial-gradient(ellipse 46% 44% at 50% 88%, rgba(16, 185, 129, 0.28) 0%, transparent 72%) !important;
+}
+[data-swatch="aero_glass"] .panel-card,
+[data-swatch="aero_glass"] .hud-topbar,
+[data-swatch="aero_glass"] .bottom-dock-zone {
+  border-radius: 24px !important;
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border: 1.3px solid var(--md-outline-variant) !important;
+}
+
+/* Theme Studio Visual Gallery Cards */
+.theme-studio-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+.theme-studio-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 11px;
+  border-radius: 12px;
+  border: 1.5px solid var(--md-outline-variant);
+  background: var(--md-surface-lowest);
+  color: var(--md-on-surface);
+  text-align: left;
+  cursor: pointer;
+}
+.theme-studio-card.active {
+  border-width: 2px;
+}
+.theme-studio-card .ts-bars {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.theme-studio-card .ts-bar-a {
+  width: 18px;
+  height: 5px;
+  border-radius: 99px;
+}
+.theme-studio-card .ts-bar-b {
+  width: 11px;
+  height: 5px;
+  border-radius: 99px;
+}
+.theme-studio-card strong {
+  font-size: 0.80rem;
+  font-weight: 800;
+}
+.theme-studio-card small {
+  font-size: 0.66rem;
+  line-height: 1.25;
+  opacity: 0.78;
 }

@@ -13,15 +13,12 @@ export const THAI_PROVINCES = [
 ];
 
 export const M3_THEME_SWATCHES = [
-  { id: 'auto_model', labelTh: 'ตามรุ่นรถอัตโนมัติ', dark: '#38BDF8', light: '#0284C7' },
-  { id: 'pure_minimal', labelTh: 'Pure Minimal (โมโนโครม)', dark: '#E4E4E7', light: '#18181B' },
-  { id: 'cyber_neon', labelTh: 'Cyber Neon (นีออนเรืองแสง)', dark: '#00F5FF', light: '#0096C7' },
-  { id: 'aion_cyan', labelTh: 'AION Cyan', dark: '#38BDF8', light: '#0284C7' },
-  { id: 'sunset_orange', labelTh: 'Sunset Orange', dark: '#FB923C', light: '#EA580C' },
-  { id: 'hyptec_champagne', labelTh: 'HYPTEC Champagne', dark: '#D4AF37', light: '#A16207' },
-  { id: 'emerald_mint', labelTh: 'Emerald Mint', dark: '#34D399', light: '#059669' },
-  { id: 'titanium_slate', labelTh: 'Titanium Slate', dark: '#94A3B8', light: '#475569' },
-  { id: 'nebula_purple', labelTh: 'Nebula Purple', dark: '#A78BFA', light: '#7C3AED' },
+  { id: 'auto_model', labelTh: 'ตามรุ่นรถ (Auto)', subtitleTh: 'เลือกสไตล์ห้องโดยสารตามรุ่นรถอัตโนมัติ', dark: '#38BDF8', secondary: '#818CF8', light: '#0284C7', forcesDark: false },
+  { id: 'm3_minimal', labelTh: 'M3 Minimal', subtitleTh: 'Material 3 แท้ เรียบคลีน รองรับสว่าง/มืด', dark: '#E4E4E7', secondary: '#52525B', light: '#18181B', forcesDark: false },
+  { id: 'cyber_neon', labelTh: 'Cyber Neon', subtitleTh: 'หลอดนีออนเรืองแสงจริง + ตารางเลเซอร์ไซเบอร์', dark: '#00F5FF', secondary: '#FF00AA', light: '#00F5FF', forcesDark: true },
+  { id: 'luxury_gold', labelTh: 'Executive Gold', subtitleTh: 'ออบซิเดียนขัดเงา ขอบทองแชมเปญ 24K สองชั้น', dark: '#D4AF37', secondary: '#FDE68A', light: '#D4AF37', forcesDark: true },
+  { id: 'sport_carbon', labelTh: 'RS Track Carbon', subtitleTh: 'ลายคาร์บอนไฟเบอร์ มุมตัด 45° สปอร์ตเรซซิ่ง', dark: '#FF3B1D', secondary: '#FFB800', light: '#FF3B1D', forcesDark: true },
+  { id: 'aero_glass', labelTh: 'Aero Glass HUD', subtitleTh: 'กระจกฝ้าโปร่งแสง ออโรร่าโฮโลแกรม สว่าง/มืด', dark: '#38BDF8', secondary: '#818CF8', light: '#0284C7', forcesDark: false },
 ];
 
 export const AION_V_COLORS = {
@@ -164,7 +161,7 @@ export const GAC_THAILAND_MODELS = {
     displayName: 'HYPTEC HT 620 Luxury',
     baseName: 'HYPTEC HT',
     defaultTrimBadges: ['620 Gullwing', '620 Luxury'],
-    defaultAccentPalette: 'hyptec_champagne',
+    defaultAccentPalette: 'luxury_gold',
     tagline: '800V ARCHITECTURE • 83.3 kWh • GULLWING SUV',
     batteryCapacityKwh: 83.3,
     maxRangeNEDC: 620,
@@ -194,7 +191,7 @@ export const GAC_THAILAND_MODELS = {
     displayName: 'AION ES 442 Sedan',
     baseName: 'AION ES',
     defaultTrimBadges: ['442 Sedan', 'Executive'],
-    defaultAccentPalette: 'titanium_slate',
+    defaultAccentPalette: 'm3_minimal',
     tagline: 'EXECUTIVE SEDAN • 55.2 kWh • 442 KM NEDC',
     batteryCapacityKwh: 55.2,
     maxRangeNEDC: 442,
@@ -223,7 +220,7 @@ export const GAC_THAILAND_MODELS = {
     displayName: 'HYPTEC SSR Ultimate Track',
     baseName: 'HYPTEC SSR',
     defaultTrimBadges: ['Ultimate Track', 'Sprint'],
-    defaultAccentPalette: 'sunset_orange',
+    defaultAccentPalette: 'sport_carbon',
     tagline: 'TRI-MOTOR SUPERCAR • 74.7 kWh • 1.9s 0-100',
     batteryCapacityKwh: 74.7,
     maxRangeNEDC: 506,
@@ -252,7 +249,7 @@ export const GAC_THAILAND_MODELS = {
     displayName: 'GAC M8 PHEV Master',
     baseName: 'GAC M8',
     defaultTrimBadges: ['PHEV Master', 'GX Lounge'],
-    defaultAccentPalette: 'hyptec_champagne',
+    defaultAccentPalette: 'luxury_gold',
     tagline: 'FLAGSHIP MPV • 25.6 kWh PHEV • FIRST CLASS',
     batteryCapacityKwh: 25.6,
     maxRangeNEDC: 1032,
@@ -282,7 +279,7 @@ export function renderGacModelLogoSvg({ modelId = 'AION_V', trimBadge = '', logo
   const trim = (trimBadge || (m.defaultTrimBadges && m.defaultTrimBadges[0]) || '').trim();
   const isOfficialAionV602 = (m.id === 'AION_V_602' || m.id === 'AION_V') && logoStyle === 'official_lockup' && trim.toLowerCase() === '602 luxury';
   if (isOfficialAionV602) {
-    return `<img src="assets/gac-aion-v-602-luxury-logo.png?v=2.16.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" />`;
+    return `<img src="assets/gac-aion-v-602-luxury-logo.png?v=2.17.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" />`;
   }
   const emblem = brand === 'GAC'
     ? `<svg viewBox="0 0 28 20" class="dyn-emblem"><ellipse cx="14" cy="10" rx="11.5" ry="7.4" fill="none" stroke="currentColor" stroke-width="2.1"/><line x1="14" y1="10" x2="24" y2="10" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line x1="14" y1="10" x2="14" y2="14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`

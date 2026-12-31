@@ -267,7 +267,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.16.0",
+    val currentVersion: String = "2.17.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
@@ -319,20 +319,30 @@ enum class GacBrandLine(val label: String) {
     GAC("GAC")
 }
 
-enum class CockpitThemeSwatch(val id: String, val labelTh: String, val previewHexDark: Long, val previewHexLight: Long) {
-    AUTO_MODEL("auto_model", "ตามรุ่นรถอัตโนมัติ", 0xFF38BDF8, 0xFF0284C7),
-    PURE_MINIMAL("pure_minimal", "Pure Minimal (โมโนโครม)", 0xFFE4E4E7, 0xFF18181B),
-    CYBER_NEON("cyber_neon", "Cyber Neon (นีออนเรืองแสง)", 0xFF00F5FF, 0xFF0096C7),
-    AION_CYAN("aion_cyan", "AION Cyan", 0xFF38BDF8, 0xFF0284C7),
-    SUNSET_ORANGE("sunset_orange", "Sunset Orange", 0xFFFB923C, 0xFFEA580C),
-    HYPTEC_CHAMPAGNE("hyptec_champagne", "HYPTEC Champagne", 0xFFD4AF37, 0xFFA16207),
-    EMERALD_MINT("emerald_mint", "Emerald Mint", 0xFF34D399, 0xFF059669),
-    TITANIUM_SLATE("titanium_slate", "Titanium Slate", 0xFF94A3B8, 0xFF475569),
-    NEBULA_PURPLE("nebula_purple", "Nebula Purple", 0xFFA78BFA, 0xFF7C3AED);
+enum class CockpitThemeSwatch(
+    val id: String,
+    val labelTh: String,
+    val subtitleTh: String,
+    val previewHexDark: Long,
+    val previewHexLight: Long
+) {
+    AUTO_MODEL("auto_model", "ตามรุ่นรถ (Auto)", "เลือกสไตล์ห้องโดยสารตามรุ่นรถอัตโนมัติ", 0xFF38BDF8, 0xFF818CF8),
+    M3_MINIMAL("m3_minimal", "M3 Minimal", "Material 3 แท้ เรียบคลีน รองรับสว่าง/มืด", 0xFFE4E4E7, 0xFF52525B),
+    CYBER_NEON("cyber_neon", "Cyber Neon", "หลอดนีออนเรืองแสงจริง + ตารางเลเซอร์ไซเบอร์", 0xFF00F5FF, 0xFFFF00AA),
+    LUXURY_EXECUTIVE("luxury_gold", "Executive Gold", "ออบซิเดียนขัดเงา ขอบทองแชมเปญ 24K สองชั้น", 0xFFD4AF37, 0xFFFDE68A),
+    SPORT_TRACK("sport_carbon", "RS Track Carbon", "ลายคาร์บอนไฟเบอร์ มุมตัด 45° สปอร์ตเรซซิ่ง", 0xFFFF3B1D, 0xFFFFB800),
+    AERO_GLASS("aero_glass", "Aero Glass HUD", "กระจกฝ้าโปร่งแสง ออโรร่าโฮโลแกรม สว่าง/มืด", 0xFF38BDF8, 0xFF818CF8);
 
     companion object {
-        fun fromId(id: String?): CockpitThemeSwatch =
-            values().firstOrNull { it.id.equals(id, ignoreCase = true) } ?: AUTO_MODEL
+        fun fromId(id: String?): CockpitThemeSwatch = when (id?.lowercase(java.util.Locale.US)) {
+            "auto_model" -> AUTO_MODEL
+            "m3_minimal", "pure_minimal", "titanium_slate" -> M3_MINIMAL
+            "cyber_neon", "nebula_purple" -> CYBER_NEON
+            "luxury_gold", "hyptec_champagne" -> LUXURY_EXECUTIVE
+            "sport_carbon", "sunset_orange" -> SPORT_TRACK
+            "aero_glass", "aion_cyan", "emerald_mint" -> AERO_GLASS
+            else -> AUTO_MODEL
+        }
     }
 }
 
@@ -480,7 +490,7 @@ object GacVehicleCatalog {
             shortCode = "V",
             defaultTrimBadges = listOf("602 Luxury", "500 Premium"),
             batteryCapacityKwh = 75.3,
-            defaultAccentPalette = CockpitThemeSwatch.SUNSET_ORANGE,
+            defaultAccentPalette = CockpitThemeSwatch.AERO_GLASS,
             vehicleHeroAsset = "vehicles/aion-v-orange-34.png",
             colorOptions = AION_V_COLORS,
             supportedFeatures = SupportedVehicleFeatures(
@@ -502,7 +512,7 @@ object GacVehicleCatalog {
             shortCode = "Y PLUS",
             defaultTrimBadges = listOf("490 Premium", "490 Elite", "410 Premium"),
             batteryCapacityKwh = 63.2,
-            defaultAccentPalette = CockpitThemeSwatch.AION_CYAN,
+            defaultAccentPalette = CockpitThemeSwatch.CYBER_NEON,
             vehicleHeroAsset = "vehicles/aion-y-plus-34.png",
             colorOptions = Y_PLUS_COLORS,
             supportedFeatures = SupportedVehicleFeatures(
@@ -524,7 +534,7 @@ object GacVehicleCatalog {
             shortCode = "UT",
             defaultTrimBadges = listOf("500 Ultra", "420 Standard"),
             batteryCapacityKwh = 60.0,
-            defaultAccentPalette = CockpitThemeSwatch.EMERALD_MINT,
+            defaultAccentPalette = CockpitThemeSwatch.AERO_GLASS,
             vehicleHeroAsset = "vehicles/aion-ut-34.png",
             colorOptions = UT_COLORS,
             supportedFeatures = SupportedVehicleFeatures(
@@ -546,7 +556,7 @@ object GacVehicleCatalog {
             shortCode = "ES",
             defaultTrimBadges = listOf("442 Sedan", "Executive"),
             batteryCapacityKwh = 55.2,
-            defaultAccentPalette = CockpitThemeSwatch.TITANIUM_SLATE,
+            defaultAccentPalette = CockpitThemeSwatch.M3_MINIMAL,
             vehicleHeroAsset = null,
             colorOptions = ES_COLORS,
             supportedFeatures = SupportedVehicleFeatures(
@@ -568,7 +578,7 @@ object GacVehicleCatalog {
             shortCode = "HT",
             defaultTrimBadges = listOf("620 Gullwing", "620 Luxury"),
             batteryCapacityKwh = 83.3,
-            defaultAccentPalette = CockpitThemeSwatch.HYPTEC_CHAMPAGNE,
+            defaultAccentPalette = CockpitThemeSwatch.LUXURY_EXECUTIVE,
             vehicleHeroAsset = "vehicles/hyptec-ht-34.png",
             colorOptions = HT_COLORS,
             supportedFeatures = SupportedVehicleFeatures(
@@ -590,7 +600,7 @@ object GacVehicleCatalog {
             shortCode = "SSR",
             defaultTrimBadges = listOf("Ultimate Track", "Sprint"),
             batteryCapacityKwh = 74.7,
-            defaultAccentPalette = CockpitThemeSwatch.SUNSET_ORANGE,
+            defaultAccentPalette = CockpitThemeSwatch.SPORT_TRACK,
             vehicleHeroAsset = null,
             colorOptions = SSR_COLORS,
             supportedFeatures = SupportedVehicleFeatures(
@@ -612,7 +622,7 @@ object GacVehicleCatalog {
             shortCode = "M8",
             defaultTrimBadges = listOf("PHEV Master", "GX Lounge"),
             batteryCapacityKwh = 25.6,
-            defaultAccentPalette = CockpitThemeSwatch.HYPTEC_CHAMPAGNE,
+            defaultAccentPalette = CockpitThemeSwatch.LUXURY_EXECUTIVE,
             vehicleHeroAsset = null,
             colorOptions = M8_COLORS,
             supportedFeatures = SupportedVehicleFeatures(

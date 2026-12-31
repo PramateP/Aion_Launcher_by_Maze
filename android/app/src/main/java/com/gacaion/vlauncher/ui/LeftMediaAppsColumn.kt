@@ -53,11 +53,8 @@ fun LeftMediaAppsColumn(
 ) {
     val p = LocalCockpitPalette.current
 
-    Surface(
-        modifier = modifier.fillMaxHeight(),
-        shape = RoundedCornerShape(20.dp),
-        color = p.surface,
-        border = BorderStroke(1.dp, p.outline)
+    CockpitPanelSurface(
+        modifier = modifier.fillMaxHeight()
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -83,21 +80,25 @@ fun LeftMediaAppsColumn(
                     )
 
                     // 2. Half-Card Framed Album Artwork (~50%-54% of Card height, symmetrical margins)
-                    Box(
+                    CockpitSubCard(
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 6.dp, vertical = 2.dp)
                             .weight(1f)
-                            .clip(RoundedCornerShape(22.dp))
-                            .background(
-                                Brush.linearGradient(
-                                    listOf(p.primaryContainer, p.surfaceHigh, p.surfaceLowest)
-                                )
-                            )
-                            .border(1.dp, p.outline.copy(alpha = 0.8f), RoundedCornerShape(22.dp))
                             .clickable { onOpenMediaApp() },
-                        contentAlignment = Alignment.Center
+                        highlight = p.isNeon,
+                        lowSurface = true
                     ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(
+                                    Brush.linearGradient(
+                                        listOf(p.primaryContainer, p.surfaceHigh, p.surfaceLowest)
+                                    )
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
                         if (media.artwork != null) {
                             Image(
                                 bitmap = media.artwork,
@@ -133,6 +134,7 @@ fun LeftMediaAppsColumn(
                                     maxLines = 1
                                 )
                             }
+                        }
                         }
                     }
 
@@ -459,21 +461,17 @@ private fun MediaProgressAndControls(
                         Box(
                             modifier = Modifier
                                 .size(width = 58.dp, height = 46.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(p.controlShape)
                                 .background(p.surfaceHigh)
-                                .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                                .border(1.dp, p.outline.copy(alpha = 0.85f), p.controlShape)
                                 .clickable { onMediaAction("prev") },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Rounded.SkipPrevious, contentDescription = "ก่อนหน้า", tint = p.textPrimary, modifier = Modifier.size(26.dp))
                         }
-                        Box(
-                            modifier = Modifier
-                                .size(width = 90.dp, height = 50.dp)
-                                .clip(RoundedCornerShape(99.dp))
-                                .background(p.primary)
-                                .clickable { onMediaAction("toggle") },
-                            contentAlignment = Alignment.Center
+                        CockpitPrimaryButton(
+                            modifier = Modifier.size(width = 90.dp, height = 50.dp),
+                            onClick = { onMediaAction("toggle") }
                         ) {
                             Icon(
                                 if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -485,9 +483,9 @@ private fun MediaProgressAndControls(
                         Box(
                             modifier = Modifier
                                 .size(width = 58.dp, height = 46.dp)
-                                .clip(RoundedCornerShape(14.dp))
+                                .clip(p.controlShape)
                                 .background(p.surfaceHigh)
-                                .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                                .border(1.dp, p.outline.copy(alpha = 0.85f), p.controlShape)
                                 .clickable { onMediaAction("next") },
                             contentAlignment = Alignment.Center
                         ) {
@@ -512,21 +510,17 @@ private fun MediaProgressAndControls(
                     Box(
                         modifier = Modifier
                             .size(width = 46.dp, height = 42.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(p.controlShape)
                             .background(p.surfaceHigh)
-                            .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                            .border(1.dp, p.outline.copy(alpha = 0.85f), p.controlShape)
                             .clickable { onMediaAction("prev") },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(Icons.Rounded.SkipPrevious, contentDescription = "ก่อนหน้า", tint = p.textPrimary, modifier = Modifier.size(22.dp))
                     }
-                    Box(
-                        modifier = Modifier
-                            .size(width = 74.dp, height = 46.dp)
-                            .clip(RoundedCornerShape(99.dp))
-                            .background(p.primary)
-                            .clickable { onMediaAction("toggle") },
-                        contentAlignment = Alignment.Center
+                    CockpitPrimaryButton(
+                        modifier = Modifier.size(width = 74.dp, height = 46.dp),
+                        onClick = { onMediaAction("toggle") }
                     ) {
                         Icon(
                             if (media.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
@@ -538,9 +532,9 @@ private fun MediaProgressAndControls(
                     Box(
                         modifier = Modifier
                             .size(width = 46.dp, height = 42.dp)
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(p.controlShape)
                             .background(p.surfaceHigh)
-                            .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                            .border(1.dp, p.outline.copy(alpha = 0.85f), p.controlShape)
                             .clickable { onMediaAction("next") },
                         contentAlignment = Alignment.Center
                     ) {
@@ -575,9 +569,9 @@ private fun ShuffleControlButton(
     Box(
         modifier = modifier
             .size(width = if (compact) 44.dp else 48.dp, height = if (compact) 42.dp else 46.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(p.controlShape)
             .background(bg)
-            .border(borderWidth, borderColor, RoundedCornerShape(14.dp))
+            .border(borderWidth, borderColor, p.controlShape)
             .clickable { onClick() },
         contentAlignment = Alignment.Center
     ) {

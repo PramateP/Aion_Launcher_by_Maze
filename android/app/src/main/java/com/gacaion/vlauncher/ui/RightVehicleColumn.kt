@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -88,11 +89,8 @@ fun RightVehicleColumn(
     val brandProfile = remember(ownerProfile.modelId) { GacVehicleCatalog.byId(ownerProfile.modelId) }
     val tripMaxSpeed = maxOf(tripA.maxSpeedKmh, tripB.maxSpeedKmh)
 
-    Surface(
-        modifier = modifier.fillMaxHeight(),
-        shape = RoundedCornerShape(20.dp),
-        color = p.surface,
-        border = BorderStroke(1.dp, p.outline)
+    CockpitPanelSurface(
+        modifier = modifier.fillMaxHeight()
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val isLandscape = maxWidth >= 480.dp
@@ -402,14 +400,16 @@ private fun ChassisTpmsBlueprintCard(
     p: CockpitPalette,
     onCycleTpmsUnit: () -> Unit
 ) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(p.surfaceLowest)
-            .border(1.dp, p.outline, RoundedCornerShape(16.dp))
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+    CockpitSubCard(
+        modifier = modifier,
+        lowSurface = true
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -510,6 +510,7 @@ private fun ChassisTpmsBlueprintCard(
             compact = false,
             p = p
         )
+        }
     }
 }
 
@@ -675,63 +676,98 @@ internal fun BlueprintAmbientAura(
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
-        if (p.isNeon) {
-            val secAlpha = if (p.isDark) 0.22f else 0.12f
-            val coreAlpha = if (p.isDark) 0.36f else 0.20f
-            val coreColor = if (isCharging) p.success else p.primary
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        p.neonSecondary.copy(alpha = secAlpha),
-                        p.neonSecondary.copy(alpha = secAlpha * 0.35f),
-                        Color.Transparent
+        when (p.visualKind) {
+            CockpitVisualKind.CYBER_NEON -> {
+                val coreColor = if (isCharging) p.success else p.primary
+                // Underbody Neon Kit glow (wide magenta rear/side aura + intense electric cyan core)
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(p.accentSecondary.copy(alpha = 0.34f), p.accentSecondary.copy(alpha = 0.12f), Color.Transparent),
+                        center = Offset(w * 0.5f, h * 0.58f),
+                        radius = maxOf(w, h) * 0.58f
                     ),
-                    center = Offset(w * 0.5f, h * 0.54f),
-                    radius = maxOf(w, h) * 0.58f
-                ),
-                topLeft = Offset(-w * 0.18f, h * 0.08f),
-                size = Size(w * 1.36f, h * 0.90f)
-            )
-            drawOval(
-                brush = Brush.radialGradient(
-                    colors = listOf(
-                        coreColor.copy(alpha = coreAlpha),
-                        coreColor.copy(alpha = coreAlpha * 0.38f),
-                        Color.Transparent
+                    topLeft = Offset(-w * 0.22f, h * 0.06f),
+                    size = Size(w * 1.44f, h * 0.94f)
+                )
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(coreColor.copy(alpha = 0.46f), coreColor.copy(alpha = 0.16f), Color.Transparent),
+                        center = Offset(w * 0.5f, h * 0.46f),
+                        radius = maxOf(w, h) * 0.48f
                     ),
-                    center = Offset(w * 0.5f, h * 0.48f),
-                    radius = maxOf(w, h) * 0.46f
-                ),
-                topLeft = Offset(-w * 0.08f, h * 0.04f),
-                size = Size(w * 1.16f, h * 0.88f)
-            )
-            return@Canvas
+                    topLeft = Offset(-w * 0.12f, h * 0.02f),
+                    size = Size(w * 1.24f, h * 0.90f)
+                )
+                // Ground neon under-car side skirt light bars
+                val barBlur = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                    style = android.graphics.Paint.Style.STROKE
+                    strokeWidth = 9f
+                    color = coreColor.copy(alpha = 0.72f).toArgb()
+                    maskFilter = android.graphics.BlurMaskFilter(16f, android.graphics.BlurMaskFilter.Blur.NORMAL)
+                }
+                drawContext.canvas.nativeCanvas.drawLine(w * 0.24f, h * 0.28f, w * 0.24f, h * 0.74f, barBlur)
+                drawContext.canvas.nativeCanvas.drawLine(w * 0.76f, h * 0.28f, w * 0.76f, h * 0.74f, barBlur)
+                barBlur.color = p.accentSecondary.copy(alpha = 0.65f).toArgb()
+                drawContext.canvas.nativeCanvas.drawLine(w * 0.28f, h * 0.84f, w * 0.72f, h * 0.84f, barBlur)
+            }
+            CockpitVisualKind.SPORT_TRACK -> {
+                // Tactical radar reticle circle + 4 crosshair ticks
+                val cx = w * 0.5f
+                val cy = h * 0.50f
+                val r = minOf(w, h) * 0.44f
+                drawCircle(p.primary.copy(alpha = 0.18f), radius = r, center = Offset(cx, cy), style = Stroke(width = 2f))
+                drawCircle(p.outline.copy(alpha = 0.38f), radius = r * 0.78f, center = Offset(cx, cy), style = Stroke(width = 1.4f))
+                drawLine(p.primary.copy(alpha = 0.45f), Offset(cx - r * 1.08f, cy), Offset(cx - r * 0.84f, cy), strokeWidth = 2f)
+                drawLine(p.primary.copy(alpha = 0.45f), Offset(cx + r * 0.84f, cy), Offset(cx + r * 1.08f, cy), strokeWidth = 2f)
+                drawLine(p.primary.copy(alpha = 0.45f), Offset(cx, cy - r * 1.08f), Offset(cx, cy - r * 0.86f), strokeWidth = 2f)
+                drawLine(p.primary.copy(alpha = 0.45f), Offset(cx, cy + r * 0.86f), Offset(cx, cy + r * 1.08f), strokeWidth = 2f)
+            }
+            CockpitVisualKind.LUXURY_EXECUTIVE -> {
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(Color(0xFFD4AF37).copy(alpha = 0.28f), Color(0xFF785A12).copy(alpha = 0.08f), Color.Transparent),
+                        center = Offset(w * 0.5f, h * 0.50f),
+                        radius = maxOf(w, h) * 0.52f
+                    ),
+                    topLeft = Offset(-w * 0.12f, h * 0.02f),
+                    size = Size(w * 1.24f, h * 0.96f)
+                )
+            }
+            CockpitVisualKind.AERO_GLASS -> {
+                val auraA = if (p.isDark) 0.32f else 0.22f
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(p.accentSecondary.copy(alpha = auraA * 0.85f), Color.Transparent),
+                        center = Offset(w * 0.52f, h * 0.56f),
+                        radius = maxOf(w, h) * 0.54f
+                    ),
+                    topLeft = Offset(-w * 0.16f, h * 0.06f),
+                    size = Size(w * 1.32f, h * 0.90f)
+                )
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf((if (isCharging) p.success else p.primary).copy(alpha = auraA), Color.Transparent),
+                        center = Offset(w * 0.48f, h * 0.45f),
+                        radius = maxOf(w, h) * 0.45f
+                    ),
+                    topLeft = Offset(-w * 0.08f, h * 0.02f),
+                    size = Size(w * 1.16f, h * 0.88f)
+                )
+            }
+            CockpitVisualKind.M3_MINIMAL -> {
+                val auraColor = if (isCharging) p.success else p.textPrimary
+                val alphaPeak = if (isCharging) 0.12f else if (p.isDark) 0.06f else 0.04f
+                drawOval(
+                    brush = Brush.radialGradient(
+                        colors = listOf(auraColor.copy(alpha = alphaPeak), Color.Transparent),
+                        center = Offset(w * 0.5f, h * 0.5f),
+                        radius = maxOf(w, h) * 0.50f
+                    ),
+                    topLeft = Offset(-w * 0.10f, h * 0.02f),
+                    size = Size(w * 1.20f, h * 0.96f)
+                )
+            }
         }
-        val auraColor = when {
-            isCharging -> p.success
-            p.isPureMinimal -> p.textPrimary
-            else -> p.primary
-        }
-        val alphaPeak = when {
-            p.isPureMinimal && isCharging -> 0.14f
-            p.isPureMinimal && p.isDark -> 0.07f
-            p.isPureMinimal -> 0.04f
-            p.isDark -> 0.24f
-            else -> 0.14f
-        }
-        drawOval(
-            brush = Brush.radialGradient(
-                colors = listOf(
-                    auraColor.copy(alpha = alphaPeak),
-                    auraColor.copy(alpha = alphaPeak * 0.36f),
-                    Color.Transparent
-                ),
-                center = Offset(w * 0.5f, h * 0.5f),
-                radius = maxOf(w, h) * 0.52f
-            ),
-            topLeft = Offset(-w * 0.10f, h * 0.02f),
-            size = Size(w * 1.20f, h * 0.96f)
-        )
     }
 }
 
@@ -751,57 +787,59 @@ private fun TpmsWheelPod(
         else -> String.format(Locale.US, "%.1f", tire.psi)
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (isAlert) p.warningContainer.copy(alpha = 0.55f) else p.surfaceHigh)
-            .border(1.dp, if (isAlert) p.warning else p.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 8.dp, vertical = 9.dp),
-        horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
-        verticalArrangement = Arrangement.spacedBy(3.dp)
+    CockpitSubCard(
+        modifier = Modifier.fillMaxWidth(),
+        alert = isAlert
     ) {
-        Text(
-            posLabel,
-            fontSize = 11.5.sp,
-            fontWeight = FontWeight.Bold,
-            color = p.textSecondary,
-            maxLines = 1,
-            softWrap = false
-        )
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 9.dp),
+            horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Text(
-                formatted,
-                fontSize = 24.sp,
-                lineHeight = 25.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = accent,
+                posLabel,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Bold,
+                color = p.textSecondary,
+                maxLines = 1,
+                softWrap = false
+            )
+            Row(
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    formatted,
+                    fontSize = 24.sp,
+                    lineHeight = 25.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = accent,
+                    style = TabularNum,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    unit,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = p.textSecondary,
+                    maxLines = 1,
+                    softWrap = false,
+                    modifier = Modifier.padding(bottom = 2.dp)
+                )
+            }
+            Text(
+                "${tireHealthText(tire)} • 🌡️ ${tire.tempC}°C",
+                fontSize = 10.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = if (isAlert) p.warning else p.textSecondary,
                 style = TabularNum,
                 maxLines = 1,
                 softWrap = false
             )
-            Text(
-                unit,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                color = p.textSecondary,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.padding(bottom = 2.dp)
-            )
         }
-        Text(
-            "${tireHealthText(tire)} • 🌡️ ${tire.tempC}°C",
-            fontSize = 10.5.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = if (isAlert) p.warning else p.textSecondary,
-            style = TabularNum,
-            maxLines = 1,
-            softWrap = false
-        )
     }
 }
 
@@ -1003,27 +1041,18 @@ private fun HeroSpeedometerCard(
     p: CockpitPalette
 ) {
     val isMoving = gps.speedKmh >= 1.5f
-    val speedoCardBg = if (p.isNeon) {
-        Brush.verticalGradient(
-            listOf(
-                p.primary.copy(alpha = if (p.isDark) 0.11f else 0.07f),
-                p.surfaceLowest,
-                p.neonSecondary.copy(alpha = if (p.isDark) 0.08f else 0.05f)
-            )
-        )
-    } else null
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .then(
-                if (speedoCardBg != null) Modifier.background(speedoCardBg)
-                else Modifier.background(p.surfaceLowest)
-            )
-            .border(if (p.isNeon) 1.3.dp else 1.dp, p.outline, RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.SpaceBetween
+    CockpitSubCard(
+        modifier = modifier,
+        highlight = p.isNeon,
+        lowSurface = true
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
         // Top HUD row: Drive/Park state | Compass
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1087,6 +1116,7 @@ private fun HeroSpeedometerCard(
                 softWrap = false
             )
         }
+        }
     }
 }
 
@@ -1108,9 +1138,10 @@ private fun buildSevenSegPath(
     ox: Float,
     oy: Float,
     dw: Float,
-    dh: Float
+    dh: Float,
+    thicknessRatio: Float = 0.205f
 ): Path {
-    val t = dw * 0.205f
+    val t = dw * thicknessRatio
     val r = t * 0.5f
     val g = t * 0.16f
     val midY = dh * 0.5f
@@ -1186,11 +1217,23 @@ internal fun DigitalSpeedometerGauge(
     val displaySpeed = animatedSpeed.roundToInt().coerceIn(0, 999)
     val activeColor = when {
         displaySpeed >= 150 -> p.error
+        p.visualKind == CockpitVisualKind.CYBER_NEON && displaySpeed >= 105 -> p.accentSecondary
+        p.visualKind == CockpitVisualKind.CYBER_NEON -> p.primary
+        p.visualKind == CockpitVisualKind.SPORT_TRACK && displaySpeed >= 120 -> p.accentSecondary
+        p.visualKind == CockpitVisualKind.SPORT_TRACK -> p.textPrimary
+        p.visualKind == CockpitVisualKind.LUXURY_EXECUTIVE -> Color(0xFFF5D061)
+        p.visualKind == CockpitVisualKind.AERO_GLASS -> p.primary
         displaySpeed >= 125 -> p.warning
-        p.isPureMinimal -> p.textPrimary
-        else -> p.primary
+        else -> p.textPrimary
     }
-    val ghostColor = if (p.isDark) Color.White.copy(alpha = 0.065f) else Color.Black.copy(alpha = 0.065f)
+    val modeLabelText = when (p.visualKind) {
+        CockpitVisualKind.CYBER_NEON -> "NEON HUD"
+        CockpitVisualKind.SPORT_TRACK -> "RS TRACK"
+        CockpitVisualKind.LUXURY_EXECUTIVE -> "EXECUTIVE"
+        CockpitVisualKind.AERO_GLASS -> "HOLO HUD"
+        CockpitVisualKind.M3_MINIMAL -> "DIGITAL"
+    }
+    val ghostColor = if (p.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.06f)
 
     Canvas(modifier = modifier) {
         val w = size.width
@@ -1215,9 +1258,17 @@ internal fun DigitalSpeedometerGauge(
         )
 
         val glowStroke = Stroke(width = (dh * 0.055f).coerceIn(3f, 8f), join = StrokeJoin.Round)
-        val neonOuterStroke = Stroke(width = (dh * 0.105f).coerceIn(6f, 15f), join = StrokeJoin.Round)
-        val neonInnerStroke = Stroke(width = (dh * 0.06f).coerceIn(3.5f, 9f), join = StrokeJoin.Round)
-        val neonHaloColor = (if (displaySpeed >= 150) p.error else p.neonSecondary).copy(alpha = if (p.isDark) 0.18f else 0.10f)
+        val neonBlurPaint = if (p.isNeon) {
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.FILL_AND_STROKE
+                strokeWidth = (dh * 0.08f).coerceIn(4f, 12f)
+                color = activeColor.copy(alpha = 0.78f).toArgb()
+                maskFilter = android.graphics.BlurMaskFilter((dh * 0.13f).coerceAtLeast(2f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+            }
+        } else null
+        val neonFilamentCoreColor = Color(0xF0FFFFFF)
+        val luxCoreColor = Color(0x88FEF3C7)
+
         for (slotIdx in 0..2) {
             val dx = startX + slotIdx * (dw + dGap)
             // Always draw ghost 888 LCD matrix
@@ -1231,13 +1282,34 @@ internal fun DigitalSpeedometerGauge(
                 for (seg in 0..6) {
                     if ((mask and (1 shl seg)) != 0) {
                         val path = buildSevenSegPath(seg, dx, digitTopY, dw, dh)
-                        if (p.isNeon) {
-                            drawPath(path = path, color = neonHaloColor, style = neonOuterStroke)
-                            drawPath(path = path, color = activeColor.copy(alpha = 0.36f), style = neonInnerStroke)
-                        } else if (!p.isPureMinimal) {
-                            drawPath(path = path, color = activeColor.copy(alpha = 0.22f), style = glowStroke)
+                        when (p.visualKind) {
+                            CockpitVisualKind.CYBER_NEON -> {
+                                // 1) True Gaussian outer plasma glow
+                                neonBlurPaint?.let {
+                                    drawContext.canvas.nativeCanvas.drawPath(path.asAndroidPath(), it)
+                                }
+                                // 2) Crisp saturated neon glass tube
+                                drawPath(path = path, color = activeColor)
+                                // 3) White-hot incandescent filament core
+                                val corePath = buildSevenSegPath(seg, dx, digitTopY, dw, dh, thicknessRatio = 0.072f)
+                                drawPath(path = corePath, color = neonFilamentCoreColor)
+                            }
+                            CockpitVisualKind.LUXURY_EXECUTIVE -> {
+                                drawPath(path = path, color = activeColor)
+                                val corePath = buildSevenSegPath(seg, dx, digitTopY, dw, dh, thicknessRatio = 0.085f)
+                                drawPath(path = corePath, color = luxCoreColor)
+                            }
+                            CockpitVisualKind.AERO_GLASS -> {
+                                drawPath(path = path, color = activeColor.copy(alpha = 0.24f), style = glowStroke)
+                                drawPath(path = path, color = activeColor)
+                            }
+                            CockpitVisualKind.SPORT_TRACK -> {
+                                drawPath(path = path, color = activeColor)
+                            }
+                            CockpitVisualKind.M3_MINIMAL -> {
+                                drawPath(path = path, color = activeColor)
+                            }
                         }
-                        drawPath(path = path, color = activeColor)
                     }
                 }
             }
@@ -1250,9 +1322,9 @@ internal fun DigitalSpeedometerGauge(
             textSize = (dh * 0.135f).coerceIn(13f, 22f)
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
             letterSpacing = 0.08f
-            color = p.textMuted.toArgb()
+            color = (if (p.isNeon) p.accentSecondary else p.textMuted).toArgb()
         }
-        drawContext.canvas.nativeCanvas.drawText("DIGITAL", unitX, digitTopY + dh * 0.22f, tagPaint)
+        drawContext.canvas.nativeCanvas.drawText(modeLabelText, unitX, digitTopY + dh * 0.22f, tagPaint)
 
         val kmhPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
             textAlign = android.graphics.Paint.Align.LEFT
@@ -1281,14 +1353,33 @@ internal fun DigitalSpeedometerGauge(
         val slantShift = barH * 0.28f
         val litCount = if (displaySpeed == 0) 0 else ((animatedSpeed / 180f).coerceIn(0f, 1f) * segCount).roundToInt().coerceIn(1, segCount)
 
+        val ledBlurPaint = if (p.isNeon) {
+            android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.FILL
+                maskFilter = android.graphics.BlurMaskFilter((barH * 0.7f).coerceAtLeast(2f), android.graphics.BlurMaskFilter.Blur.NORMAL)
+            }
+        } else null
         for (i in 0 until segCount) {
             val sx0 = barLeft + i * (segW + segGap)
             val segSpeed = ((i + 1).toFloat() / segCount.toFloat()) * 180f
             val isLit = i < litCount
             val segColor = when {
+                isLit && p.visualKind == CockpitVisualKind.SPORT_TRACK -> when {
+                    segSpeed > 144f -> Color(0xFFFF1E1E)
+                    segSpeed > 90f -> Color(0xFFFFB800)
+                    else -> Color(0xFF22C55E)
+                }
+                isLit && p.visualKind == CockpitVisualKind.CYBER_NEON -> when {
+                    segSpeed > 150f -> p.error
+                    segSpeed > 96f -> p.accentSecondary
+                    else -> p.primary
+                }
+                isLit && p.visualKind == CockpitVisualKind.LUXURY_EXECUTIVE -> when {
+                    segSpeed > 150f -> p.error
+                    segSpeed > 120f -> Color(0xFFFDE68A)
+                    else -> Color(0xFFD4AF37)
+                }
                 isLit && segSpeed > 150f -> p.error
-                isLit && p.isNeon && segSpeed > 102f -> p.neonSecondary
-                isLit && p.isNeon -> p.primary
                 isLit && segSpeed > 125f -> p.warning
                 isLit -> activeColor
                 segSpeed > 150f -> p.error.copy(alpha = 0.22f)
@@ -1301,8 +1392,9 @@ internal fun DigitalSpeedometerGauge(
                 lineTo(sx0, barTop + barH)
                 close()
             }
-            if (p.isNeon && isLit) {
-                drawPath(path = block, color = segColor.copy(alpha = 0.28f), style = Stroke(width = 3.5f, join = StrokeJoin.Round))
+            if (isLit && ledBlurPaint != null) {
+                ledBlurPaint.color = segColor.copy(alpha = 0.72f).toArgb()
+                drawContext.canvas.nativeCanvas.drawPath(block.asAndroidPath(), ledBlurPaint)
             }
             drawPath(path = block, color = segColor)
         }
@@ -1405,15 +1497,17 @@ private fun SubMetricBox(
     p: CockpitPalette,
     highlight: Boolean = false
 ) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(p.surfaceHigh)
-            .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-            .padding(horizontal = if (isCompactW) 3.dp else 6.dp, vertical = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+    CockpitSubCard(
+        modifier = modifier,
+        highlight = highlight
     ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = if (isCompactW) 3.dp else 6.dp, vertical = 3.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
         Text(
             label,
             fontSize = if (isCompactW) 9.5.sp else 11.sp,
@@ -1461,6 +1555,7 @@ private fun SubMetricBox(
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis
             )
+        }
         }
     }
 }
@@ -1546,13 +1641,14 @@ private fun TripCompactCard(
     val costBaht = trip.estimatedCostBaht(tariff.rateBahtPerKwh)
     val costPerKm = trip.costPerKmBaht(tariff.rateBahtPerKwh)
 
-    BoxWithConstraints(
+    CockpitSubCard(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(p.surfaceHigh)
-            .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 10.dp, vertical = 7.dp)
     ) {
+        BoxWithConstraints(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 10.dp, vertical = 7.dp)
+        ) {
         val isCompactH = maxHeight < 146.dp
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -1702,18 +1798,16 @@ private fun TripCompactCard(
                 ) {
                     Text("↺ เริ่มใหม่", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, maxLines = 1, softWrap = false)
                 }
-                Box(
+                CockpitPrimaryButton(
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (isCompactH) 27.dp else 32.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(p.primary)
-                        .clickable { onSave() },
-                    contentAlignment = Alignment.Center
+                        .height(if (isCompactH) 27.dp else 32.dp),
+                    onClick = { onSave() }
                 ) {
                     Text("💾 บันทึก", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = p.onPrimary, maxLines = 1, softWrap = false)
                 }
             }
+        }
         }
     }
 }
