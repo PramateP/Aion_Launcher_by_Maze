@@ -1911,28 +1911,114 @@ function headingToCompass(deg) {
   return `🧭 ทิศ${dirs[idx]}`;
 }
 
+const SEVEN_SEG_MASKS = [
+  0b0111111, // 0
+  0b0000110, // 1
+  0b1011011, // 2
+  0b1001111, // 3
+  0b1100110, // 4
+  0b1101101, // 5
+  0b1111101, // 6
+  0b0000111, // 7
+  0b1111111, // 8
+  0b1101111, // 9
+];
+
+function buildSevenSegPolygon(segIdx, ox, oy, dw, dh) {
+  const t = dw * 0.205;
+  const r = t * 0.5;
+  const g = t * 0.16;
+  const midY = dh * 0.5;
+  const pt = (x, y) => `${(ox + x + ((midY - y) / dh) * (dw * 0.11)).toFixed(1)},${(oy + y).toFixed(1)}`;
+  let pts;
+  if (segIdx === 0) {
+    const x1 = r + g, x2 = dw - r - g, cy = r;
+    pts = [[x1, cy], [x1 + r, 0], [x2 - r, 0], [x2, cy], [x2 - r, t], [x1 + r, t]];
+  } else if (segIdx === 1) {
+    const y1 = r + g, y2 = midY - g, cx = dw - r;
+    pts = [[cx, y1], [dw, y1 + r], [dw, y2 - r], [cx, y2], [dw - t, y2 - r], [dw - t, y1 + r]];
+  } else if (segIdx === 2) {
+    const y1 = midY + g, y2 = dh - r - g, cx = dw - r;
+    pts = [[cx, y1], [dw, y1 + r], [dw, y2 - r], [cx, y2], [dw - t, y2 - r], [dw - t, y1 + r]];
+  } else if (segIdx === 3) {
+    const x1 = r + g, x2 = dw - r - g, cy = dh - r;
+    pts = [[x1, cy], [x1 + r, dh - t], [x2 - r, dh - t], [x2, cy], [x2 - r, dh], [x1 + r, dh]];
+  } else if (segIdx === 4) {
+    const y1 = midY + g, y2 = dh - r - g;
+    pts = [[r, y1], [t, y1 + r], [t, y2 - r], [r, y2], [0, y2 - r], [0, y1 + r]];
+  } else if (segIdx === 5) {
+    const y1 = r + g, y2 = midY - g;
+    pts = [[r, y1], [t, y1 + r], [t, y2 - r], [r, y2], [0, y2 - r], [0, y1 + r]];
+  } else {
+    const x1 = r + g, x2 = dw - r - g, cy = midY;
+    pts = [[x1, cy], [x1 + r, cy - r], [x2 - r, cy - r], [x2, cy], [x2 - r, cy + r], [x1 + r, cy + r]];
+  }
+  return pts.map(([x, y]) => pt(x, y)).join(' ');
+}
+
+function renderDigitalSevenSegSpeedo(kmh) {
+  const segLayer = document.getElementById('dig-7seg-layer');
+  const barLayer = document.getElementById('dig-led-bar-layer');
+  const unitEl = document.getElementById('dig-unit-kmh');
+  if (!segLayer || !barLayer) return;
+
+  const val = Math.max(0, Math.min(999, Math.round(Number(kmh) || 0)));
+  const activeColor = val >= 150 ? 'var(--md-error)' : val >= 125 ? 'var(--md-warning)' : 'var(--md-primary)';
+  if (unitEl) unitEl.style.fill = activeColor;
+
+  const slots = [
+    val >= 100 ? Math.floor(val / 100) % 10 : -1,
+    val >= 10 ? Math.floor(val / 10) % 10 : -1,
+    val % 10,
+  ];
+  const dw = 48;
+  const dh = 88;
+  const oy = 10;
+  let segHtml = '';
+  for (let i = 0; i < 3; i += 1) {
+    const ox = 38 + i * 66;
+    for (let s = 0; s < 7; s += 1) {
+      segHtml += `<polygon points="${buildSevenSegPolygon(s, ox, oy, dw, dh)}" class="dig-seg-ghost"/>`;
+    }
+    const digit = slots[i];
+    if (digit >= 0) {
+      const mask = SEVEN_SEG_MASKS[digit];
+      for (let s = 0; s < 7; s += 1) {
+        if ((mask & (1 << s)) !== 0) {
+          segHtml += `<polygon points="${buildSevenSegPolygon(s, ox, oy, dw, dh)}" class="dig-seg-lit" style="fill:${activeColor}"/>`;
+        }
+      }
+    }
+  }
+  segLayer.innerHTML = segHtml;
+
+  const segCount = 30;
+  const barLeft = 18;
+  const barRight = 342;
+  const barTop = 112;
+  const barH = 14;
+  const barW = barRight - barLeft;
+  const segGap = 3.2;
+  const segW = (barW - segGap * (segCount - 1)) / segCount;
+  const slant = 3.8;
+  const litCount = val === 0 ? 0 : Math.min(segCount, Math.max(1, Math.round((Math.min(180, val) / 180) * segCount)));
+  let barHtml = '';
+  for (let i = 0; i < segCount; i += 1) {
+    const x0 = barLeft + i * (segW + segGap);
+    const segKmh = ((i + 1) / segCount) * 180;
+    const lit = i < litCount;
+    let fill = segKmh > 150 ? 'rgba(255, 138, 128, 0.24)' : 'var(--md-track)';
+    if (lit) {
+      fill = segKmh > 150 ? 'var(--md-error)' : segKmh > 125 ? 'var(--md-warning)' : activeColor;
+    }
+    const poly = `${(x0 + slant).toFixed(1)},${barTop} ${(x0 + segW + slant).toFixed(1)},${barTop} ${(x0 + segW).toFixed(1)},${barTop + barH} ${x0.toFixed(1)},${barTop + barH}`;
+    barHtml += `<polygon points="${poly}" fill="${fill}"/>`;
+  }
+  barLayer.innerHTML = barHtml;
+}
+
 function updateSpeedometerUI(kmh, heading = 0, powerKw = 0) {
-  const clamped = Math.max(0, Math.min(MAX_GAUGE_SPEED, kmh));
-  const ratio = clamped / MAX_GAUGE_SPEED;
-  const arcLen = ratio * ARC_MAX_LEN;
-  const isRed = clamped >= 150;
-  const arcColor = isRed ? 'var(--md-error)' : 'var(--md-primary)';
-  const arcEl = document.getElementById('speedo-arc');
-  if (arcEl) {
-    arcEl.setAttribute('stroke-dasharray', `${arcLen.toFixed(1)} 464.96`);
-    arcEl.setAttribute('stroke', arcColor);
-  }
-  const arcGlowEl = document.getElementById('speedo-arc-glow');
-  if (arcGlowEl) {
-    arcGlowEl.setAttribute('stroke-dasharray', `${arcLen.toFixed(1)} 464.96`);
-    arcGlowEl.setAttribute('stroke', arcColor);
-  }
-  const needleEl = document.getElementById('speedo-needle');
-  if (needleEl) {
-    const needleDeg = 145 + ratio * 250;
-    needleEl.setAttribute('transform', `rotate(${needleDeg.toFixed(1)} 100 98)`);
-    needleEl.classList.toggle('redline', isRed);
-  }
+  renderDigitalSevenSegSpeedo(kmh);
   const speedEl = document.getElementById('speed-value');
   if (speedEl) speedEl.textContent = Math.round(kmh);
   const drivePill = document.getElementById('drive-state-pill');
@@ -1956,6 +2042,8 @@ function updateSpeedometerUI(kmh, heading = 0, powerKw = 0) {
   }
   renderTripUI();
 }
+
+renderDigitalSevenSegSpeedo(speedState.speedKmh || 0);
 
 // ==================== GPS LOCATION STATE (FOR SPEEDOMETER, TRIP & WEATHER) ====================
 const gpsState = {

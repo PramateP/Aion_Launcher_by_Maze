@@ -1,5 +1,6 @@
 package com.gacaion.vlauncher
 
+import android.content.Intent
 import android.content.res.Configuration
 import android.os.Build
 import android.os.Bundle
@@ -122,6 +123,21 @@ class VehicleSplitActivity : ComponentActivity() {
         window.decorView.post {
             enableCompactImmersiveMode()
             checkSplitExpansionState(isInMultiWindowMode)
+        }
+        handleDebugIntent(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleDebugIntent(intent)
+    }
+
+    private fun handleDebugIntent(intent: Intent?) {
+        if (intent == null || !::controller.isInitialized) return
+        if (intent.hasExtra("mock_speed_kmh")) {
+            val spd = intent.getFloatExtra("mock_speed_kmh", 0f)
+            val hdg = intent.getFloatExtra("mock_heading_deg", 0f)
+            controller.applyDebugMockSpeed(spd, hdg)
         }
     }
 

@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
@@ -992,8 +993,8 @@ private fun HeroSpeedometerCard(
             )
         }
 
-        // Enlarged Hero Analog-Digital Speedometer
-        AnalogDigitalSpeedometerGauge(
+        // Enlarged Hero 7-Segment Digital Speedometer (zero overlap in any aspect ratio)
+        DigitalSpeedometerGauge(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
@@ -1030,187 +1031,230 @@ private fun HeroSpeedometerCard(
     }
 }
 
+private val SEVEN_SEG_MASKS = intArrayOf(
+    0b0111111, // 0: A B C D E F
+    0b0000110, // 1: B C
+    0b1011011, // 2: A B D E G
+    0b1001111, // 3: A B C D G
+    0b1100110, // 4: B C F G
+    0b1101101, // 5: A C D F G
+    0b1111101, // 6: A C D E F G
+    0b0000111, // 7: A B C
+    0b1111111, // 8: A B C D E F G
+    0b1101111  // 9: A B C D F G
+)
+
+private fun buildSevenSegPath(
+    segIdx: Int,
+    ox: Float,
+    oy: Float,
+    dw: Float,
+    dh: Float
+): Path {
+    val t = dw * 0.205f
+    val r = t * 0.5f
+    val g = t * 0.16f
+    val midY = dh * 0.5f
+
+    fun sx(x: Float, y: Float): Float = ox + x + ((midY - y) / dh) * (dw * 0.11f)
+    fun sy(y: Float): Float = oy + y
+
+    val pts: Array<Pair<Float, Float>> = when (segIdx) {
+        0 -> { // A (top)
+            val x1 = r + g
+            val x2 = dw - r - g
+            val cy = r
+            arrayOf(x1 to cy, (x1 + r) to 0f, (x2 - r) to 0f, x2 to cy, (x2 - r) to t, (x1 + r) to t)
+        }
+        1 -> { // B (upper-right)
+            val y1 = r + g
+            val y2 = midY - g
+            val cx = dw - r
+            arrayOf(cx to y1, dw to (y1 + r), dw to (y2 - r), cx to y2, (dw - t) to (y2 - r), (dw - t) to (y1 + r))
+        }
+        2 -> { // C (lower-right)
+            val y1 = midY + g
+            val y2 = dh - r - g
+            val cx = dw - r
+            arrayOf(cx to y1, dw to (y1 + r), dw to (y2 - r), cx to y2, (dw - t) to (y2 - r), (dw - t) to (y1 + r))
+        }
+        3 -> { // D (bottom)
+            val x1 = r + g
+            val x2 = dw - r - g
+            val cy = dh - r
+            arrayOf(x1 to cy, (x1 + r) to (dh - t), (x2 - r) to (dh - t), x2 to cy, (x2 - r) to dh, (x1 + r) to dh)
+        }
+        4 -> { // E (lower-left)
+            val y1 = midY + g
+            val y2 = dh - r - g
+            arrayOf(r to y1, t to (y1 + r), t to (y2 - r), r to y2, 0f to (y2 - r), 0f to (y1 + r))
+        }
+        5 -> { // F (upper-left)
+            val y1 = r + g
+            val y2 = midY - g
+            arrayOf(r to y1, t to (y1 + r), t to (y2 - r), r to y2, 0f to (y2 - r), 0f to (y1 + r))
+        }
+        else -> { // G (middle)
+            val x1 = r + g
+            val x2 = dw - r - g
+            val cy = midY
+            arrayOf(x1 to cy, (x1 + r) to (cy - r), (x2 - r) to (cy - r), x2 to cy, (x2 - r) to (cy + r), (x1 + r) to (cy + r))
+        }
+    }
+
+    return Path().apply {
+        moveTo(sx(pts[0].first, pts[0].second), sy(pts[0].second))
+        for (i in 1 until pts.size) {
+            lineTo(sx(pts[i].first, pts[i].second), sy(pts[i].second))
+        }
+        close()
+    }
+}
+
 @Composable
-internal fun AnalogDigitalSpeedometerGauge(
+internal fun DigitalSpeedometerGauge(
     modifier: Modifier,
     speedKmh: Float,
     heroMode: Boolean = false,
     p: CockpitPalette
 ) {
-    val clamped = speedKmh.coerceIn(0f, 180f)
+    val clamped = speedKmh.coerceIn(0f, 240f)
     val animatedSpeed by animateFloatAsState(
         targetValue = clamped,
-        animationSpec = tween(durationMillis = 280),
-        label = "speedNeedle"
+        animationSpec = tween(durationMillis = 240),
+        label = "digitalSpeed"
     )
-    val sweepTotal = 250f
-    val startAngle = 145f // 0 km/h bottom-left, 90 km/h top-center (270 deg), 180 km/h bottom-right
+    val displaySpeed = animatedSpeed.roundToInt().coerceIn(0, 999)
+    val activeColor = when {
+        displaySpeed >= 150 -> p.error
+        displaySpeed >= 125 -> p.warning
+        p.isPureMinimal -> p.textPrimary
+        else -> p.primary
+    }
+    val ghostColor = if (p.isDark) Color.White.copy(alpha = 0.065f) else Color.Black.copy(alpha = 0.065f)
 
-    Box(modifier = modifier, contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val w = size.width
-            val h = size.height
-            val cx = w / 2f
-            val cy = h * 0.54f
-            val radius = minOf(w * if (heroMode) 0.46f else 0.45f, h * if (heroMode) 0.52f else 0.48f).coerceAtLeast(36f)
-            val strokeW = (radius * 0.105f).coerceIn(6f, if (heroMode) 14f else 11f)
-            val arcTopLeft = Offset(cx - radius, cy - radius)
-            val arcSize = Size(radius * 2f, radius * 2f)
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 4f || h <= 4f) return@Canvas
 
-            // Outer background 250-deg track
-            drawArc(
-                color = p.track,
-                startAngle = startAngle,
-                sweepAngle = sweepTotal,
-                useCenter = false,
-                topLeft = arcTopLeft,
-                size = arcSize,
-                style = Stroke(width = strokeW, cap = StrokeCap.Round)
-            )
+        // ==================== ZONE 1: 7-SEGMENT LCD/LED DIGITS + UNIT STACK ====================
+        val topZoneH = h * (if (heroMode) 0.65f else 0.67f)
+        val dh = minOf(topZoneH * 0.88f, (w * 0.92f) / 2.66f).coerceAtLeast(22f)
+        val dw = dh * 0.53f
+        val dGap = dh * 0.13f
+        val uGap = dh * 0.17f
+        val uWidth = dh * 0.64f
+        val totalLockupW = 3f * dw + 2f * dGap + uGap + uWidth
+        val startX = (w - totalLockupW) / 2f
+        val digitTopY = (topZoneH - dh) / 2f
 
-            // Redline accent track (150..180 km/h)
-            val redStart = startAngle + (150f / 180f) * sweepTotal
-            val redSweep = (30f / 180f) * sweepTotal
-            drawArc(
-                color = p.error.copy(alpha = 0.28f),
-                startAngle = redStart,
-                sweepAngle = redSweep,
-                useCenter = false,
-                topLeft = arcTopLeft,
-                size = arcSize,
-                style = Stroke(width = strokeW, cap = StrokeCap.Round)
-            )
+        val slots = intArrayOf(
+            if (displaySpeed >= 100) (displaySpeed / 100) % 10 else -1,
+            if (displaySpeed >= 10) (displaySpeed / 10) % 10 else -1,
+            displaySpeed % 10
+        )
 
-            // Active progress arc (glow halo suppressed in PURE_MINIMAL mode)
-            val activeSweep = (animatedSpeed / 180f) * sweepTotal
-            if (activeSweep > 0.5f) {
-                val activeColor = if (animatedSpeed >= 150f) p.error else p.primary
-                if (!p.isPureMinimal) {
-                    drawArc(
-                        color = activeColor.copy(alpha = 0.24f),
-                        startAngle = startAngle,
-                        sweepAngle = activeSweep,
-                        useCenter = false,
-                        topLeft = arcTopLeft,
-                        size = arcSize,
-                        style = Stroke(width = strokeW + 6f, cap = StrokeCap.Round)
-                    )
-                }
-                drawArc(
-                    color = activeColor,
-                    startAngle = startAngle,
-                    sweepAngle = activeSweep,
-                    useCenter = false,
-                    topLeft = arcTopLeft,
-                    size = arcSize,
-                    style = Stroke(width = strokeW, cap = StrokeCap.Round)
-                )
+        val glowStroke = Stroke(width = (dh * 0.055f).coerceIn(3f, 8f), join = StrokeJoin.Round)
+        for (slotIdx in 0..2) {
+            val dx = startX + slotIdx * (dw + dGap)
+            // Always draw ghost 888 LCD matrix
+            for (seg in 0..6) {
+                val path = buildSevenSegPath(seg, dx, digitTopY, dw, dh)
+                drawPath(path = path, color = ghostColor)
             }
-
-            // 19 radial ticks (every 10 km/h) + 7 small scale numbers (0..180 every 30)
-            val tickOuter = radius - strokeW * 0.65f
-            val labelRadius = tickOuter - (radius * 0.24f)
-            val textPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                textAlign = android.graphics.Paint.Align.CENTER
-                textSize = (radius * 0.145f).coerceIn(14f, if (heroMode) 28f else 22f)
-                typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
-            }
-            for (stepKm in 0..180 step 10) {
-                val isMajor = stepKm % 30 == 0
-                val isRed = stepKm >= 150
-                val deg = startAngle + (stepKm / 180f) * sweepTotal
-                val rad = Math.toRadians(deg.toDouble())
-                val tickLen = if (isMajor) radius * 0.125f else radius * 0.07f
-                val innerR = tickOuter - tickLen
-                val tickColor = when {
-                    isRed -> p.error.copy(alpha = if (isMajor) 0.95f else 0.7f)
-                    isMajor -> p.textSecondary
-                    else -> p.textMuted.copy(alpha = 0.55f)
-                }
-                drawLine(
-                    color = tickColor,
-                    start = Offset(cx + innerR * cos(rad).toFloat(), cy + innerR * sin(rad).toFloat()),
-                    end = Offset(cx + tickOuter * cos(rad).toFloat(), cy + tickOuter * sin(rad).toFloat()),
-                    strokeWidth = if (isMajor) 2.8f else 1.7f,
-                    cap = StrokeCap.Round
-                )
-                if (isMajor) {
-                    val lx = cx + labelRadius * cos(rad).toFloat()
-                    val ly = cy + labelRadius * sin(rad).toFloat() - (textPaint.descent() + textPaint.ascent()) / 2f
-                    textPaint.color = (if (isRed) p.error else p.textMuted).toArgb()
-                    drawContext.canvas.nativeCanvas.drawText(stepKm.toString(), lx, ly, textPaint)
+            val digit = slots[slotIdx]
+            if (digit >= 0) {
+                val mask = SEVEN_SEG_MASKS[digit]
+                for (seg in 0..6) {
+                    if ((mask and (1 shl seg)) != 0) {
+                        val path = buildSevenSegPath(seg, dx, digitTopY, dw, dh)
+                        if (!p.isPureMinimal) {
+                            drawPath(path = path, color = activeColor.copy(alpha = 0.22f), style = glowStroke)
+                        }
+                        drawPath(path = path, color = activeColor)
+                    }
                 }
             }
-
-            // Tapered glowing needle
-            val needleDeg = startAngle + (animatedSpeed / 180f) * sweepTotal
-            val needleRad = Math.toRadians(needleDeg.toDouble())
-            val tipLen = radius * 0.76f
-            val tailLen = radius * 0.18f
-            val halfBase = (radius * 0.042f).coerceIn(2.6f, 4.6f)
-            val cosN = cos(needleRad).toFloat()
-            val sinN = sin(needleRad).toFloat()
-            val perpX = -sinN
-            val perpY = cosN
-
-            val needlePath = Path().apply {
-                moveTo(cx + tipLen * cosN, cy + tipLen * sinN)
-                lineTo(cx - tailLen * cosN + halfBase * perpX, cy - tailLen * sinN + halfBase * perpY)
-                lineTo(cx - tailLen * cosN - halfBase * perpX, cy - tailLen * sinN - halfBase * perpY)
-                close()
-            }
-            val needleAccent = if (animatedSpeed >= 150f) p.error else p.primary
-            drawPath(
-                path = needlePath,
-                color = needleAccent.copy(alpha = 0.25f),
-                style = Stroke(width = 5f)
-            )
-            drawPath(path = needlePath, color = needleAccent)
-
-            // Dual-ring metallic hub cap
-            drawCircle(
-                color = p.surfaceHigh,
-                radius = (radius * 0.115f).coerceIn(6.5f, 11f),
-                center = Offset(cx, cy)
-            )
-            drawCircle(
-                color = p.primary,
-                radius = (radius * 0.115f).coerceIn(6.5f, 11f),
-                center = Offset(cx, cy),
-                style = Stroke(width = 2.2f)
-            )
-            drawCircle(
-                color = p.textPrimary,
-                radius = (radius * 0.048f).coerceIn(3f, 5f),
-                center = Offset(cx, cy)
-            )
         }
 
-        // Crisp Digital Readout nested in lower open dial window
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = if (heroMode) 4.dp else 2.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                "${clamped.roundToInt()}",
-                fontSize = if (heroMode) 36.sp else 25.sp,
-                lineHeight = if (heroMode) 36.sp else 25.sp,
-                fontWeight = if (heroMode) FontWeight.Black else FontWeight.ExtraBold,
-                color = p.textPrimary,
-                style = TabularNum,
-                maxLines = 1,
-                softWrap = false
-            )
-            Text(
-                "กม./ชม.",
-                fontSize = if (heroMode) 11.5.sp else 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = p.textSecondary,
-                maxLines = 1,
-                softWrap = false
-            )
+        // Right-side unit stack
+        val unitX = startX + 3f * dw + 2f * dGap + uGap
+        val tagPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = android.graphics.Paint.Align.LEFT
+            textSize = (dh * 0.135f).coerceIn(13f, 22f)
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            letterSpacing = 0.08f
+            color = p.textMuted.toArgb()
+        }
+        drawContext.canvas.nativeCanvas.drawText("DIGITAL", unitX, digitTopY + dh * 0.22f, tagPaint)
+
+        val kmhPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = android.graphics.Paint.Align.LEFT
+            textSize = (dh * 0.23f).coerceIn(17f, 38f)
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            color = activeColor.toArgb()
+        }
+        drawContext.canvas.nativeCanvas.drawText("KM/H", unitX, digitTopY + dh * 0.66f, kmhPaint)
+
+        val thPaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = android.graphics.Paint.Align.LEFT
+            textSize = (dh * 0.17f).coerceIn(14f, 27f)
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            color = p.textSecondary.toArgb()
+        }
+        drawContext.canvas.nativeCanvas.drawText("กม./ชม.", unitX, digitTopY + dh * 0.94f, thPaint)
+
+        // ==================== ZONE 2: SLANTED SEGMENTED LED SPEED BAR (0-180 KM/H) ====================
+        val segCount = if (heroMode) 30 else 24
+        val barW = minOf(w * 0.92f, totalLockupW * 1.18f).coerceAtLeast(w * 0.76f)
+        val barLeft = (w - barW) / 2f
+        val barTop = h * 0.72f
+        val barH = (h * 0.105f).coerceIn(6f, 15f)
+        val segGap = (barW * 0.011f).coerceIn(2f, 5f)
+        val segW = (barW - segGap * (segCount - 1)) / segCount
+        val slantShift = barH * 0.28f
+        val litCount = if (displaySpeed == 0) 0 else ((animatedSpeed / 180f).coerceIn(0f, 1f) * segCount).roundToInt().coerceIn(1, segCount)
+
+        for (i in 0 until segCount) {
+            val sx0 = barLeft + i * (segW + segGap)
+            val segSpeed = ((i + 1).toFloat() / segCount.toFloat()) * 180f
+            val isLit = i < litCount
+            val segColor = when {
+                isLit && segSpeed > 150f -> p.error
+                isLit && segSpeed > 125f -> p.warning
+                isLit -> activeColor
+                segSpeed > 150f -> p.error.copy(alpha = 0.22f)
+                else -> p.track
+            }
+            val block = Path().apply {
+                moveTo(sx0 + slantShift, barTop)
+                lineTo(sx0 + segW + slantShift, barTop)
+                lineTo(sx0 + segW, barTop + barH)
+                lineTo(sx0, barTop + barH)
+                close()
+            }
+            drawPath(path = block, color = segColor)
+        }
+
+        // Scale numbers cleanly below the bar (edge labels aligned inward so zero clipping)
+        val scaleTextSize = (h * 0.088f).coerceIn(13f, if (heroMode) 22f else 17f)
+        val scaleY = (barTop + barH + scaleTextSize * 1.12f).coerceAtMost(h - 2f)
+        val scalePaint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = scaleTextSize
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+        }
+        val ticks = intArrayOf(0, 30, 60, 90, 120, 150, 180)
+        for (v in ticks) {
+            val frac = v / 180f
+            val tx = barLeft + barW * frac
+            scalePaint.textAlign = when (v) {
+                0 -> android.graphics.Paint.Align.LEFT
+                180 -> android.graphics.Paint.Align.RIGHT
+                else -> android.graphics.Paint.Align.CENTER
+            }
+            scalePaint.color = (if (v >= 150) p.error else p.textMuted).toArgb()
+            drawContext.canvas.nativeCanvas.drawText(v.toString(), tx, scaleY, scalePaint)
         }
     }
 }

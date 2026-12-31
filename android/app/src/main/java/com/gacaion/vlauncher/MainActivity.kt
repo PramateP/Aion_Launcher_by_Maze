@@ -107,14 +107,32 @@ class MainActivity : ComponentActivity() {
         }
         networkMonitor.start()
         controller.start()
+        handleDebugIntent(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        if (::controller.isInitialized &&
+        val isDebugCmd = intent.hasExtra("mock_speed_kmh") || intent.getBooleanExtra("launch_self_split", false)
+        if (!isDebugCmd && ::controller.isInitialized &&
             SystemClock.elapsedRealtime() - controller.lastSelfSplitLaunchElapsedMs > 2500L
         ) {
             VehicleSplitActivity.finishIfRunning()
+        }
+        handleDebugIntent(intent)
+    }
+
+    private fun handleDebugIntent(intent: Intent?) {
+        if (intent == null || !::controller.isInitialized) return
+        if (intent.hasExtra("mock_speed_kmh")) {
+            val spd = intent.getFloatExtra("mock_speed_kmh", 0f)
+            val hdg = intent.getFloatExtra("mock_heading_deg", 0f)
+            controller.applyDebugMockSpeed(spd, hdg)
+        }
+        if (intent.getBooleanExtra("launch_self_split", false)) {
+            val partner = intent.getStringExtra("split_partner_pkg").orEmpty().ifBlank { "com.google.android.apps.maps" }
+            window.decorView.postDelayed({
+                controller.launchSelfSplitWithPartner(partner)
+            }, 550L)
         }
     }
 

@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.15.0] - 2026-12-31
+
+### Changed & Fixed (7-Segment Automotive Digital Speedometer — Zero Split Overlap)
+- **เปลี่ยนมาตรวัดความเร็วเป็นแบบดิจิทัล 7-Segment (`RightVehicleColumn.kt`, `GacVehicleSplitScreen.kt`, `web/`)**:
+  - แก้ปัญหาตัวเลขความเร็วบังเข็มในโหมด Split-Screen โดยแทนที่ `AnalogDigitalSpeedometerGauge` ด้วย **`DigitalSpeedometerGauge`** (และ SVG 7-Segment บน Web Companion)
+  - แยก 2 โซนชัดเจนไม่ทับกัน: **โซนบน** ตัวเลข LED/LCD 7-Segment 3 หลัก (`888` Ghost Matrix + ป้าย `DIGITAL / KM/H / กม./ชม.`) • **โซนล่าง** แถบความเร็ว LED เอียง 24–30 ช่อง (`0–180 กม./ชม.`) พร้อมตัวเลขสเกล `0–180` จัดชิดขอบปลอดภัย
+  - เปลี่ยนสีอัตโนมัติตามช่วงความเร็ว (สีธีมหลัก / เหลือง ≥125 / แดง ≥150) และปิดแสง Glow อัตโนมัติในโหมด `PURE_MINIMAL`
+- **Virtual Device Verification Hooks (`CockpitViewModel.kt`, `MainActivity.kt`, `VehicleSplitActivity.kt`)**:
+  - รองรับ Intent Extra แบบ headless สำหรับทดสอบความเร็วและโหมด Split-Screen บน Emulator โดยไม่เพิ่มปุ่มทดสอบใดๆ บน UI
+
+---
+
 ## [2.14.0] - 2026-12-30
 
 ### Added (Real Multi-Layer MediaSession Shuffle Control)

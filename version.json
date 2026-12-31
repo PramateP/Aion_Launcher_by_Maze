@@ -1,7 +1,7 @@
 {
-  "versionName": "2.14.0",
-  "versionCode": 32,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.14.0.apk",
-  "publishedAt": "2026-12-30",
-  "releaseNotes": "- เพิ่มปุ่มสุ่มเพลง (Shuffle 🔀) ใน Media Player ทั้ง Native Android และ Web Companion โดยคงปุ่ม Play/Pause กึ่งกลางสมมาตรและจัดวางปุ่ม Shuffle ฝั่งขวาใกล้มือคนขับ RHD พร้อมโหมดย่อกันปุ่มทับบนจอแคบ\n- เชื่อมต่อสั่งสุ่มเพลงจริงแบบ 4 ชั้นใน MediaPlaybackListenerService: PlaybackState CustomAction (Spotify / YT Music), Media3 MediaController.shuffleModeEnabled, MediaControllerCompat.setShuffleMode และ Notification.Action fallback พร้อมตรวจยืนยันสถานะกลับจริงและแจ้งเตือนชัดเจนหากแอปสื่อล็อกโหมดสุ่ม\n- โหมดพรีวิว PC (http://localhost:8787) รองรับการสุ่มเพลงถัดไปจริงไม่ซ้ำเพลงเดิมและจำสถานะไว้ใน localStorage"
+  "versionName": "2.15.0",
+  "versionCode": 33,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.15.0.apk",
+  "publishedAt": "2026-12-31",
+  "releaseNotes": "- แก้ปัญหาตัวเลขความเร็วบังเข็มในโหมด Split-Screen โดยเปลี่ยนจากมาตรวัดเข็มอนาล็อกเป็น **มาตรวัดความเร็วดิจิทัล 7-Segment LED/LCD** เต็มรูปแบบ (`888` Ghost Matrix + แถบ LED 0–180 กม./ชม. แยกโซนบน–ล่างชัดเจนไม่ทับกัน) ทั้งโหมดเต็มจอ, Split-Screen และ Web Companion\n- รองรับสีสถานะความเร็วอัตโนมัติ (สีหลัก / เตือนเหลือง ≥125 / แดง ≥150) และโหมด `PURE_MINIMAL` โมโนโครมไร้แสงฟุ้ง\n- ผ่านการทดสอบรันจริงบน Android Virtual Device (`Pixel_Tablet` API 34) ทั้งโหมดเต็มจอและ Multi-Window Split-Screen ที่ 0 และ 88 กม./ชม."
 }

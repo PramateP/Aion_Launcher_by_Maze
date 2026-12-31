@@ -281,7 +281,7 @@ export function renderGacModelLogoSvg({ modelId = 'AION_V', trimBadge = '', logo
   const trim = (trimBadge || (m.defaultTrimBadges && m.defaultTrimBadges[0]) || '').trim();
   const isOfficialAionV602 = (m.id === 'AION_V_602' || m.id === 'AION_V') && logoStyle === 'official_lockup' && trim.toLowerCase() === '602 luxury';
   if (isOfficialAionV602) {
-    return `<img src="assets/gac-aion-v-602-luxury-logo.png?v=2.14.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" />`;
+    return `<img src="assets/gac-aion-v-602-luxury-logo.png?v=2.15.0" alt="GAC AION V 602 LUXURY" class="veh-brand-logo" />`;
   }
   const emblem = brand === 'GAC'
     ? `<svg viewBox="0 0 28 20" class="dyn-emblem"><ellipse cx="14" cy="10" rx="11.5" ry="7.4" fill="none" stroke="currentColor" stroke-width="2.1"/><line x1="14" y1="10" x2="24" y2="10" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line x1="14" y1="10" x2="14" y2="14" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>`

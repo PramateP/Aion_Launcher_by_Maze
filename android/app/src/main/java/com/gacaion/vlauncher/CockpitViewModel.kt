@@ -54,7 +54,7 @@ import java.util.*
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.14.0).
+ * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.15.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -1546,6 +1546,15 @@ class CockpitController(
             val lm = activity.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
             lm?.removeUpdates(listener)
         } catch (_: Exception) {}
+    }
+
+    fun applyDebugMockSpeed(speedKmh: Float, headingDeg: Float = 0f) {
+        _gps.update {
+            it.copy(
+                speedKmh = speedKmh.coerceIn(0f, 220f),
+                headingDeg = headingDeg
+            )
+        }
     }
 
     private fun accumulateTrip(deltaKm: Double, deltaSec: Long, speedKmh: Int) {

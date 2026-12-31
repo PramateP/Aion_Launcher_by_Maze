@@ -16,7 +16,7 @@ export const SELF_LAUNCHER_APP = {
   pinned: false,
   installed: true,
   resizable: true,
-  iconUrl: 'assets/icon-512.png?v=2.14.0',
+  iconUrl: 'assets/icon-512.png?v=2.15.0',
   iconSvg: `<svg viewBox="0 0 24 24" fill="none"><rect x="2" y="2" width="20" height="20" rx="5.5" fill="#17202B" stroke="#67D4F0" stroke-width="1.5"/><path d="M12 5.2L4.8 15.2h3.9L12 10.6l3.3 4.6h3.9L12 5.2z" fill="#E6ECF2"/><polygon points="12,12.7 15,15.7 12,18.7 9,15.7" fill="#67D4F0"/></svg>`,
 };
 
@@ -1164,7 +1164,7 @@ export class AndroidBoxBridge {
         if (ver) return ver;
       } catch (_) {}
     }
-    return '2.14.0';
+    return '2.15.0';
   }
 
   // ==================== Git App Updater (OTA Check, Download & FileProvider Install) ====================

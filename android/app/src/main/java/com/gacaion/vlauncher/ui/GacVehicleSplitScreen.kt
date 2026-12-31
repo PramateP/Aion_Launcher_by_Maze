@@ -480,12 +480,12 @@ private fun SplitHeroSpeedometerCard(
                 softWrap = false
             )
         }
-        AnalogDigitalSpeedometerGauge(
+        DigitalSpeedometerGauge(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
             speedKmh = speedKmh,
-            heroMode = true,
+            heroMode = false,
             p = p
         )
     }
