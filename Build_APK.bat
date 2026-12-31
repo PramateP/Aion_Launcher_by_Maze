@@ -14,8 +14,25 @@ if not exist "%JAVA_HOME%\bin\java.exe" (
     pause
     exit /b 1
 )
+if not exist "%ANDROID_SDK_ROOT%" (
+    echo [ERROR] Android SDK not found at "%ANDROID_SDK_ROOT%"
+    pause
+    exit /b 1
+)
 if not exist "%GRADLE_BAT%" (
     echo [ERROR] Portable Gradle 8.7 not found at "%GRADLE_BAT%"
+    pause
+    exit /b 1
+)
+
+set "APP_VERSION="
+for /f "tokens=2 delims==" %%V in ('findstr /r /c:"versionName[ ]*=" "%~dp0android\app\build.gradle.kts"') do (
+    set "RAW_VER=%%~V"
+    set "RAW_VER=!RAW_VER: =!"
+    set "APP_VERSION=!RAW_VER:"=!"
+)
+if not defined APP_VERSION (
+    echo [ERROR] Could not parse versionName from "%~dp0android\app\build.gradle.kts"
     pause
     exit /b 1
 )
@@ -25,6 +42,7 @@ set "PATH=%JAVA_HOME%\bin;%ANDROID_SDK_ROOT%\platform-tools;%ANDROID_SDK_ROOT%\b
 echo ==========================================================
 echo   Building Signed AION V Cockpit Launcher APK...
 echo   Project : %~dp0
+echo   Version : v%APP_VERSION%
 echo ==========================================================
 
 cd /d "%~dp0android"
@@ -35,7 +53,26 @@ if errorlevel 1 (
     exit /b 1
 )
 
-copy /y "%~dp0android\app\build\outputs\apk\release\app-release.apk" "%~dp0AION-V-Cockpit-Launcher-v2.18.2.apk" >nul
+set "APK_SRC=%~dp0android\app\build\outputs\apk\release\app-release.apk"
+set "APK_UNSIGNED=%~dp0android\app\build\outputs\apk\release\app-release-unsigned.apk"
+set "APK_OUT=%~dp0AION-V-Cockpit-Launcher-v%APP_VERSION%.apk"
+
+if not exist "%APK_SRC%" (
+    if exist "%APK_UNSIGNED%" (
+        echo [ERROR] Build produced app-release-unsigned.apk — signing keystore "android\aion-v-release.jks" is missing!
+    ) else (
+        echo [ERROR] Expected APK not found: "%APK_SRC%"
+    )
+    pause
+    exit /b 1
+)
+
+copy /y "%APK_SRC%" "%APK_OUT%" >nul
+if errorlevel 1 (
+    echo [ERROR] Failed to copy APK to "%APK_OUT%"
+    pause
+    exit /b 1
+)
 echo.
-echo [SUCCESS] Updated: "%~dp0AION-V-Cockpit-Launcher-v2.18.2.apk"
+echo [SUCCESS] Updated: "%APK_OUT%"
 pause

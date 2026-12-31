@@ -51,10 +51,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.*
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.18.2).
+ * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.18.3).
  */
 class CockpitController(
     private val activity: Activity,
@@ -196,6 +197,40 @@ class CockpitController(
     private var lastAutoRefreshMs: Long = 0L
     private var gpsSocAccumSinceGacSyncA: Double = 0.0
     private var gpsSocAccumSinceGacSyncB: Double = 0.0
+    private val gacFetchInFlight = AtomicBoolean(false)
+    @Volatile private var gacConsecutiveFailures: Int = 0
+    @Volatile private var gacBackoffUntilMs: Long = 0L
+    @Volatile private var gacRateLimitUntilMs: Long = 0L
+    private val pendingSplitRunnables = mutableListOf<Runnable>()
+
+    private enum class BoundsLaunchResult {
+        LAUNCHED_WITH_BOUNDS,
+        LAUNCHED_STANDARD_FALLBACK,
+        FAILED
+    }
+
+    private fun resetGacTransientBackoff() {
+        gacConsecutiveFailures = 0
+        gacBackoffUntilMs = 0L
+    }
+
+    private fun cancelPendingSplitSequence() {
+        pendingSplitRunnables.forEach { mainHandler.removeCallbacks(it) }
+        pendingSplitRunnables.clear()
+    }
+
+    private fun postSplitStep(delayMs: Long, host: Activity = activity, block: () -> Unit) {
+        lateinit var runnable: Runnable
+        runnable = Runnable {
+            pendingSplitRunnables.remove(runnable)
+            if (host.isFinishing || host.isDestroyed) return@Runnable
+            try {
+                block()
+            } catch (_: Exception) {}
+        }
+        pendingSplitRunnables.add(runnable)
+        mainHandler.postDelayed(runnable, delayMs)
+    }
 
     private val packageReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -232,6 +267,7 @@ class CockpitController(
     }
 
     fun destroy() {
+        cancelPendingSplitSequence()
         autoCheckJob?.cancel()
         toastJob?.cancel()
         scope.cancel()
@@ -781,16 +817,31 @@ class CockpitController(
     }
 
     fun returnToLauncherHome() {
+        cancelPendingSplitSequence()
         closeDialogs()
         VehicleSplitActivity.finishIfRunning()
         _selfSplit.update { it.copy(activeInMainActivity = false, splitActivityForeground = false) }
+        val homeActionOk = try {
+            SplitScreenAccessibilityService.instance?.performHomeAction() == true
+        } catch (_: Exception) {
+            false
+        }
         try {
-            SplitScreenAccessibilityService.instance?.performHomeAction()
             val homeIntent = Intent(activity, MainActivity::class.java).apply {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             }
             activity.startActivity(homeIntent)
-        } catch (_: Exception) {}
+        } catch (_: Exception) {
+            if (!homeActionOk) {
+                try {
+                    val fallbackHome = Intent(Intent.ACTION_MAIN).apply {
+                        addCategory(Intent.CATEGORY_HOME)
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                    }
+                    activity.startActivity(fallbackHome)
+                } catch (_: Exception) {}
+            }
+        }
         showToast("กลับหน้าโฮม AION V Launcher แล้ว")
     }
 
@@ -962,6 +1013,7 @@ class CockpitController(
         lastSplitLeftPct = clampedPct
         recordRecentPackage(partnerPkg)
         closeDialogs()
+        cancelPendingSplitSequence()
         lastSelfSplitLaunchElapsedMs = SystemClock.elapsedRealtime()
 
         val bounds = getScreenBounds()
@@ -982,8 +1034,15 @@ class CockpitController(
                     Intent.FLAG_ACTIVITY_MULTIPLE_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP
             )
-            startWithBounds(partnerIntent, partnerSideRect, activeSplitHost)
-            showToast("เปลี่ยนแอปคู่เป็น $partnerLabel ($clampedPct/${100 - clampedPct}) แล้ว")
+            val result = startWithBounds(partnerIntent, partnerSideRect, activeSplitHost)
+            when (result) {
+                BoundsLaunchResult.FAILED ->
+                    showToast("เปิดแอป $partnerLabel ไม่สำเร็จ (เฟิร์มแวร์กล่องจำกัดการเปิดหน้าต่าง)")
+                BoundsLaunchResult.LAUNCHED_STANDARD_FALLBACK ->
+                    showToast("เปิด $partnerLabel แบบปกติแทนแล้ว (เฟิร์มแวร์จำกัด Multi-Window)")
+                BoundsLaunchResult.LAUNCHED_WITH_BOUNDS ->
+                    showToast("เปลี่ยนแอปคู่เป็น $partnerLabel ($clampedPct/${100 - clampedPct}) แล้ว")
+            }
             return
         }
 
@@ -997,18 +1056,30 @@ class CockpitController(
         )
 
         val helper = SplitScreenAccessibilityService.instance
-        startWithBounds(leftIntent, leftRect, hostActivity)
+        val firstResult = startWithBounds(leftIntent, leftRect, hostActivity)
+        if (firstResult == BoundsLaunchResult.FAILED) {
+            showToast("เปิดแอป $partnerLabel ไม่สำเร็จ (เฟิร์มแวร์กล่องจำกัดการเปิดหน้าต่าง)")
+            return
+        }
+        val launchSecond: (Boolean) -> Unit = { splitTriggered ->
+            val secondResult = startWithBounds(rightIntent, rightRect, hostActivity)
+            if (secondResult == BoundsLaunchResult.FAILED) {
+                showToast("เปิดแอปคู่ไม่สำเร็จ — คงหน้าต่างหลักไว้ตามปกติ")
+            } else if (!splitTriggered && secondResult == BoundsLaunchResult.LAUNCHED_STANDARD_FALLBACK) {
+                showToast("เฟิร์มแวร์กล่องไม่รองรับแบ่งจออัตโนมัติ — เปิดแอปแบบปกติแทนแล้ว")
+            }
+        }
         if (helper != null) {
-            mainHandler.postDelayed({
-                helper.triggerSplitDock()
-                mainHandler.postDelayed({
-                    startWithBounds(rightIntent, rightRect, hostActivity)
-                }, 420L)
-            }, 450L)
+            postSplitStep(450L, hostActivity) {
+                val docked = helper.triggerSplitDock()
+                postSplitStep(420L, hostActivity) {
+                    launchSecond(docked)
+                }
+            }
         } else {
-            mainHandler.postDelayed({
-                startWithBounds(rightIntent, rightRect, hostActivity)
-            }, 420L)
+            postSplitStep(420L, hostActivity) {
+                launchSecond(false)
+            }
         }
 
         val supportsFreeform = pm.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
@@ -1034,6 +1105,7 @@ class CockpitController(
         val next = cur.copy(launcherOnRight = newLauncherRight, leftPercent = newLeftPct)
         _selfSplit.value = next
         persistSelfSplitPrefs(next)
+        cancelPendingSplitSequence()
         lastSelfSplitLaunchElapsedMs = SystemClock.elapsedRealtime()
 
         val bounds = getScreenBounds()
@@ -1054,10 +1126,17 @@ class CockpitController(
                 Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT or
                 Intent.FLAG_ACTIVITY_MULTIPLE_TASK
         )
-        startWithBounds(leftIntent, leftRect, hostActivity)
-        mainHandler.postDelayed({
-            startWithBounds(rightIntent, rightRect, hostActivity)
-        }, 380L)
+        val firstResult = startWithBounds(leftIntent, leftRect, hostActivity)
+        if (firstResult == BoundsLaunchResult.FAILED) {
+            showToast("สลับฝั่งไม่สำเร็จ (เฟิร์มแวร์กล่องจำกัดการเปิดหน้าต่าง)")
+            return
+        }
+        postSplitStep(380L, hostActivity) {
+            val secondResult = startWithBounds(rightIntent, rightRect, hostActivity)
+            if (secondResult == BoundsLaunchResult.FAILED) {
+                showToast("เปิดแอปคู่หลังสลับฝั่งไม่สำเร็จ")
+            }
+        }
         showToast(
             if (newLauncherRight) "สลับฝั่ง: ${cur.lastPartnerName} ซ้าย | ข้อมูลรถขวา RHD ($newLeftPct/${100 - newLeftPct})"
             else "สลับฝั่ง: ข้อมูลรถซ้าย | ${cur.lastPartnerName} ขวา ($newLeftPct/${100 - newLeftPct})"
@@ -1087,6 +1166,7 @@ class CockpitController(
     }
 
     fun exitSelfSplitMode() {
+        cancelPendingSplitSequence()
         closeDialogs()
         val wasMainInSplit = _selfSplit.value.activeInMainActivity
         _selfSplit.update { it.copy(activeInMainActivity = false, splitActivityForeground = false) }
@@ -1302,19 +1382,32 @@ class CockpitController(
 
         recordRecentPackage(preset.leftPkg)
         recordRecentPackage(preset.rightPkg)
+        cancelPendingSplitSequence()
         val helper = SplitScreenAccessibilityService.instance
-        startWithBounds(leftIntent, leftRect)
+        val firstResult = startWithBounds(leftIntent, leftRect)
+        if (firstResult == BoundsLaunchResult.FAILED) {
+            showToast("เปิดแอป ${preset.leftName} ไม่สำเร็จ (เฟิร์มแวร์กล่องจำกัดการเปิดหน้าต่าง)")
+            return
+        }
+        val launchSecond: (Boolean) -> Unit = { splitTriggered ->
+            val secondResult = startWithBounds(rightIntent, rightRect)
+            if (secondResult == BoundsLaunchResult.FAILED) {
+                showToast("เปิดแอป ${preset.rightName} ไม่สำเร็จ — คงหน้าต่างแรกไว้ตามปกติ")
+            } else if (!splitTriggered && secondResult == BoundsLaunchResult.LAUNCHED_STANDARD_FALLBACK) {
+                showToast("เฟิร์มแวร์กล่องไม่รองรับแบ่งจออัตโนมัติ — เปิดแอปแบบปกติแทนแล้ว")
+            }
+        }
         if (helper != null) {
-            mainHandler.postDelayed({
-                helper.triggerSplitDock()
-                mainHandler.postDelayed({
-                    startWithBounds(rightIntent, rightRect)
-                }, 420L)
-            }, 460L)
+            postSplitStep(460L) {
+                val docked = helper.triggerSplitDock()
+                postSplitStep(420L) {
+                    launchSecond(docked)
+                }
+            }
         } else {
-            mainHandler.postDelayed({
-                startWithBounds(rightIntent, rightRect)
-            }, 420L)
+            postSplitStep(420L) {
+                launchSecond(false)
+            }
         }
 
         val supportsFreeform = pm.hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)
@@ -1328,27 +1421,43 @@ class CockpitController(
     }
 
     private fun getScreenBounds(): Rect {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            activity.windowManager.maximumWindowMetrics.bounds
-        } else {
-            val dm = DisplayMetrics()
-            @Suppress("DEPRECATION")
-            activity.windowManager.defaultDisplay.getRealMetrics(dm)
-            Rect(0, 0, dm.widthPixels, dm.heightPixels)
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                activity.windowManager.maximumWindowMetrics.bounds
+            } else {
+                val dm = DisplayMetrics()
+                @Suppress("DEPRECATION")
+                activity.windowManager.defaultDisplay.getRealMetrics(dm)
+                Rect(0, 0, dm.widthPixels, dm.heightPixels)
+            }
+        } catch (_: Exception) {
+            val dm = activity.resources.displayMetrics
+            Rect(0, 0, dm.widthPixels.coerceAtLeast(1), dm.heightPixels.coerceAtLeast(1))
         }
     }
 
-    private fun startWithBounds(intent: Intent, bounds: Rect?, host: Activity = activity) {
+    private fun startWithBounds(intent: Intent, bounds: Rect?, host: Activity = activity): BoundsLaunchResult {
+        if (host.isFinishing || host.isDestroyed) return BoundsLaunchResult.FAILED
         if (bounds != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             try {
                 val opts = ActivityOptions.makeBasic().setLaunchBounds(bounds).toBundle()
                 host.startActivity(intent, opts)
-                return
+                return BoundsLaunchResult.LAUNCHED_WITH_BOUNDS
             } catch (_: Exception) {}
         }
         try {
             host.startActivity(intent)
+            return BoundsLaunchResult.LAUNCHED_STANDARD_FALLBACK
         } catch (_: Exception) {}
+        return try {
+            val safeIntent = Intent(intent).apply {
+                flags = flags and Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT.inv() and Intent.FLAG_ACTIVITY_MULTIPLE_TASK.inv()
+            }
+            host.startActivity(safeIntent)
+            BoundsLaunchResult.LAUNCHED_STANDARD_FALLBACK
+        } catch (_: Exception) {
+            BoundsLaunchResult.FAILED
+        }
     }
 
     // ==================== MediaSession Bridge ====================
@@ -1808,6 +1917,7 @@ class CockpitController(
         val now = System.currentTimeMillis()
         if (now - lastAutoRefreshMs < 10_000L) return
         lastAutoRefreshMs = now
+        resetGacTransientBackoff()
         val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
         _syncSettings.update { it.copy(lastAutoRefreshNote = "$reason • $stamp") }
         fetchWeatherAsync(_gps.value.lat, _gps.value.lng, if (_gps.value.hasGps) "พิกัดรถ" else "กรุงเทพฯ")
@@ -2010,7 +2120,11 @@ class CockpitController(
     fun triggerAccessibilityShortcut() {
         val svc = SplitScreenAccessibilityService.instance
         if (svc != null) {
-            svc.toggleQuickAssistMenu()
+            val opened = svc.toggleQuickAssistMenu()
+            if (!opened) {
+                returnToLauncherHome()
+                showToast("เฟิร์มแวร์กล่องจำกัด Overlay ทางลัด — กลับหน้าโฮมให้แทนแล้ว")
+            }
         } else {
             triggerWizardStep("a11y")
             showToast("กรุณาเปิด \"AION V Quick Assist & Split\" และสวิตช์ Shortcut ในหน้า Accessibility")
@@ -2278,6 +2392,8 @@ class CockpitController(
         scope.launch(Dispatchers.IO) {
             val res = gacClient.loginSms(st.region, st.phone, st.otpCode)
             if (res.optBoolean("ok", false)) {
+                resetGacTransientBackoff()
+                gacRateLimitUntilMs = 0L
                 syncGacSessionToUi(promptConfirmIfUnconfirmed = true)
                 _gacAuth.update {
                     it.copy(
@@ -2311,6 +2427,7 @@ class CockpitController(
     }
 
     fun logoutGac() {
+        resetGacTransientBackoff()
         gacClient.clearSession()
         syncGacSessionToUi()
         _gacAuth.update {
@@ -2345,80 +2462,167 @@ class CockpitController(
             }
             return
         }
+        val net = _network.value
+        val isOffline = !net.online || net.transport == "none"
+        if (isOffline) {
+            _vehicle.update { cur ->
+                val elapsedMin = if (cur.lastUpdatedEpochMs > 0L) {
+                    ((System.currentTimeMillis() - cur.lastUpdatedEpochMs) / 60_000L).coerceAtLeast(1L)
+                } else 0L
+                cur.copy(
+                    lastSyncText = if (elapsedMin > 0L) "ออฟไลน์ • อัปเดต ${elapsedMin} นาทีที่แล้ว" else "ออฟไลน์ • รอเครือข่าย",
+                    isCloudConnected = true,
+                    modeLabel = "ออฟไลน์",
+                    gacSessionState = "offline"
+                )
+            }
+            if (!silent) {
+                showToast("ไม่มีการเชื่อมต่อเครือข่าย — แสดงข้อมูลล่าสุดที่บันทึกไว้")
+            }
+            return
+        }
+        val now = System.currentTimeMillis()
+        val clientRlUntil = now + gacClient.getRateLimitRemainingSec() * 1000L
+        val rlUntil = maxOf(gacRateLimitUntilMs, clientRlUntil)
+        if (rlUntil > now) {
+            val waitSec = ((rlUntil - now + 999L) / 1000L).coerceAtLeast(1L)
+            _vehicle.update { cur ->
+                cur.copy(
+                    lastSyncText = "จำกัดความถี่ • รอ ${waitSec} วิ",
+                    isCloudConnected = true,
+                    modeLabel = "รอซิงค์",
+                    gacSessionState = "rate_limited"
+                )
+            }
+            if (!silent) {
+                showToast("GAC จำกัดความถี่ชั่วคราว — กรุณารออีก $waitSec วินาที")
+            }
+            return
+        }
+        if (silent && now < gacBackoffUntilMs) {
+            return
+        }
+        if (!gacFetchInFlight.compareAndSet(false, true)) {
+            return
+        }
         scope.launch(Dispatchers.IO) {
-            val res = gacClient.getStatus(_gacAuth.value.activeVin)
-            val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-            if (res.optBoolean("ok", false)) {
-                val s = res.optJSONObject("status") ?: return@launch
-                val tpms = s.optJSONObject("tpms")
-                fun parseTire(key: String, old: TireData): TireData {
-                    val t = tpms?.optJSONObject(key) ?: return old
-                    return TireData(
-                        psi = if (t.has("psi")) t.optDouble("psi", old.psi) else old.psi,
-                        tempC = if (t.has("tempC")) t.optInt("tempC", old.tempC) else old.tempC
-                    )
-                }
-                val doorsObj = s.optJSONObject("doors")
-                val anyDoor = doorsObj != null && (
-                    doorsObj.optBoolean("fl", false) ||
-                        doorsObj.optBoolean("fr", false) ||
-                        doorsObj.optBoolean("rl", false) ||
-                        doorsObj.optBoolean("rr", false)
-                    )
-                val trunkOpen = doorsObj?.optBoolean("trunk", false) ?: false
-                _vehicle.update { cur ->
-                    cur.copy(
-                        vin = s.optString("vin", cur.vin),
-                        socPct = if (s.has("soc")) s.optDouble("soc", cur.socPct) else cur.socPct,
-                        rangeKm = if (s.has("rangeKm")) s.optInt("rangeKm", cur.rangeKm) else cur.rangeKm,
-                        isCharging = if (s.has("isCharging")) s.optBoolean("isCharging", cur.isCharging) else cur.isCharging,
-                        pluggedIn = if (s.has("pluggedIn")) s.optBoolean("pluggedIn", cur.pluggedIn) else cur.pluggedIn,
-                        chargePowerKw = if (s.has("chargePowerKw")) s.optDouble("chargePowerKw", cur.chargePowerKw) else cur.chargePowerKw,
-                        chargeRemainMin = if (s.has("chargeRemainMin")) s.optInt("chargeRemainMin", cur.chargeRemainMin) else cur.chargeRemainMin,
-                        hvVoltage = if (s.has("hvVoltage")) s.optDouble("hvVoltage", cur.hvVoltage) else cur.hvVoltage,
-                        odometerKm = if (s.has("odometerKm")) s.optLong("odometerKm", cur.odometerKm) else cur.odometerKm,
-                        consumptionKwh100 = if (s.has("consumptionKwh100")) s.optDouble("consumptionKwh100", cur.consumptionKwh100) else cur.consumptionKwh100,
-                        aux12v = if (s.has("auxVoltage")) s.optDouble("auxVoltage", cur.aux12v) else cur.aux12v,
-                        batteryTempC = if (s.has("batteryTempC")) s.optDouble("batteryTempC", cur.batteryTempC) else cur.batteryTempC,
-                        outsideTempC = if (s.has("outsideTempC")) s.optDouble("outsideTempC", cur.outsideTempC) else cur.outsideTempC,
-                        cabinTempC = if (s.has("cabinTempC")) s.optDouble("cabinTempC", cur.cabinTempC) else cur.cabinTempC,
-                        isLocked = if (s.has("isLocked")) s.optBoolean("isLocked", cur.isLocked) else cur.isLocked,
-                        anyDoorOpen = anyDoor,
-                        trunkOpen = trunkOpen,
-                        acOn = if (s.has("acOn")) s.optBoolean("acOn", cur.acOn) else cur.acOn,
-                        fl = parseTire("fl", cur.fl),
-                        fr = parseTire("fr", cur.fr),
-                        rl = parseTire("rl", cur.rl),
-                        rr = parseTire("rr", cur.rr),
-                        lastSyncText = "Online • เมื่อสักครู่",
-                        lastUpdatedEpochMs = System.currentTimeMillis(),
-                        isCloudConnected = true,
-                        modeLabel = "GAC Cloud",
-                        gacSessionState = "connected"
-                    )
-                }
-                reconcileTripWithLiveSoc(_vehicle.value.socPct, _vehicle.value.isCharging)
-            } else {
-                val stillAuthed = gacClient.isAuthenticated()
-                val authExpired = res.optBoolean("authExpired", false) || !stillAuthed
-                _vehicle.update { cur ->
-                    val elapsedMin = if (cur.lastUpdatedEpochMs > 0L) ((System.currentTimeMillis() - cur.lastUpdatedEpochMs) / 60_000L).coerceAtLeast(1L) else 0L
-                    val text = when {
-                        authExpired -> "กรุณายืนยันบัญชีใหม่"
-                        elapsedMin > 0L -> "อัปเดต ${elapsedMin} นาทีที่แล้ว"
-                        else -> "ออฟไลน์ • $stamp"
+            try {
+                val res = gacClient.getStatus(_gacAuth.value.activeVin)
+                if (res.optBoolean("ok", false)) {
+                    resetGacTransientBackoff()
+                    gacRateLimitUntilMs = 0L
+                    val s = res.optJSONObject("status") ?: return@launch
+                    val tpms = s.optJSONObject("tpms")
+                    fun parseTire(key: String, old: TireData): TireData {
+                        val t = tpms?.optJSONObject(key) ?: return old
+                        return TireData(
+                            psi = if (t.has("psi")) t.optDouble("psi", old.psi) else old.psi,
+                            tempC = if (t.has("tempC")) t.optInt("tempC", old.tempC) else old.tempC
+                        )
                     }
-                    cur.copy(
-                        lastSyncText = text,
-                        isCloudConnected = !authExpired,
-                        modeLabel = when {
-                            authExpired -> "หมดอายุ"
-                            else -> "ออฟไลน์"
-                        },
-                        gacSessionState = if (authExpired) "auth_expired" else "offline"
-                    )
+                    val doorsObj = s.optJSONObject("doors")
+                    val anyDoor = doorsObj != null && (
+                        doorsObj.optBoolean("fl", false) ||
+                            doorsObj.optBoolean("fr", false) ||
+                            doorsObj.optBoolean("rl", false) ||
+                            doorsObj.optBoolean("rr", false)
+                        )
+                    val trunkOpen = doorsObj?.optBoolean("trunk", false) ?: false
+                    _vehicle.update { cur ->
+                        cur.copy(
+                            vin = s.optString("vin", cur.vin),
+                            socPct = if (s.has("soc")) s.optDouble("soc", cur.socPct) else cur.socPct,
+                            rangeKm = if (s.has("rangeKm")) s.optInt("rangeKm", cur.rangeKm) else cur.rangeKm,
+                            isCharging = if (s.has("isCharging")) s.optBoolean("isCharging", cur.isCharging) else cur.isCharging,
+                            pluggedIn = if (s.has("pluggedIn")) s.optBoolean("pluggedIn", cur.pluggedIn) else cur.pluggedIn,
+                            chargePowerKw = if (s.has("chargePowerKw")) s.optDouble("chargePowerKw", cur.chargePowerKw) else cur.chargePowerKw,
+                            chargeRemainMin = if (s.has("chargeRemainMin")) s.optInt("chargeRemainMin", cur.chargeRemainMin) else cur.chargeRemainMin,
+                            hvVoltage = if (s.has("hvVoltage")) s.optDouble("hvVoltage", cur.hvVoltage) else cur.hvVoltage,
+                            odometerKm = if (s.has("odometerKm")) s.optLong("odometerKm", cur.odometerKm) else cur.odometerKm,
+                            consumptionKwh100 = if (s.has("consumptionKwh100")) s.optDouble("consumptionKwh100", cur.consumptionKwh100) else cur.consumptionKwh100,
+                            aux12v = if (s.has("auxVoltage")) s.optDouble("auxVoltage", cur.aux12v) else cur.aux12v,
+                            batteryTempC = if (s.has("batteryTempC")) s.optDouble("batteryTempC", cur.batteryTempC) else cur.batteryTempC,
+                            outsideTempC = if (s.has("outsideTempC")) s.optDouble("outsideTempC", cur.outsideTempC) else cur.outsideTempC,
+                            cabinTempC = if (s.has("cabinTempC")) s.optDouble("cabinTempC", cur.cabinTempC) else cur.cabinTempC,
+                            isLocked = if (s.has("isLocked")) s.optBoolean("isLocked", cur.isLocked) else cur.isLocked,
+                            anyDoorOpen = anyDoor,
+                            trunkOpen = trunkOpen,
+                            acOn = if (s.has("acOn")) s.optBoolean("acOn", cur.acOn) else cur.acOn,
+                            fl = parseTire("fl", cur.fl),
+                            fr = parseTire("fr", cur.fr),
+                            rl = parseTire("rl", cur.rl),
+                            rr = parseTire("rr", cur.rr),
+                            lastSyncText = "Online • เมื่อสักครู่",
+                            lastUpdatedEpochMs = System.currentTimeMillis(),
+                            isCloudConnected = true,
+                            modeLabel = "GAC Cloud",
+                            gacSessionState = "connected"
+                        )
+                    }
+                    reconcileTripWithLiveSoc(_vehicle.value.socPct, _vehicle.value.isCharging)
+                } else {
+                    val rateLimited = res.optBoolean("rateLimited", false)
+                    val retryAfterSec = res.optLong("retryAfterSec", 60L).coerceIn(10L, 3600L)
+                    val stillAuthed = gacClient.isAuthenticated()
+                    val authExpired = !rateLimited && (res.optBoolean("authExpired", false) || !stillAuthed)
+                    when {
+                        rateLimited -> {
+                            val until = System.currentTimeMillis() + retryAfterSec * 1000L
+                            gacRateLimitUntilMs = maxOf(gacRateLimitUntilMs, until)
+                            gacBackoffUntilMs = maxOf(gacBackoffUntilMs, gacRateLimitUntilMs)
+                            _vehicle.update { cur ->
+                                cur.copy(
+                                    lastSyncText = "รอ ${retryAfterSec} วิ (จำกัดความถี่)",
+                                    isCloudConnected = true,
+                                    modeLabel = "รอซิงค์",
+                                    gacSessionState = "rate_limited"
+                                )
+                            }
+                            if (!silent) {
+                                showToast("GAC จำกัดความถี่ชั่วคราว — กรุณารออีก $retryAfterSec วินาที")
+                            }
+                        }
+                        authExpired -> {
+                            resetGacTransientBackoff()
+                            _vehicle.update { cur ->
+                                cur.copy(
+                                    lastSyncText = "กรุณายืนยันบัญชีใหม่",
+                                    isCloudConnected = false,
+                                    modeLabel = "หมดอายุ",
+                                    gacSessionState = "auth_expired"
+                                )
+                            }
+                            if (!silent) {
+                                showToast("เซสชัน GAC หมดอายุ — กรุณายืนยันบัญชีใหม่")
+                            }
+                        }
+                        else -> {
+                            gacConsecutiveFailures += 1
+                            val shift = (gacConsecutiveFailures - 1).coerceAtMost(4)
+                            val backoffSec = minOf(300L, 30L shl shift)
+                            gacBackoffUntilMs = System.currentTimeMillis() + backoffSec * 1000L
+                            _vehicle.update { cur ->
+                                val elapsedMin = if (cur.lastUpdatedEpochMs > 0L) {
+                                    ((System.currentTimeMillis() - cur.lastUpdatedEpochMs) / 60_000L).coerceAtLeast(1L)
+                                } else 0L
+                                val text = if (elapsedMin > 0L) {
+                                    "อัปเดต ${elapsedMin} นาทีที่แล้ว • รอ ${backoffSec} วิ"
+                                } else {
+                                    "ออฟไลน์ • ลองใหม่ใน ${backoffSec} วิ"
+                                }
+                                cur.copy(
+                                    lastSyncText = text,
+                                    isCloudConnected = true,
+                                    modeLabel = "ออฟไลน์",
+                                    gacSessionState = "offline"
+                                )
+                            }
+                        }
+                    }
+                    // Quiet inline status only — avoid intrusive error popups/toasts during background polling
                 }
-                // Quiet inline status only — avoid intrusive error popups/toasts during background polling
+            } finally {
+                gacFetchInFlight.set(false)
             }
         }
     }

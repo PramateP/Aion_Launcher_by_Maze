@@ -166,17 +166,25 @@ class MainActivity : ComponentActivity() {
 
     private fun syncMultiWindowState(inMultiWindow: Boolean) {
         if (!::controller.isInitialized) return
-        val fullW = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            windowManager.maximumWindowMetrics.bounds.width()
-        } else {
-            val dm = DisplayMetrics()
-            @Suppress("DEPRECATION")
-            windowManager.defaultDisplay.getRealMetrics(dm)
-            dm.widthPixels
+        val fullW = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                windowManager.maximumWindowMetrics.bounds.width()
+            } else {
+                val dm = DisplayMetrics()
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay.getRealMetrics(dm)
+                dm.widthPixels
+            }
+        } catch (_: Exception) {
+            resources.displayMetrics.widthPixels
         }
-        val curW = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            windowManager.currentWindowMetrics.bounds.width()
-        } else {
+        val curW = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                windowManager.currentWindowMetrics.bounds.width()
+            } else {
+                resources.displayMetrics.widthPixels
+            }
+        } catch (_: Exception) {
             resources.displayMetrics.widthPixels
         }
         controller.updateMainActivityMultiWindowState(inMultiWindow, curW, fullW)

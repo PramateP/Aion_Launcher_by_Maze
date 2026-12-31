@@ -187,7 +187,7 @@ fun buildCockpitPalette(
             errorContainer = Color(0x38FF1744),
             textPrimary = Color(0xFFF2FFFF),
             textSecondary = Color(0xFF8BE9FD),
-            textMuted = Color(0xFF5A8BB4),
+            textMuted = Color(0xFF7CB4DB),
             track = Color(0x2800F5FF),
             stageBgTop = Color(0xFF020308),
             stageBgBottom = Color(0xFF080D1C),
@@ -274,9 +274,9 @@ fun buildCockpitPalette(
                 background = Color(0xFF050C18),
                 railBg = Color(0x990A1426),
                 surface = Color(0x9E0D1B30),
-                surfaceHigh = Color(0x8C172B48),
+                surfaceHigh = Color(0xA8132642),
                 surfaceLowest = Color(0x99091324),
-                outline = Color(0x667DD3FC),
+                outline = Color(0x7A7DD3FC),
                 primary = Color(0xFF38BDF8),
                 onPrimary = Color(0xFF00253A),
                 primaryContainer = Color(0x550284C7),
@@ -310,15 +310,15 @@ fun buildCockpitPalette(
                 surface = Color(0xB8FFFFFF),
                 surfaceHigh = Color(0x9CF0F9FF),
                 surfaceLowest = Color(0xCCFFFFFF),
-                outline = Color(0x99FFFFFF),
-                primary = Color(0xFF0284C7),
+                outline = Color(0x660369A1),
+                primary = Color(0xFF0369A1),
                 onPrimary = Color(0xFFFFFFFF),
                 primaryContainer = Color(0x66BAE6FD),
                 onPrimaryContainer = Color(0xFF0C4A6E),
-                accentSecondary = Color(0xFF6366F1),
-                success = Color(0xFF059669),
+                accentSecondary = Color(0xFF4F46E5),
+                success = Color(0xFF047857),
                 successContainer = Color(0x88D1FAE5),
-                warning = Color(0xFFD97706),
+                warning = Color(0xFFB45309),
                 warningContainer = Color(0x88FEF3C7),
                 error = Color(0xFFE11D48),
                 errorContainer = Color(0x88FFE4E6),
@@ -849,11 +849,19 @@ fun CockpitPanelSurface(
                     .border(
                         width = 1.3.dp,
                         brush = Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (p.isDark) 0.56f else 0.92f),
-                                Color.White.copy(alpha = 0.14f),
-                                (accentOverride ?: p.primary).copy(alpha = 0.52f)
-                            )
+                            if (p.isDark) {
+                                listOf(
+                                    Color.White.copy(alpha = 0.56f),
+                                    Color.White.copy(alpha = 0.14f),
+                                    (accentOverride ?: p.primary).copy(alpha = 0.52f)
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xCCFFFFFF),
+                                    Color(0x4A0369A1),
+                                    Color(0x7A0369A1)
+                                )
+                            }
                         ),
                         shape = shape
                     ),
@@ -893,10 +901,11 @@ fun CockpitSubCard(
         CockpitVisualKind.CYBER_NEON -> {
             val cr = 10.dp
             val shape = RoundedCornerShape(cr)
+            val isHeroOrAlert = highlight || alert
             val rim = when {
                 alert -> p.error
                 highlight -> Color(0xFF68FAFF)
-                else -> p.primary
+                else -> p.primary.copy(alpha = 0.72f)
             }
             val baseBg = if (lowSurface) Color(0xCC040814) else Color(0xB808142A)
             Box(
@@ -905,9 +914,9 @@ fun CockpitSubCard(
                         val crPx = cr.toPx()
                         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                             style = Paint.Style.STROKE
-                            strokeWidth = 3.dp.toPx()
-                            color = rim.copy(alpha = 0.45f).toArgb()
-                            maskFilter = BlurMaskFilter(8.dp.toPx().coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
+                            strokeWidth = (if (isHeroOrAlert) 3.dp else 2.2.dp).toPx()
+                            color = rim.copy(alpha = if (isHeroOrAlert) 0.48f else 0.26f).toArgb()
+                            maskFilter = BlurMaskFilter((if (isHeroOrAlert) 8.dp else 6.dp).toPx().coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
                         }
                         drawContext.canvas.nativeCanvas.drawRoundRect(
                             1f, 1f, size.width - 1f, size.height - 1f, crPx, crPx, paint
@@ -923,10 +932,10 @@ fun CockpitSubCard(
                             topLeft = Offset(0.8f, 0.8f),
                             size = Size((size.width - 1.6f).coerceAtLeast(1f), (size.height - 1.6f).coerceAtLeast(1f)),
                             cornerRadius = CornerRadius(crPx, crPx),
-                            style = Stroke(width = 1.4.dp.toPx())
+                            style = Stroke(width = (if (isHeroOrAlert) 1.45.dp else 1.15.dp).toPx())
                         )
                         drawRoundRect(
-                            color = Color(0xAAFFFFFF),
+                            color = if (isHeroOrAlert) Color(0xAAFFFFFF) else Color(0x55FFFFFF),
                             topLeft = Offset(0.8f, 0.8f),
                             size = Size((size.width - 1.6f).coerceAtLeast(1f), (size.height - 1.6f).coerceAtLeast(1f)),
                             cornerRadius = CornerRadius(crPx, crPx),
@@ -988,11 +997,19 @@ fun CockpitSubCard(
                     .border(
                         width = 1.dp,
                         brush = Brush.linearGradient(
-                            listOf(
-                                Color.White.copy(alpha = if (p.isDark) 0.42f else 0.85f),
-                                Color.White.copy(alpha = 0.10f),
-                                p.primary.copy(alpha = if (highlight) 0.65f else 0.25f)
-                            )
+                            if (p.isDark) {
+                                listOf(
+                                    Color.White.copy(alpha = 0.42f),
+                                    Color.White.copy(alpha = 0.10f),
+                                    p.primary.copy(alpha = if (highlight) 0.65f else 0.25f)
+                                )
+                            } else {
+                                listOf(
+                                    Color(0xCCFFFFFF),
+                                    Color(0x4A0369A1),
+                                    if (highlight) Color(0xB30369A1) else Color(0x7A0369A1)
+                                )
+                            }
                         ),
                         shape = shape
                     ),
@@ -1093,14 +1110,15 @@ fun CockpitPrimaryButton(
 
         CockpitVisualKind.AERO_GLASS -> {
             val shape = RoundedCornerShape(99.dp)
+            val btnBrush = if (p.isDark) {
+                Brush.linearGradient(listOf(p.primary, p.accentSecondary))
+            } else {
+                Brush.linearGradient(listOf(Color(0xFF0369A1), Color(0xFF4F46E5)))
+            }
             Box(
                 modifier = modifier
                     .clip(shape)
-                    .background(
-                        Brush.linearGradient(
-                            listOf(p.primary, p.accentSecondary)
-                        )
-                    )
+                    .background(btnBrush)
                     .border(1.dp, Color.White.copy(alpha = 0.55f), shape)
                     .clickable { onClick() },
                 contentAlignment = contentAlignment,

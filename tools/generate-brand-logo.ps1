@@ -2,7 +2,6 @@ param(
     [string]$SourcePoster = "C:\Users\prama\.gemini\antigravity\brain\c9601b6c-506e-444f-995a-8c3dfbfe73c0\.user_uploaded\media_1798351123380_d034cfd0.jpg",
     [string]$CropSheet = "D:\MazeLauncher\tools\logo_source_crops.png",
     [string]$AndroidOut = "D:\MazeLauncher\android\app\src\main\res\drawable\gac_aion_v_602_luxury_logo.png",
-    [string]$WebOut = "D:\MazeLauncher\web\assets\gac-aion-v-602-luxury-logo.png",
     [string]$PreviewOut = "C:\Users\prama\.gemini\antigravity\brain\c9601b6c-506e-444f-995a-8c3dfbfe73c0\scratch\logo_verify_preview.png"
 )
 
@@ -271,12 +270,10 @@ $aionTrim.Dispose()
 $finalBmp = [BrandLogoExtractor]::TrimWithMargin($lockupRaw, 6)
 $lockupRaw.Dispose()
 
-foreach ($outPath in @($AndroidOut, $WebOut)) {
-    $dir = Split-Path -Parent $outPath
-    if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-    $finalBmp.Save($outPath, [System.Drawing.Imaging.ImageFormat]::Png)
-    Write-Host "WROTE=$outPath SIZE=$($finalBmp.Width)x$($finalBmp.Height) BYTES=$((Get-Item $outPath).Length)"
-}
+$androidDir = Split-Path -Parent $AndroidOut
+if (-not (Test-Path $androidDir)) { New-Item -ItemType Directory -Path $androidDir -Force | Out-Null }
+$finalBmp.Save($AndroidOut, [System.Drawing.Imaging.ImageFormat]::Png)
+Write-Host "WROTE=$AndroidOut SIZE=$($finalBmp.Width)x$($finalBmp.Height) BYTES=$((Get-Item $AndroidOut).Length)"
 
 # 5. Generate visual verification composite preview (Dark, Light tinted, 23px & 17px actual UI heights)
 if ($PreviewOut) {

@@ -376,14 +376,14 @@ private fun SplitPresetsZone(
                                     DockMiniAppIcon(rightApp, preset.rightName, p, 30.dp)
                                 }
 
-                                // Inline Ratio Chip (34.dp tall — easy touch target, unclipped)
+                                // Inline Ratio Chip (40.dp tall — easy RHD touch target, tabular-nums)
                                 Box(
                                     modifier = Modifier
-                                        .height(34.dp)
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .height(40.dp)
+                                        .clip(RoundedCornerShape(10.dp))
                                         .background(p.primaryContainer)
                                         .clickable { onSplitRatioChange(preset.id, nextRatio) }
-                                        .padding(horizontal = 10.dp),
+                                        .padding(horizontal = 11.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
@@ -391,18 +391,19 @@ private fun SplitPresetsZone(
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.ExtraBold,
                                         color = p.onPrimaryContainer,
+                                        style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = "tnum"),
                                         maxLines = 1,
                                         softWrap = false
                                     )
                                 }
 
-                                // Inline Swap Button (34×34.dp)
+                                // Inline Swap Button (40×40.dp)
                                 Box(
                                     modifier = Modifier
-                                        .size(34.dp)
-                                        .clip(RoundedCornerShape(9.dp))
+                                        .size(40.dp)
+                                        .clip(RoundedCornerShape(10.dp))
                                         .background(p.surface)
-                                        .border(1.dp, p.outline, RoundedCornerShape(9.dp))
+                                        .border(1.dp, p.outline, RoundedCornerShape(10.dp))
                                         .clickable { onSwapSplit(preset.id) },
                                     contentAlignment = Alignment.Center
                                 ) {

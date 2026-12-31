@@ -8373,7 +8373,7 @@ button, input, select {
   --md-error: #FF1744;
   --md-on-surface: #F2FFFF;
   --md-on-surface-variant: #8BE9FD;
-  --md-outline: #5A8BB4;
+  --md-outline: #7CB4DB;
   --md-outline-variant: #00F5FF;
   --md-track: rgba(0, 245, 255, 0.16);
   --neon-secondary: #5CF8FF;
@@ -8403,14 +8403,19 @@ button, input, select {
     inset 0 0 18px rgba(0, 245, 255, 0.10) !important;
 }
 [data-swatch="cyber_neon"] .hero-speedo-card,
-[data-swatch="cyber_neon"] .blueprint-tpms-card,
+[data-swatch="cyber_neon"] .blueprint-tpms-card {
+  border-radius: 10px !important;
+  border: 1.45px solid #00F5FF !important;
+  background-color: rgba(4, 8, 20, 0.82) !important;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.55) inset, 0 0 14px rgba(0, 245, 255, 0.28) !important;
+}
 [data-swatch="cyber_neon"] .tpms-pod,
 [data-swatch="cyber_neon"] .sub-metric-card,
 [data-swatch="cyber_neon"] .trip-compact-card {
   border-radius: 10px !important;
-  border: 1.4px solid #00F5FF !important;
+  border: 1.15px solid rgba(0, 245, 255, 0.72) !important;
   background-color: rgba(4, 8, 20, 0.82) !important;
-  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.5) inset, 0 0 12px rgba(0, 245, 255, 0.24) !important;
+  box-shadow: 0 0 0 0.45px rgba(255, 255, 255, 0.34) inset, 0 0 9px rgba(0, 245, 255, 0.16) !important;
 }
 [data-swatch="cyber_neon"] .blueprint-tpms-card {
   background-image:
@@ -8545,7 +8550,7 @@ button, input, select {
   --md-surface-lowest: rgba(9, 19, 36, 0.58);
   --md-surface-low: rgba(13, 27, 48, 0.62);
   --md-surface: rgba(13, 27, 48, 0.62);
-  --md-surface-high: rgba(255, 255, 255, 0.08);
+  --md-surface-high: rgba(19, 38, 66, 0.72);
   --md-primary: #38BDF8;
   --md-on-primary: #00253A;
   --md-primary-container: rgba(2, 132, 199, 0.36);
@@ -8553,7 +8558,7 @@ button, input, select {
   --md-on-surface: #F0F9FF;
   --md-on-surface-variant: #C8ECFF;
   --md-outline: #9AC4E6;
-  --md-outline-variant: rgba(125, 211, 252, 0.42);
+  --md-outline-variant: rgba(125, 211, 252, 0.48);
 }
 [data-theme="light"][data-swatch="aero_glass"] {
   --md-bg: #D8ECFA;
@@ -8561,14 +8566,16 @@ button, input, select {
   --md-surface-low: rgba(255, 255, 255, 0.68);
   --md-surface: rgba(255, 255, 255, 0.68);
   --md-surface-high: rgba(255, 255, 255, 0.48);
-  --md-primary: #0284C7;
+  --md-primary: #0369A1;
   --md-on-primary: #FFFFFF;
   --md-primary-container: rgba(186, 230, 253, 0.60);
   --md-on-primary-container: #0C4A6E;
+  --md-success: #047857;
+  --md-warning: #B45309;
   --md-on-surface: #0C2340;
   --md-on-surface-variant: #1F3E61;
   --md-outline: #3E6184;
-  --md-outline-variant: rgba(255, 255, 255, 0.78);
+  --md-outline-variant: rgba(3, 105, 161, 0.34);
 }
 [data-swatch="aero_glass"] .dig-seg-lit { filter: none !important; }
 [data-theme="dark"][data-swatch="aero_glass"] .hero-speedo-card { background: rgba(6, 17, 34, 0.78) !important; }

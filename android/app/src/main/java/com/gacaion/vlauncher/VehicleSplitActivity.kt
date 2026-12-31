@@ -194,20 +194,28 @@ class VehicleSplitActivity : ComponentActivity() {
     }
 
     private fun getFullDisplayWidthPx(): Int {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            windowManager.maximumWindowMetrics.bounds.width()
-        } else {
-            val dm = DisplayMetrics()
-            @Suppress("DEPRECATION")
-            windowManager.defaultDisplay.getRealMetrics(dm)
-            dm.widthPixels
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                windowManager.maximumWindowMetrics.bounds.width()
+            } else {
+                val dm = DisplayMetrics()
+                @Suppress("DEPRECATION")
+                windowManager.defaultDisplay.getRealMetrics(dm)
+                dm.widthPixels
+            }
+        } catch (_: Exception) {
+            resources.displayMetrics.widthPixels
         }
     }
 
     private fun getCurrentWindowWidthPx(): Int {
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            windowManager.currentWindowMetrics.bounds.width()
-        } else {
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                windowManager.currentWindowMetrics.bounds.width()
+            } else {
+                resources.displayMetrics.widthPixels
+            }
+        } catch (_: Exception) {
             resources.displayMetrics.widthPixels
         }
     }

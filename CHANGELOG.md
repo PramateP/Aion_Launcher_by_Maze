@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.18.3] - 2026-12-31
+
+### Changed & Hardened (UI Readability, GAC Sync/Keystore Security, AI Box Fallbacks & Native-Only Scope)
+- **UI Readability & RHD Ergonomics (`CockpitTheme.kt`, `CockpitScreen.kt`, `RightVehicleColumn.kt`, `GacVehicleSplitScreen.kt`, `LeftMediaAppsColumn.kt`, `BottomAppsSplitDock.kt`, `web/css/cockpit.css`):** ปรับคอนทราสต์ ลำดับสายตา และพื้นที่สัมผัสบนจอแนวนอน 14.6 นิ้ว ทั้งโหมดมืด/สว่าง, `Aero Glass HUD`, `Cyber Neon` (`#00F5FF`), มาตรวัด 7-Segment, TPMS 4 ล้อ, แถบแบตเตอรี่ และ Trip A/B (ทั้งโหมดเต็มจอและ Split-Screen)
+- **Safe Token Storage & Error Metadata (`GacConnectNativeClient.kt`, `AndroidManifest.xml`, `res/xml/backup_rules.xml`, `res/xml/data_extraction_rules.xml`):** เข้ารหัส `session_json` และ `pending_verify_ticket` ด้วย Android Keystore AES-256-GCM (`enc_v1:`, migrate อัตโนมัติจาก plaintext เดิม + fallback บน ROM ที่ Keystore ใช้ไม่ได้), ยกเว้น `aion_v_gac_session_v2.xml` จาก Auto Backup / device transfer, เพิ่ม `getRateLimitRemainingSec()` และจำแนก error (`DNS`/`Timeout`/`TLS`/`5xx`/`429`/`authExpired`) อย่างชัดเจน
+- **GAC Cloud Sync Guardrails (`CockpitViewModel.kt`, `web/js/gac-client.js`):** เพิ่ม Single-flight guard (`AtomicBoolean`), Offline short-circuit, เคารพ HTTP `429` / `Retry-After`, และ Exponential Backoff (`30s → 60s → 120s → 240s → 300s`) พร้อมรีเซ็ตเมื่อสำเร็จ/ต่อเน็ตใหม่/ล็อกอิน/ออกจากระบบ
+- **AI Box Multi-Window & Accessibility Fallbacks (`SplitScreenAccessibilityService.kt`, `CockpitViewModel.kt`, `MainActivity.kt`, `VehicleSplitActivity.kt`):** ป้องกัน `wm.addView` overlay crash บน ROM ที่จำกัดสิทธิ์, คืนค่า `Boolean` จาก `toggleQuickAssistMenu()`, เพิ่ม fallback `BoundsLaunchResult` และ cancellable split-step runnables, พร้อมครอบ `WindowMetrics` ด้วย `try/catch`
+- **Build Reliability & Native-Only Scope (`Build_APK.bat`, `.github/workflows/build-apk.yml`, `README.md`, `tools/generate-brand-logo.ps1`, `tools/generate-android-icons.ps1`):** `Build_APK.bat` อ่าน `versionName` จาก Gradle อัตโนมัติและตรวจไฟล์ APK/copy errorlevel; CI ตรวจความตรงกันของ `version.json` กับ `build.gradle.kts`, ใช้ `--no-daemon`, และ `if-no-files-found: error`; ปรับ `README.md` และ `tools/*.ps1` ให้มุ่งเน้น Native Kotlin + Jetpack Compose (`android/`) เท่านั้น
+
+---
+
 ## [2.18.2] - 2026-12-31
 
 ### Fixed (Clean Cyber Neon Digital Digits & Crisp Aero Glass HUD)

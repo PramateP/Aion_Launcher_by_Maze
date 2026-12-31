@@ -1,5 +1,5 @@
 # Generates Android Adaptive Icon foreground, legacy rounded-square mipmaps,
-# round launcher mipmaps, and Web/PWA icon-512.png from tools/icon_source.jpg.
+# and round launcher mipmaps from tools/icon_source.jpg.
 param(
     [string]$SourcePath = (Join-Path $PSScriptRoot "icon_source.jpg")
 )
@@ -9,7 +9,6 @@ Add-Type -AssemblyName System.Drawing
 
 $RootDir = Split-Path -Parent $PSScriptRoot
 $ResDir = Join-Path $RootDir "android\app\src\main\res"
-$WebAssetsDir = Join-Path $RootDir "web\assets"
 
 if (-not (Test-Path $SourcePath)) {
     throw "Source icon not found: $SourcePath"
@@ -172,10 +171,6 @@ try {
         Save-RoundPng $featheredInner $d.legacy 0.82 (Join-Path $dir "ic_launcher_round.png")
         Write-Host "Generated $($d.name): fg=$($d.fg)px, legacy=$($d.legacy)px, round=$($d.legacy)px"
     }
-
-    # Web / PWA high-res icon
-    Save-CardRoundedPng $src 172 172 680 680 512 0.22 (Join-Path $WebAssetsDir "icon-512.png")
-    Write-Host "Generated web/assets/icon-512.png (512px)"
 
     $featheredInner.Dispose()
 } finally {

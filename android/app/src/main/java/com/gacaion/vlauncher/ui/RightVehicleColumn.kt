@@ -599,8 +599,12 @@ internal fun BatteryDetailsFooterBar(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(if (compact) 9.dp else 12.dp))
-            .background(p.surfaceHigh.copy(alpha = 0.84f))
-            .border(1.dp, p.outline.copy(alpha = 0.6f), RoundedCornerShape(if (compact) 9.dp else 12.dp))
+            .background(p.surfaceHigh.copy(alpha = 0.92f))
+            .border(
+                1.dp,
+                if (p.isPureMinimal) p.outline.copy(alpha = 0.78f) else p.primary.copy(alpha = 0.42f),
+                RoundedCornerShape(if (compact) 9.dp else 12.dp)
+            )
             .padding(
                 horizontal = if (compact) 8.dp else 9.dp,
                 vertical = if (compact) 4.dp else 7.dp
@@ -729,7 +733,11 @@ private fun TpmsWheelPod(
     alignEnd: Boolean
 ) {
     val isAlert = tire.psi < 31.0 || tire.psi > 42.0 || tire.tempC >= 60
-    val accent = if (isAlert) p.warning else p.primary
+    val accent = when {
+        isAlert -> p.warning
+        p.visualKind == CockpitVisualKind.AERO_GLASS && p.isDark -> Color(0xFF7EE8FF)
+        else -> p.primary
+    }
     val formatted = when (unit) {
         "BAR" -> String.format(Locale.US, "%.2f", tire.psi / 14.5038)
         "kPa" -> (tire.psi * 6.89476).roundToInt().toString()
@@ -754,7 +762,8 @@ private fun TpmsWheelPod(
                 fontWeight = FontWeight.Bold,
                 color = p.textSecondary,
                 maxLines = 1,
-                softWrap = false
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
             )
             Row(
                 verticalAlignment = Alignment.Bottom,
@@ -1368,6 +1377,7 @@ internal fun DigitalSpeedometerGauge(
             scalePaint.color = (
                 when {
                     v >= 150 -> p.error
+                    p.isNeon -> p.textSecondary.copy(alpha = 0.85f)
                     p.visualKind == CockpitVisualKind.AERO_GLASS -> p.textSecondary
                     else -> p.textMuted
                 }
@@ -1723,9 +1733,9 @@ private fun TripCompactCard(
                     .padding(horizontal = 5.dp, vertical = if (isCompactH) 3.dp else 4.dp)
             ) {
                 val lineSp = when {
-                    maxWidth < 152.dp -> 8.1.sp
-                    maxWidth < 176.dp -> 8.6.sp
-                    else -> 9.5.sp
+                    maxWidth < 152.dp -> 8.0.sp
+                    maxWidth < 176.dp -> 8.5.sp
+                    else -> 9.4.sp
                 }
                 Column(
                     modifier = Modifier.fillMaxWidth(),
@@ -1758,7 +1768,7 @@ private fun TripCompactCard(
                 }
             }
 
-            // Row 4: Friendly Action Buttons
+            // Row 4: Friendly Action Buttons (RHD Driving Touch Targets)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
@@ -1766,22 +1776,22 @@ private fun TripCompactCard(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (isCompactH) 27.dp else 32.dp)
+                        .height(if (isCompactH) 32.dp else 36.dp)
                         .clip(RoundedCornerShape(9.dp))
                         .background(p.surface)
-                        .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(9.dp))
+                        .border(1.dp, p.outline.copy(alpha = 0.65f), RoundedCornerShape(9.dp))
                         .clickable { onReset() },
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("↺ เริ่มใหม่", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, maxLines = 1, softWrap = false)
+                    Text("↺ เริ่มใหม่", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.textSecondary, maxLines = 1, softWrap = false)
                 }
                 CockpitPrimaryButton(
                     modifier = Modifier
                         .weight(1f)
-                        .height(if (isCompactH) 27.dp else 32.dp),
+                        .height(if (isCompactH) 32.dp else 36.dp),
                     onClick = { onSave() }
                 ) {
-                    Text("💾 บันทึก", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = p.onPrimary, maxLines = 1, softWrap = false)
+                    Text("💾 บันทึก", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.onPrimary, maxLines = 1, softWrap = false)
                 }
             }
         }

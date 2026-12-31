@@ -10,6 +10,7 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.util.TypedValue
 import android.view.Gravity
 import android.view.MotionEvent
@@ -66,7 +67,9 @@ class SplitScreenAccessibilityService : AccessibilityService() {
             val callback = object : AccessibilityButtonController.AccessibilityButtonCallback() {
                 override fun onClicked(controller: AccessibilityButtonController) {
                     mainHandler.post {
-                        toggleQuickAssistMenu()
+                        if (!toggleQuickAssistMenu()) {
+                            performHomeAction()
+                        }
                     }
                 }
 
@@ -127,17 +130,18 @@ class SplitScreenAccessibilityService : AccessibilityService() {
         return try {
             if (quickMenuView != null) {
                 hideQuickAssistMenu()
+                true
             } else {
                 showQuickAssistMenu()
             }
-            true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("AionSplitA11y", "toggleQuickAssistMenu failed: ${e.message}")
             false
         }
     }
 
-    private fun showQuickAssistMenu() {
-        val wm = windowManager ?: (getSystemService(Context.WINDOW_SERVICE) as? WindowManager) ?: return
+    private fun showQuickAssistMenu(): Boolean {
+        val wm = windowManager ?: (getSystemService(Context.WINDOW_SERVICE) as? WindowManager) ?: return false
         windowManager = wm
         hideQuickAssistMenu()
 
@@ -248,10 +252,17 @@ class SplitScreenAccessibilityService : AccessibilityService() {
             }
         }
 
-        wm.addView(container, params)
-        quickMenuView = container
-        mainHandler.removeCallbacks(autoHideRunnable)
-        mainHandler.postDelayed(autoHideRunnable, 7000L)
+        return try {
+            wm.addView(container, params)
+            quickMenuView = container
+            mainHandler.removeCallbacks(autoHideRunnable)
+            mainHandler.postDelayed(autoHideRunnable, 7000L)
+            true
+        } catch (e: Exception) {
+            quickMenuView = null
+            Log.w("AionSplitA11y", "Quick assist overlay blocked by firmware: ${e.message}")
+            false
+        }
     }
 
     fun hideQuickAssistMenu() {
@@ -339,7 +350,10 @@ class SplitScreenAccessibilityService : AccessibilityService() {
                 try {
                     wm.addView(container, params)
                     mapsReturnPillView = container
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    mapsReturnPillView = null
+                    Log.w("AionSplitA11y", "Maps return pill overlay blocked by firmware: ${e.message}")
+                }
             }
             true
         } catch (_: Exception) {
@@ -379,9 +393,11 @@ class SplitScreenAccessibilityService : AccessibilityService() {
     }
 
     fun triggerSplitDock(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return false
         return try {
             performGlobalAction(GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("AionSplitA11y", "GLOBAL_ACTION_TOGGLE_SPLIT_SCREEN unavailable: ${e.message}")
             false
         }
     }

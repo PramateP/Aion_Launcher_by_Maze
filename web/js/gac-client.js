@@ -215,6 +215,10 @@ export class GacCloudClient {
     };
 
     this.pollTimer = null;
+    this.fetchInFlight = false;
+    this.consecutiveFailures = 0;
+    this.backoffUntilMs = 0;
+    this.rateLimitUntilMs = 0;
   }
 
   loadConfig() {
@@ -306,6 +310,8 @@ export class GacCloudClient {
     );
     this.config = merged;
     this.profileSyncedFromApi = false;
+    this.consecutiveFailures = 0;
+    this.backoffUntilMs = 0;
     this.applyLocalModelAndColor(this.config.selectedModelId, this.config.selectedColorCode);
     this.state.spec.vin = this.config.vin || this.state.spec.vin;
     localStorage.setItem('aion_v_gac_config', JSON.stringify(this.config));
@@ -1283,8 +1289,44 @@ export class GacCloudClient {
     }
   }
 
-  async fetchVehicleStatus() {
+  async fetchVehicleStatus(options = {}) {
+    const manual = Boolean(options && options.manual);
+    if (this.fetchInFlight) {
+      return { ok: false, skipped: true, reason: 'in_flight' };
+    }
+    const now = Date.now();
+    if (this.config.mode !== 'demo') {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        this.connectionStatus = {
+          connected: false,
+          mode: this.config.mode,
+          lastSync: this.connectionStatus.lastSync,
+          latencyMs: 0,
+          error: 'ออฟไลน์ — แสดงข้อมูลล่าสุดที่บันทึกไว้',
+        };
+        this.notify();
+        return { ok: false, offline: true, error: this.connectionStatus.error };
+      }
+      if (now < this.rateLimitUntilMs) {
+        const waitSec = Math.max(1, Math.ceil((this.rateLimitUntilMs - now) / 1000));
+        this.connectionStatus = {
+          connected: false,
+          mode: this.config.mode,
+          lastSync: this.connectionStatus.lastSync,
+          latencyMs: 0,
+          error: `GAC จำกัดความถี่ชั่วคราว — กรุณารออีก ${waitSec} วินาที`,
+        };
+        this.notify();
+        return { ok: false, rateLimited: true, retryAfterSec: waitSec, error: this.connectionStatus.error };
+      }
+      if (!manual && now < this.backoffUntilMs) {
+        return { ok: false, skipped: true, reason: 'backoff' };
+      }
+    }
+
     const start = performance.now();
+    this.fetchInFlight = true;
+    try {
 
     if (this.config.mode === 'gac_native') {
       if (this.isNativeGacSupported()) {
@@ -1303,6 +1345,9 @@ export class GacCloudClient {
         const res = await this.callNativeGac('getStatus', { vin: this.config.vin });
         const latencyMs = Math.round(performance.now() - start);
         if (res && res.ok && res.status) {
+          this.consecutiveFailures = 0;
+          this.backoffUntilMs = 0;
+          this.rateLimitUntilMs = 0;
           this.applyNativeTelemetry(res.status);
           this.connectionStatus = {
             connected: true,
@@ -1313,6 +1358,15 @@ export class GacCloudClient {
           };
           this.notify();
           return { ok: true, source: 'gac_native', status: res.status };
+        }
+        if (res && res.rateLimited) {
+          const waitSec = Math.max(10, Math.min(3600, Number(res.retryAfterSec) || 60));
+          this.rateLimitUntilMs = Date.now() + waitSec * 1000;
+          this.backoffUntilMs = Math.max(this.backoffUntilMs, this.rateLimitUntilMs);
+        } else if (!res || !res.authExpired) {
+          this.consecutiveFailures += 1;
+          const backoffSec = Math.min(300, 30 * (2 ** Math.min(this.consecutiveFailures - 1, 4)));
+          this.backoffUntilMs = Date.now() + backoffSec * 1000;
         }
         this.connectionStatus = {
           connected: false,
@@ -1328,6 +1382,9 @@ export class GacCloudClient {
       // Standalone PC bridge (/api/gac/status) when running on http://localhost:8787
       const bridgeRes = await this.callPcBridgeGac('status', { vin: this.config.vin });
       if (bridgeRes && bridgeRes.ok && bridgeRes.status) {
+        this.consecutiveFailures = 0;
+        this.backoffUntilMs = 0;
+        this.rateLimitUntilMs = 0;
         this.applyNativeTelemetry(bridgeRes.status);
         this.connectionStatus = {
           connected: true,
@@ -1411,11 +1468,22 @@ export class GacCloudClient {
       });
 
       const latencyMs = Math.round(performance.now() - start);
+      if (res.status === 429) {
+        const retryHdr = res.headers && typeof res.headers.get === 'function' ? res.headers.get('Retry-After') : null;
+        const parsedSec = Number(retryHdr);
+        const waitSec = Number.isFinite(parsedSec) && parsedSec > 0 ? Math.min(3600, Math.max(10, Math.ceil(parsedSec))) : 60;
+        this.rateLimitUntilMs = Date.now() + waitSec * 1000;
+        this.backoffUntilMs = Math.max(this.backoffUntilMs, this.rateLimitUntilMs);
+        throw new Error(`HTTP 429 (จำกัดความถี่ รอ ${waitSec} วิ)`);
+      }
       if (!res.ok) {
         throw new Error(`HTTP ${res.status} (${res.statusText})`);
       }
 
       const json = await res.json();
+      this.consecutiveFailures = 0;
+      this.backoffUntilMs = 0;
+      this.rateLimitUntilMs = 0;
       this.extractVehicleIdentityFromApi(json);
       this.applyRemotePayload(json);
 
@@ -1430,6 +1498,11 @@ export class GacCloudClient {
       this.notify();
       return { ok: true, source: this.config.mode, raw: json };
     } catch (err) {
+      if (Date.now() >= this.rateLimitUntilMs) {
+        this.consecutiveFailures += 1;
+        const backoffSec = Math.min(300, 30 * (2 ** Math.min(this.consecutiveFailures - 1, 4)));
+        this.backoffUntilMs = Date.now() + backoffSec * 1000;
+      }
       this.connectionStatus = {
         connected: false,
         mode: this.config.mode,
@@ -1439,6 +1512,9 @@ export class GacCloudClient {
       };
       this.notify();
       return { ok: false, error: err.message };
+    }
+    } finally {
+      this.fetchInFlight = false;
     }
   }
 

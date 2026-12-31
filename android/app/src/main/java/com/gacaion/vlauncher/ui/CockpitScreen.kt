@@ -82,11 +82,11 @@ fun CockpitScreen(
                 modifier = Modifier.fillMaxSize(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                // ==================== TOP BAR (48.dp, TABULAR NUMS) ====================
+                // ==================== TOP BAR (52.dp, TABULAR NUMS) ====================
                 CockpitPanelSurface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(48.dp),
+                        .height(52.dp),
                     isTopBar = true
                 ) {
                     Row(
@@ -196,6 +196,7 @@ fun CockpitScreen(
                                         "พรุ่งนี้ ${weather.tomorrowMinC}–${weather.tomorrowMaxC}°C",
                                         fontSize = 11.sp,
                                         color = p.textSecondary,
+                                        style = TextStyle(fontFeatureSettings = "tnum"),
                                         maxLines = 1,
                                         softWrap = false
                                     )
@@ -205,12 +206,12 @@ fun CockpitScreen(
                             // Self Split-Screen: One-Tap Partner Picker
                             Row(
                                 modifier = Modifier
-                                    .height(34.dp)
+                                    .height(38.dp)
                                     .clip(RoundedCornerShape(99.dp))
                                     .background(p.primaryContainer)
                                     .border(1.dp, if (p.isPureMinimal) p.outline else p.primary.copy(alpha = 0.7f), RoundedCornerShape(99.dp))
                                     .clickable { controller.openDialog(ActiveDialog.SELF_SPLIT_PICKER) }
-                                    .padding(horizontal = 10.dp),
+                                    .padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -222,7 +223,7 @@ fun CockpitScreen(
                                 )
                                 Text(
                                     if (isCompactWidth) "แบ่งจอ" else "แบ่งจอข้อมูลรถ",
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = p.onPrimaryContainer,
                                     maxLines = 1,
@@ -233,7 +234,7 @@ fun CockpitScreen(
                             // Hide / Show Bottom Shortcuts Dock Toggle
                             Row(
                                 modifier = Modifier
-                                    .height(34.dp)
+                                    .height(38.dp)
                                     .clip(RoundedCornerShape(99.dp))
                                     .background(if (dockVisible) p.surfaceHigh else p.primaryContainer)
                                     .border(
@@ -242,7 +243,7 @@ fun CockpitScreen(
                                         shape = RoundedCornerShape(99.dp)
                                     )
                                     .clickable { controller.toggleBottomDock() }
-                                    .padding(horizontal = 11.dp),
+                                    .padding(horizontal = 12.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
@@ -254,7 +255,7 @@ fun CockpitScreen(
                                 )
                                 Text(
                                     if (dockVisible) "ซ่อนทางลัด" else "ทางลัด",
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (dockVisible) p.textPrimary else p.onPrimaryContainer,
                                     maxLines = 1,
@@ -266,12 +267,12 @@ fun CockpitScreen(
                             val showSettingsDot = updater.hasUpdate || vehicle.gacSessionState == "auth_expired"
                             Box(
                                 modifier = Modifier
-                                    .height(34.dp)
+                                    .height(38.dp)
                                     .clip(RoundedCornerShape(99.dp))
                                     .background(p.surfaceHigh)
                                     .border(1.dp, p.outline, RoundedCornerShape(99.dp))
                                     .clickable { controller.openDialog(ActiveDialog.SETTINGS_HUB) }
-                                    .padding(horizontal = 11.dp),
+                                    .padding(horizontal = 12.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Row(
@@ -287,7 +288,7 @@ fun CockpitScreen(
                                     if (!isCompactWidth) {
                                         Text(
                                             "ตั้งค่า",
-                                            fontSize = 11.5.sp,
+                                            fontSize = 12.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = p.textPrimary,
                                             maxLines = 1,

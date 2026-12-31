@@ -23,12 +23,28 @@ jobs:
         with:
           gradle-version: '8.7'
 
+      - name: Verify Version Consistency
+        shell: bash
+        run: |
+          GRADLE_FILE="android/app/build.gradle.kts"
+          VER_NAME=$(grep -E 'versionName[[:space:]]*=' "$GRADLE_FILE" | head -n1 | sed -E 's/.*"([^"]+)".*/\1/')
+          VER_CODE=$(grep -E 'versionCode[[:space:]]*=' "$GRADLE_FILE" | head -n1 | sed -E 's/.*=[[:space:]]*([0-9]+).*/\1/')
+          JSON_NAME=$(node -e "console.log(require('./version.json').versionName)")
+          JSON_CODE=$(node -e "console.log(require('./version.json').versionCode)")
+          JSON_APK=$(node -e "console.log(require('./version.json').apkFile)")
+          EXPECTED_APK="AION-V-Cockpit-Launcher-v${VER_NAME}.apk"
+          echo "Gradle: v${VER_NAME} (${VER_CODE}) | version.json: v${JSON_NAME} (${JSON_CODE}) | apkFile: ${JSON_APK}"
+          test -n "$VER_NAME" && test "$VER_NAME" = "$JSON_NAME"
+          test -n "$VER_CODE" && test "$VER_CODE" = "$JSON_CODE"
+          test "$JSON_APK" = "$EXPECTED_APK"
+
       - name: Build Debug APK for Android AI Box
         working-directory: ./android
-        run: gradle assembleDebug
+        run: gradle assembleDebug --no-daemon
 
       - name: Upload AION V Launcher APK Artifact
         uses: actions/upload-artifact@v4
         with:
           name: AION-V-Cockpit-Launcher-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

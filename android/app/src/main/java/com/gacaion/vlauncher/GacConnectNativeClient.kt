@@ -1,15 +1,21 @@
 package com.gacaion.vlauncher
 
 import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 import android.util.Base64
 import android.util.Log
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.IOException
+import java.net.ConnectException
 import java.net.HttpURLConnection
+import java.net.SocketTimeoutException
 import java.net.URL
+import java.net.UnknownHostException
 import java.security.KeyFactory
+import java.security.KeyStore
 import java.security.SecureRandom
 import java.security.interfaces.RSAPrivateCrtKey
 import java.security.interfaces.RSAPrivateKey
@@ -20,9 +26,13 @@ import java.text.SimpleDateFormat
 import java.util.Locale
 import java.util.TimeZone
 import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
 import javax.crypto.Mac
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.IvParameterSpec
 import javax.crypto.spec.SecretKeySpec
+import javax.net.ssl.SSLException
 
 /**
  * Standalone Native Kotlin implementation of the GAC / AION International connected-car
@@ -77,6 +87,10 @@ class GacConnectNativeClient(private val context: Context) {
         private const val TAG = "AionGacNative"
         private const val PREFS_SESSION = "aion_v_gac_session_v2"
         private const val KEY_SESSION_JSON = "session_json"
+        private const val KEYSTORE_PROVIDER = "AndroidKeyStore"
+        private const val KEYSTORE_ALIAS = "aion_v_gac_session_aes_v1"
+        private const val ENC_PREFIX = "enc_v1:"
+        private const val GCM_TAG_BITS = 128
         private const val MATERIAL_INTL_ASSET = "gac_material.pem"
         private const val MATERIAL_UK_ASSET = "gac_material_uk.pem"
 
@@ -240,6 +254,9 @@ class GacConnectNativeClient(private val context: Context) {
     }
 
     fun getSupportedRegions(): List<RegionConfig> = REGIONS_LIST
+
+    fun getRateLimitRemainingSec(): Long =
+        ((rateLimitUntilMs - System.currentTimeMillis()) / 1000L).coerceAtLeast(0L)
 
     fun getRegionInfo(code: String?): RegionConfig {
         val norm = (code ?: "TH").trim().uppercase(Locale.US)
@@ -648,7 +665,11 @@ class GacConnectNativeClient(private val context: Context) {
             val rawText = stream?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
 
             if (status >= 400) {
-                var detail = "HTTP $status"
+                var detail = if (status in 500..599) {
+                    "เซิร์ฟเวอร์ GAC ขัดข้องชั่วคราว (HTTP $status)"
+                } else {
+                    "HTTP $status"
+                }
                 try {
                     var errObj = JSONObject(rawText)
                     if (errObj.has("encryptData")) {
@@ -672,6 +693,14 @@ class GacConnectNativeClient(private val context: Context) {
             return outer
         } catch (e: GacException) {
             throw e
+        } catch (e: UnknownHostException) {
+            throw GacNetworkOrResponseException("ไม่พบเครือข่ายอินเทอร์เน็ต (DNS) สำหรับ $host", e)
+        } catch (e: SocketTimeoutException) {
+            throw GacNetworkOrResponseException("เซิร์ฟเวอร์ GAC ตอบสนองช้าเกินกำหนด (Timeout)", e)
+        } catch (e: ConnectException) {
+            throw GacNetworkOrResponseException("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ GAC ($host) ได้", e)
+        } catch (e: SSLException) {
+            throw GacNetworkOrResponseException("การเชื่อมต่อปลอดภัย TLS กับ $host ล้มเหลว", e)
         } catch (e: IOException) {
             throw GacNetworkOrResponseException("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ GAC ($host) ได้", e)
         } catch (e: Exception) {
@@ -766,12 +795,86 @@ class GacConnectNativeClient(private val context: Context) {
         return tok.isNotEmpty() && ref.isNotEmpty() && exp > 0L && rexp > 0L
     }
 
+    private fun getOrCreateStorageKey(): SecretKey? {
+        return try {
+            val ks = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
+            val existing = ks.getKey(KEYSTORE_ALIAS, null)
+            if (existing is SecretKey) return existing
+            val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
+            gen.init(
+                KeyGenParameterSpec.Builder(
+                    KEYSTORE_ALIAS,
+                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                )
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .setRandomizedEncryptionRequired(true)
+                    .build()
+            )
+            gen.generateKey()
+        } catch (t: Throwable) {
+            Log.w(TAG, "Android Keystore unavailable; using app-private fallback")
+            null
+        }
+    }
+
+    private fun encryptForStorage(plain: String): String {
+        if (plain.isEmpty()) return ""
+        return try {
+            val key = getOrCreateStorageKey() ?: return plain
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key)
+            val iv = cipher.iv
+            val ct = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+            val ivB64 = Base64.encodeToString(iv, Base64.NO_WRAP)
+            val ctB64 = Base64.encodeToString(ct, Base64.NO_WRAP)
+            "$ENC_PREFIX$ivB64:$ctB64"
+        } catch (_: Throwable) {
+            plain
+        }
+    }
+
+    /**
+     * Returns (decryptedPlaintext, needsMigration).
+     * Legacy plaintext JSON/tickets remain readable and are transparently encrypted on next write.
+     */
+    private fun decryptFromStorage(stored: String?): Pair<String?, Boolean> {
+        if (stored.isNullOrBlank()) return null to false
+        if (!stored.startsWith(ENC_PREFIX)) return stored to true
+        return try {
+            val payload = stored.substring(ENC_PREFIX.length)
+            val sep = payload.indexOf(':')
+            if (sep <= 0 || sep >= payload.lastIndex) {
+                Log.w(TAG, "Stored GAC secret unreadable; requiring fresh auth")
+                return null to false
+            }
+            val iv = Base64.decode(payload.substring(0, sep), Base64.NO_WRAP)
+            val ct = Base64.decode(payload.substring(sep + 1), Base64.NO_WRAP)
+            val key = getOrCreateStorageKey() ?: return null to false
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+            String(cipher.doFinal(ct), Charsets.UTF_8) to false
+        } catch (_: Throwable) {
+            Log.w(TAG, "Stored GAC secret unreadable; requiring fresh auth")
+            null to false
+        }
+    }
+
     private fun loadSessionObj(): JSONObject {
         synchronized(sessionStoreLock) {
-            val raw = sessionPrefs.getString(KEY_SESSION_JSON, null)
+            val stored = sessionPrefs.getString(KEY_SESSION_JSON, null)
+            val (raw, needsMigration) = decryptFromStorage(stored)
             if (!raw.isNullOrBlank()) {
                 try {
-                    return JSONObject(raw)
+                    val obj = JSONObject(raw)
+                    if (needsMigration) {
+                        val enc = encryptForStorage(raw)
+                        if (enc != raw) {
+                            sessionPrefs.edit().putString(KEY_SESSION_JSON, enc).commit()
+                        }
+                    }
+                    return obj
                 } catch (_: Exception) {}
             }
             return JSONObject().apply {
@@ -783,7 +886,7 @@ class GacConnectNativeClient(private val context: Context) {
 
     private fun saveSessionObj(obj: JSONObject) {
         synchronized(sessionStoreLock) {
-            sessionPrefs.edit().putString(KEY_SESSION_JSON, obj.toString()).commit()
+            sessionPrefs.edit().putString(KEY_SESSION_JSON, encryptForStorage(obj.toString())).commit()
         }
     }
 
@@ -805,7 +908,7 @@ class GacConnectNativeClient(private val context: Context) {
                     return cur
                 }
             }
-            sessionPrefs.edit().putString(KEY_SESSION_JSON, updated.toString()).commit()
+            sessionPrefs.edit().putString(KEY_SESSION_JSON, encryptForStorage(updated.toString())).commit()
             return updated
         }
     }
@@ -953,6 +1056,7 @@ class GacConnectNativeClient(private val context: Context) {
         } catch (e: GacRateLimitedException) {
             JSONObject().apply {
                 put("ok", false)
+                put("rateLimited", true)
                 put("retryAfterSec", e.retryAfterSec)
                 put("error", e.message)
             }
@@ -1057,7 +1161,7 @@ class GacConnectNativeClient(private val context: Context) {
             }
             verifyCodeTicket = vTicket
             sessionPrefs.edit()
-                .putString("pending_verify_ticket", vTicket)
+                .putString("pending_verify_ticket", encryptForStorage(vTicket))
                 .putString("pending_verify_region", cfg.code)
                 .putString("pending_verify_mobile", mobile)
                 .putLong("pending_verify_saved_ms", System.currentTimeMillis())
@@ -1070,6 +1174,7 @@ class GacConnectNativeClient(private val context: Context) {
         } catch (e: GacRateLimitedException) {
             JSONObject().apply {
                 put("ok", false)
+                put("rateLimited", true)
                 put("retryAfterSec", e.retryAfterSec)
                 put("error", e.message)
             }
@@ -1092,7 +1197,8 @@ class GacConnectNativeClient(private val context: Context) {
         return try {
             val savedTicketMs = sessionPrefs.getLong("pending_verify_saved_ms", 0L)
             val persistedTicket = if (System.currentTimeMillis() - savedTicketMs < 15 * 60 * 1000L) {
-                sessionPrefs.getString("pending_verify_ticket", null)?.takeIf { it.isNotBlank() }
+                val (decTicket, _) = decryptFromStorage(sessionPrefs.getString("pending_verify_ticket", null))
+                decTicket?.takeIf { it.isNotBlank() }
             } else null
             val ticket = verifyCodeTicket ?: persistedTicket
                 ?: return JSONObject().apply {
@@ -1197,6 +1303,7 @@ class GacConnectNativeClient(private val context: Context) {
         } catch (e: GacRateLimitedException) {
             JSONObject().apply {
                 put("ok", false)
+                put("rateLimited", true)
                 put("retryAfterSec", e.retryAfterSec)
                 put("error", e.message)
             }
@@ -1439,9 +1546,29 @@ class GacConnectNativeClient(private val context: Context) {
                 put("ok", true)
                 put("vehicles", arr)
             }
+        } catch (e: GacRateLimitedException) {
+            JSONObject().apply {
+                put("ok", false)
+                put("rateLimited", true)
+                put("retryAfterSec", e.retryAfterSec)
+                put("error", e.message)
+            }
+        } catch (e: GacAuthExpiredException) {
+            JSONObject().apply {
+                put("ok", false)
+                put("authExpired", true)
+                put("error", e.message ?: "Session หมดอายุ กรุณาล็อกอินใหม่")
+            }
+        } catch (e: GacAccountSessionEndedException) {
+            JSONObject().apply {
+                put("ok", false)
+                put("authExpired", true)
+                put("error", e.message ?: "Account session หมดอายุ")
+            }
         } catch (e: Exception) {
             JSONObject().apply {
                 put("ok", false)
+                put("transient", true)
                 put("error", e.message ?: "ไม่สามารถดึงรายชื่อรถได้")
             }
         }
@@ -2010,6 +2137,19 @@ class GacConnectNativeClient(private val context: Context) {
                 put("command", commandName)
                 put("code", codeStr)
                 put("message", "ส่งคำสั่ง $commandName ไปยังรถเรียบร้อยแล้ว")
+            }
+        } catch (e: GacAuthExpiredException) {
+            JSONObject().apply {
+                put("ok", false)
+                put("authExpired", true)
+                put("error", e.message ?: "Session หมดอายุ กรุณาล็อกอินใหม่")
+            }
+        } catch (e: GacRateLimitedException) {
+            JSONObject().apply {
+                put("ok", false)
+                put("rateLimited", true)
+                put("retryAfterSec", e.retryAfterSec)
+                put("error", e.message)
             }
         } catch (e: Exception) {
             Log.e(TAG, "sendCommand($commandName) failed", e)

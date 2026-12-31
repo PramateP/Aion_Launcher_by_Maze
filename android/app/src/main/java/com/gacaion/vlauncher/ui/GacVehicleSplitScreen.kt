@@ -95,11 +95,11 @@ fun GacVehicleSplitScreen(
                 ),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            // 1. Compact Split Top Bar (36.dp — no App Drawer, no Dock Toggle, no Media)
+            // 1. Compact Split Top Bar (42.dp — comfortable RHD controls)
             CockpitPanelSurface(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(36.dp),
+                    .height(42.dp),
                 isTopBar = true
             ) {
                 Row(
@@ -176,44 +176,44 @@ fun GacVehicleSplitScreen(
                     // Partner App Switcher
                     Row(
                         modifier = Modifier
-                            .height(28.dp)
+                            .height(34.dp)
                             .clip(RoundedCornerShape(99.dp))
                             .background(p.surfaceHigh)
                             .border(1.dp, p.outline, RoundedCornerShape(99.dp))
                             .clickable { controller.openDialog(ActiveDialog.SELF_SPLIT_PICKER) }
-                            .padding(horizontal = 9.dp),
+                            .padding(horizontal = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Icon(Icons.Rounded.Apps, contentDescription = "เปลี่ยนแอปคู่", tint = p.primary, modifier = Modifier.size(14.dp))
-                        Text("แอปคู่", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1, softWrap = false)
+                        Icon(Icons.Rounded.Apps, contentDescription = "เปลี่ยนแอปคู่", tint = p.primary, modifier = Modifier.size(15.dp))
+                        Text("แอปคู่", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1, softWrap = false)
                     }
 
                     // Swap Side Button
                     Box(
                         modifier = Modifier
-                            .size(28.dp)
+                            .size(34.dp)
                             .clip(CircleShape)
                             .background(p.surfaceHigh)
                             .border(1.dp, p.outline, CircleShape)
                             .clickable { controller.swapActiveSelfSplitSide(hostActivity) },
                         contentAlignment = Alignment.Center
                     ) {
-                        Icon(Icons.Rounded.SwapHoriz, contentDescription = "สลับฝั่ง", tint = p.textPrimary, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.SwapHoriz, contentDescription = "สลับฝั่ง", tint = p.textPrimary, modifier = Modifier.size(17.dp))
                     }
 
                     // Exit Split Mode Button
                     CockpitPrimaryButton(
-                        modifier = Modifier.height(28.dp),
+                        modifier = Modifier.height(34.dp),
                         onClick = { controller.exitSelfSplitMode() }
                     ) {
                         Row(
-                            modifier = Modifier.padding(horizontal = 9.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(3.dp)
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Icon(Icons.Rounded.Fullscreen, contentDescription = "ออก Split", tint = p.onPrimary, modifier = Modifier.size(15.dp))
-                            Text("ออก Split", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = p.onPrimary, maxLines = 1, softWrap = false)
+                            Text("ออก Split", fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = p.onPrimary, maxLines = 1, softWrap = false)
                         }
                     }
                 }
@@ -599,7 +599,11 @@ private fun SplitTpmsPod(
     alignEnd: Boolean
 ) {
     val isAlert = tire.psi < 31.0 || tire.psi > 42.0 || tire.tempC >= 60
-    val accent = if (isAlert) p.warning else p.primary
+    val accent = when {
+        isAlert -> p.warning
+        p.visualKind == CockpitVisualKind.AERO_GLASS && p.isDark -> Color(0xFF7EE8FF)
+        else -> p.primary
+    }
     val formatted = when (unit) {
         "BAR" -> String.format(Locale.US, "%.2f", tire.psi / 14.5038)
         "kPa" -> (tire.psi * 6.89476).roundToInt().toString()
@@ -737,55 +741,62 @@ private fun SplitTripCard(
                 softWrap = false
             )
         }
-        Column(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable { onOpenTariffSettings() },
-            verticalArrangement = Arrangement.spacedBy(0.dp)
+                .clickable { onOpenTariffSettings() }
         ) {
-            Text(
-                "🔋 ${String.format(Locale.US, "%.1f", trip.effectiveSocPctForCapacity(batteryCapacityKwh))}% • ⚡ ${String.format(Locale.US, "%.1f", trip.effectiveEnergyKwh)} kWh" +
-                    if (trip.distanceKm >= 0.1) " • ${String.format(Locale.US, "%.1f", trip.tripKmPerKwh)} กม./kWh" else "",
-                fontSize = 8.4.sp,
-                lineHeight = 10.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = p.primary,
-                style = SplitTabNum,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                "💰 ${String.format(Locale.US, "%.2f", costBaht)} ฿" +
-                    if (trip.distanceKm >= 0.1) " (${String.format(Locale.US, "%.2f", costPerKm)} ฿/กม.)" else " (${tariff.modeLabel})",
-                fontSize = 8.8.sp,
-                lineHeight = 10.5.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = p.success,
-                style = SplitTabNum,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            val lineSp = if (maxWidth < 165.dp) 8.0.sp else 8.6.sp
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(0.5.dp)
+            ) {
+                Text(
+                    "🔋 ${String.format(Locale.US, "%.1f", trip.effectiveSocPctForCapacity(batteryCapacityKwh))}% • ⚡ ${String.format(Locale.US, "%.1f", trip.effectiveEnergyKwh)} kWh" +
+                        if (trip.distanceKm >= 0.1) " • ${String.format(Locale.US, "%.1f", trip.tripKmPerKwh)} กม./kWh" else "",
+                    fontSize = lineSp,
+                    letterSpacing = (-0.1).sp,
+                    lineHeight = 10.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = p.primary,
+                    style = SplitTabNum,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                Text(
+                    "💰 ${String.format(Locale.US, "%.2f", costBaht)} ฿" +
+                        if (trip.distanceKm >= 0.1) " (${String.format(Locale.US, "%.2f", costPerKm)} ฿/กม.)" else " (${tariff.modeLabel})",
+                    fontSize = lineSp,
+                    letterSpacing = (-0.1).sp,
+                    lineHeight = 10.5.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = p.success,
+                    style = SplitTabNum,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Box(
                 modifier = Modifier
                     .weight(1f)
-                    .height(21.dp)
-                    .clip(RoundedCornerShape(6.dp))
+                    .height(30.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(p.surface)
-                    .border(1.dp, p.outline.copy(alpha = 0.55f), RoundedCornerShape(6.dp))
+                    .border(1.dp, p.outline.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
                     .clickable { onReset() },
                 contentAlignment = Alignment.Center
             ) {
-                Text("↺ เริ่มใหม่", fontSize = 9.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, maxLines = 1, softWrap = false)
+                Text("↺ เริ่มใหม่", fontSize = 10.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = p.textSecondary, maxLines = 1, softWrap = false)
             }
             CockpitPrimaryButton(
                 modifier = Modifier
                     .weight(1f)
-                    .height(21.dp),
+                    .height(30.dp),
                 onClick = { onSave() }
             ) {
-                Text("💾 บันทึก", fontSize = 9.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.Bold, color = p.onPrimary, maxLines = 1, softWrap = false)
+                Text("💾 บันทึก", fontSize = 10.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = p.onPrimary, maxLines = 1, softWrap = false)
             }
         }
         }

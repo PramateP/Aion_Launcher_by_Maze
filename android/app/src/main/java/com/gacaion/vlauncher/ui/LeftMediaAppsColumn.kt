@@ -497,7 +497,7 @@ private fun MediaProgressAndControls(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(width = 58.dp, height = 46.dp)
+                                .size(width = 58.dp, height = 48.dp)
                                 .clip(p.controlShape)
                                 .background(p.surfaceHigh)
                                 .border(1.dp, p.outline.copy(alpha = 0.85f), p.controlShape)
@@ -507,7 +507,7 @@ private fun MediaProgressAndControls(
                             Icon(Icons.Rounded.SkipPrevious, contentDescription = "ก่อนหน้า", tint = p.textPrimary, modifier = Modifier.size(26.dp))
                         }
                         CockpitPrimaryButton(
-                            modifier = Modifier.size(width = 90.dp, height = 50.dp),
+                            modifier = Modifier.size(width = 92.dp, height = 52.dp),
                             onClick = { onMediaAction("toggle") }
                         ) {
                             Icon(
@@ -519,7 +519,7 @@ private fun MediaProgressAndControls(
                         }
                         Box(
                             modifier = Modifier
-                                .size(width = 58.dp, height = 46.dp)
+                                .size(width = 58.dp, height = 48.dp)
                                 .clip(p.controlShape)
                                 .background(p.surfaceHigh)
                                 .border(1.dp, p.outline.copy(alpha = 0.85f), p.controlShape)
@@ -605,7 +605,7 @@ private fun ShuffleControlButton(
 
     Box(
         modifier = modifier
-            .size(width = if (compact) 44.dp else 48.dp, height = if (compact) 42.dp else 46.dp)
+            .size(width = if (compact) 44.dp else 52.dp, height = if (compact) 42.dp else 48.dp)
             .clip(p.controlShape)
             .background(bg)
             .border(borderWidth, borderColor, p.controlShape)
