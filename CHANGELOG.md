@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.18.5] - 2026-12-31
+
+### Added & Changed (Official Model Logos for All 8 Models, No `GAC` Prefix & `AION i60`)
+- **โลโก้ทางการแท้ครบทั้ง 8 รุ่น (`res/drawable-nodpi/`, `GacBrandLogos.kt`, `RightVehicleColumn.kt`):**
+  - นำเข้าโลโก้ทางการสีขาวโปร่งใสจาก `gacgroup.com/th-th` และ `aionthai.com` (รองรับ `ColorFilter.tint` ตามโหมดมืด/สว่างอัตโนมัติ): `logo_aion_v.png`, `logo_aion_i60.png`, `logo_aion_y_plus.webp`, `logo_aion_ut.png`, `logo_aion_es.webp`, `logo_hyptec_ht.png`, `logo_hyptec_brand.png` (คู่ข้อความ `SSR` สำหรับ `HYPTEC SSR`) และ `logo_m8_phev.png`
+  - ถอดคำนำหน้า/ตรา `(G) GAC` ออกจากทุกสไตล์ (`OFFICIAL_LOCKUP`, `BRAND_WORDMARK`, `MINIMAL_BADGE`) และลบไฟล์เดิม `res/drawable/gac_aion_v_602_luxury_logo.png` รวมถึงค่าคงที่ `GAC_AION_V_LOGO_ASPECT`
+- **เพิ่มรุ่น `AION i60` (`CockpitModels.kt`):** สเปกไทย (`MAX` / `602 MAX`, แบต `77.6 kWh`, 4 สีมาตรฐาน, จับคู่คำค้น `i60`)
+- **ปรับรุ่น MPV เป็น `M8 PHEV` (`CockpitModels.kt`, `GacBrandLogos.kt`):** ใช้ชื่อ/โลโก้ทางการ `M8 PHEV` (`Master` / `GX Lounge`, ตัดคำซ้ำ `PHEV` อัตโนมัติบนป้าย Trim, รองรับจับคู่ทั้ง `m8` และ `gn8`)
+
+---
+
 ## [2.18.4] - 2026-12-31
 
 ### Fixed (Smooth Concentric Cyber Neon Corners & 90° Arcs)

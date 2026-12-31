@@ -267,7 +267,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.18.4",
+    val currentVersion: String = "2.18.5",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
@@ -440,6 +440,13 @@ object GacVehicleCatalog {
         VehicleColorOption("ONYX_BLACK", "ดำ Onyx Black", 0xFF1E242B, "vehicles/aion-v-grey-34.webp", 0xFF334155)
     )
 
+    private val I60_COLORS = listOf(
+        VehicleColorOption("GLACIER_WHITE", "ขาว Glacier White", 0xFFF1F5F9, null, 0xFFE2E8F0),
+        VehicleColorOption("TITANIUM_GREY", "เทา Titanium Grey", 0xFF64748B, null, 0xFF64748B),
+        VehicleColorOption("AURORA_SILVER", "เงิน Aurora Silver", 0xFFC4CCD4, null, 0xFFE2E8F0),
+        VehicleColorOption("ONYX_BLACK", "ดำ Onyx Black", 0xFF1E242B, null, 0xFF334155)
+    )
+
     private val Y_PLUS_COLORS = listOf(
         VehicleColorOption("GLACIER_WHITE", "ขาว Glacier White", 0xFFF1F5F9, "vehicles/aion-y-plus-34.png"),
         VehicleColorOption("SPEED_SILVER", "เงิน Speed Silver", 0xFF94A3B8, "vehicles/aion-y-plus-34.png", 0xFFCBD5E1),
@@ -504,6 +511,28 @@ object GacVehicleCatalog {
                 hasChargePortControl = true
             ),
             apiKeywords = listOf("aion v", "v 602", "602 luxury", "500 premium", "ay5", "aionv")
+        ),
+        VehicleBrandProfile(
+            modelId = "AION_I60",
+            brandLine = GacBrandLine.AION,
+            displayName = "AION i60",
+            shortCode = "i60",
+            defaultTrimBadges = listOf("MAX", "602 MAX"),
+            batteryCapacityKwh = 77.6,
+            defaultAccentPalette = CockpitThemeSwatch.AERO_GLASS,
+            vehicleHeroAsset = null,
+            colorOptions = I60_COLORS,
+            supportedFeatures = SupportedVehicleFeatures(
+                hasRemoteLock = true,
+                hasClimateControl = true,
+                hasTailgateControl = true,
+                hasSmartFridge = false,
+                hasGullwingDoors = false,
+                hasSlidingDoors = false,
+                hasTpms = true,
+                hasChargePortControl = true
+            ),
+            apiKeywords = listOf("aion i60", "i60")
         ),
         VehicleBrandProfile(
             modelId = "AION_Y_PLUS",
@@ -618,9 +647,9 @@ object GacVehicleCatalog {
         VehicleBrandProfile(
             modelId = "GAC_M8",
             brandLine = GacBrandLine.GAC,
-            displayName = "GAC M8",
-            shortCode = "M8",
-            defaultTrimBadges = listOf("PHEV Master", "GX Lounge"),
+            displayName = "M8 PHEV",
+            shortCode = "M8 PHEV",
+            defaultTrimBadges = listOf("Master", "GX Lounge"),
             batteryCapacityKwh = 25.6,
             defaultAccentPalette = CockpitThemeSwatch.LUXURY_EXECUTIVE,
             vehicleHeroAsset = null,
@@ -635,7 +664,7 @@ object GacVehicleCatalog {
                 hasTpms = true,
                 hasChargePortControl = true
             ),
-            apiKeywords = listOf("gac m8", "trumpchi m8", "m8 phev", "m8")
+            apiKeywords = listOf("gac m8", "trumpchi m8", "m8 phev", "gn8", "m8")
         )
     )
 
@@ -654,7 +683,8 @@ object GacVehicleCatalog {
             val trim = if (norm.contains("gullwing")) "620 Gullwing" else "620 Luxury"
             return p to trim
         }
-        if (norm.contains("m8")) return byId("GAC_M8") to byId("GAC_M8").defaultTrimBadges.first()
+        if (norm.contains("i60")) return byId("AION_I60") to byId("AION_I60").defaultTrimBadges.first()
+        if (norm.contains("m8") || norm.contains("gn8")) return byId("GAC_M8") to byId("GAC_M8").defaultTrimBadges.first()
         if (norm.contains("y plus") || norm.contains("aion y") || norm == "ay2") {
             val p = byId("AION_Y_PLUS")
             val trim = when {

@@ -1,7 +1,7 @@
 {
-  "versionName": "2.18.4",
-  "versionCode": 40,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.18.4.apk",
+  "versionName": "2.18.5",
+  "versionCode": 41,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.18.5.apk",
   "publishedAt": "2026-12-31",
-  "releaseNotes": "- **Cyber Neon Smooth Concentric Corners:** แก้ไขเส้นขอบมุมและเส้นมุมโค้งใน `CockpitPanelSurface`, `CockpitSubCard` และ `CockpitPrimaryButton` ให้วาดก่อน `.clip(shape)` ด้วยระยะ `inset = strokePx / 2f` และรัศมีร่วมจุดศูนย์กลาง (`innerCr`), เปลี่ยนเส้นตรงมุมรูปตัว L ที่โดนตัดเฉียงเป็นส่วนโค้ง 90° (`drawArc`) ทั้ง 4 มุม และปรับความสว่างขอบให้สม่ำเสมอเท่ากันทั้ง 4 ด้าน"
+  "releaseNotes": "- **โลโก้ทางการครบทั้ง 8 รุ่น (ไม่มีคำนำหน้า GAC):** นำเข้าโลโก้ทางการแท้จาก gacgroup.com/th-th และ aionthai.com ปรับเป็นสีขาวโปร่งใสเปลี่ยนสีตามโหมดมืด/สว่างอัตโนมัติ (`AION V`, `AION i60`, `AION Y Plus`, `AION UT`, `AION ES`, `HYPTEC HT`, `HYPTEC SSR`, `M8 PHEV`)\n- **เพิ่มรุ่น AION i60:** รองรับสเปกไทย (`MAX` / `602 MAX`, แบต `77.6 kWh`, 4 สีมาตรฐาน)\n- **ปรับรุ่น MPV เป็น M8 PHEV:** ใช้ชื่อและโลโก้ทางการ `M8 PHEV` พร้อมป้าย Trim `Master` / `GX Lounge` (จับคู่คำค้นทั้ง `m8` และ `gn8`)"
 }

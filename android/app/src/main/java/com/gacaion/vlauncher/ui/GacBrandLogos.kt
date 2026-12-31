@@ -39,9 +39,8 @@ import com.gacaion.vlauncher.model.VehicleBrandProfile
 import com.gacaion.vlauncher.model.VehicleLogoStyle
 
 /**
- * Dynamic brand wordmark & emblem switcher for all 7 Thailand GAC models:
- * AION V, AION Y Plus, AION UT, AION ES, HYPTEC HT, HYPTEC SSR, GAC M8.
- * Reuses the high-res official PNG lockup when AION V + OFFICIAL_LOCKUP + 602 Luxury is active.
+ * Dynamic official model logo switcher for all 8 Thailand models (no `GAC` prefix):
+ * AION V, AION i60, AION Y Plus, AION UT, AION ES, HYPTEC HT, HYPTEC SSR, M8 PHEV.
  */
 @Composable
 fun GacDynamicModelLogo(
@@ -52,27 +51,63 @@ fun GacDynamicModelLogo(
     modifier: Modifier = Modifier
 ) {
     val p = LocalCockpitPalette.current
-    val resolvedTrim = trimBadge.trim().ifBlank { profile.defaultTrimBadges.firstOrNull().orEmpty() }
-    val useOfficialAionV602 =
-        profile.modelId == "AION_V" &&
-            logoStyle == VehicleLogoStyle.OFFICIAL_LOCKUP &&
-            resolvedTrim.equals("602 Luxury", ignoreCase = true)
-
-    if (useOfficialAionV602) {
-        Image(
-            painter = painterResource(R.drawable.gac_aion_v_602_luxury_logo),
-            contentDescription = "GAC AION V 602 Luxury",
-            contentScale = ContentScale.Fit,
-            colorFilter = ColorFilter.tint(p.textPrimary),
-            modifier = modifier
-                .height(if (compact) 15.dp else 23.dp)
-                .aspectRatio(GAC_AION_V_LOGO_ASPECT)
-        )
-        return
+    val rawTrim = trimBadge.trim().ifBlank { profile.defaultTrimBadges.firstOrNull().orEmpty() }
+    val resolvedTrim = if (profile.modelId == "GAC_M8") {
+        rawTrim.replace(Regex("^PHEV\\s+", RegexOption.IGNORE_CASE), "").trim()
+    } else {
+        rawTrim
     }
 
     val h = if (compact) 18.dp else 24.dp
-    val showEmblem = logoStyle != VehicleLogoStyle.MINIMAL_BADGE
+
+    if (logoStyle == VehicleLogoStyle.OFFICIAL_LOCKUP) {
+        val (logoRes, logoHeight) = when (profile.modelId) {
+            "AION_V" -> R.drawable.logo_aion_v to (if (compact) 15.dp else 20.dp)
+            "AION_I60" -> R.drawable.logo_aion_i60 to (if (compact) 14.dp else 19.dp)
+            "AION_Y_PLUS" -> R.drawable.logo_aion_y_plus to (if (compact) 14.dp else 19.dp)
+            "AION_UT" -> R.drawable.logo_aion_ut to (if (compact) 14.dp else 19.dp)
+            "AION_ES" -> R.drawable.logo_aion_es to (if (compact) 14.dp else 19.dp)
+            "HYPTEC_HT" -> R.drawable.logo_hyptec_ht to (if (compact) 13.dp else 17.dp)
+            "HYPTEC_SSR" -> R.drawable.logo_hyptec_brand to (if (compact) 14.dp else 19.dp)
+            "GAC_M8" -> R.drawable.logo_m8_phev to (if (compact) 14.dp else 18.dp)
+            else -> R.drawable.logo_aion_v to (if (compact) 15.dp else 20.dp)
+        }
+
+        Row(
+            modifier = modifier.height(h),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
+        ) {
+            Image(
+                painter = painterResource(logoRes),
+                contentDescription = profile.displayName,
+                contentScale = ContentScale.Fit,
+                colorFilter = ColorFilter.tint(p.textPrimary),
+                modifier = Modifier.height(logoHeight)
+            )
+            if (profile.modelId == "HYPTEC_SSR") {
+                Text(
+                    text = "SSR",
+                    fontSize = if (compact) 12.sp else 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.6.sp,
+                    color = p.textPrimary,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
+            if (resolvedTrim.isNotBlank()) {
+                TrimBadgeChip(
+                    resolvedTrim = resolvedTrim,
+                    logoStyle = logoStyle,
+                    compact = compact
+                )
+            }
+        }
+        return
+    }
+
+    val showEmblem = logoStyle != VehicleLogoStyle.MINIMAL_BADGE && profile.brandLine != GacBrandLine.GAC
 
     Row(
         modifier = modifier.height(h),
@@ -86,35 +121,28 @@ fun GacDynamicModelLogo(
                 accent = if (p.isPureMinimal) p.textPrimary else p.primary,
                 size = if (compact) 15.dp else 20.dp
             )
-            if (logoStyle == VehicleLogoStyle.OFFICIAL_LOCKUP) {
-                Box(
-                    modifier = Modifier
-                        .width(1.dp)
-                        .height(if (compact) 11.dp else 14.dp)
-                        .background(p.outline)
-                )
-            }
-        }
-
-        val brandPrefix = when (profile.brandLine) {
-            GacBrandLine.AION -> "AION"
-            GacBrandLine.HYPTEC -> "HYPTEC"
-            GacBrandLine.GAC -> "GAC"
         }
 
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(if (compact) 2.5.dp else 4.dp)
         ) {
-            Text(
-                text = brandPrefix,
-                fontSize = if (compact) 11.sp else 14.sp,
-                fontWeight = if (profile.brandLine == GacBrandLine.HYPTEC) FontWeight.SemiBold else FontWeight.Black,
-                letterSpacing = if (profile.brandLine == GacBrandLine.HYPTEC) 1.6.sp else 1.1.sp,
-                color = p.textPrimary,
-                maxLines = 1,
-                softWrap = false
-            )
+            if (profile.brandLine != GacBrandLine.GAC) {
+                val brandPrefix = when (profile.brandLine) {
+                    GacBrandLine.AION -> "AION"
+                    GacBrandLine.HYPTEC -> "HYPTEC"
+                    GacBrandLine.GAC -> ""
+                }
+                Text(
+                    text = brandPrefix,
+                    fontSize = if (compact) 11.sp else 14.sp,
+                    fontWeight = if (profile.brandLine == GacBrandLine.HYPTEC) FontWeight.SemiBold else FontWeight.Black,
+                    letterSpacing = if (profile.brandLine == GacBrandLine.HYPTEC) 1.6.sp else 1.1.sp,
+                    color = p.textPrimary,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
             Text(
                 text = profile.shortCode,
                 fontSize = if (compact) 13.sp else 17.sp,
@@ -128,51 +156,65 @@ fun GacDynamicModelLogo(
         }
 
         if (resolvedTrim.isNotBlank()) {
-            val trimParts = resolvedTrim.split(" ", limit = 2)
-            if (!compact && logoStyle == VehicleLogoStyle.OFFICIAL_LOCKUP && trimParts.size == 2 && trimParts[0].all { it.isDigit() }) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(0.dp),
-                    horizontalAlignment = Alignment.Start
-                ) {
-                    Text(
-                        text = trimParts[0],
-                        fontSize = 9.5.sp,
-                        lineHeight = 9.5.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = p.textPrimary,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                    Text(
-                        text = trimParts[1].uppercase(),
-                        fontSize = 6.8.sp,
-                        lineHeight = 7.2.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 0.8.sp,
-                        color = p.textSecondary,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            } else {
-                Text(
-                    text = resolvedTrim,
-                    fontSize = if (compact) 8.5.sp else 9.5.sp,
-                    lineHeight = if (compact) 10.sp else 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = p.textSecondary,
-                    maxLines = 1,
-                    softWrap = false,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(p.surfaceHigh)
-                        .border(0.8.dp, p.outline, RoundedCornerShape(5.dp))
-                        .padding(horizontal = if (compact) 4.dp else 5.dp, vertical = 1.dp)
-                )
-            }
+            TrimBadgeChip(
+                resolvedTrim = resolvedTrim,
+                logoStyle = logoStyle,
+                compact = compact
+            )
         }
+    }
+}
+
+@Composable
+private fun TrimBadgeChip(
+    resolvedTrim: String,
+    logoStyle: VehicleLogoStyle,
+    compact: Boolean
+) {
+    val p = LocalCockpitPalette.current
+    val trimParts = resolvedTrim.split(" ", limit = 2)
+    if (!compact && logoStyle == VehicleLogoStyle.OFFICIAL_LOCKUP && trimParts.size == 2 && trimParts[0].all { it.isDigit() }) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(0.dp),
+            horizontalAlignment = Alignment.Start
+        ) {
+            Text(
+                text = trimParts[0],
+                fontSize = 9.5.sp,
+                lineHeight = 9.5.sp,
+                fontWeight = FontWeight.ExtraBold,
+                color = p.textPrimary,
+                style = TextStyle(fontFeatureSettings = "tnum"),
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = trimParts[1].uppercase(),
+                fontSize = 6.8.sp,
+                lineHeight = 7.2.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp,
+                color = p.textSecondary,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    } else {
+        Text(
+            text = resolvedTrim,
+            fontSize = if (compact) 8.5.sp else 9.5.sp,
+            lineHeight = if (compact) 10.sp else 11.sp,
+            fontWeight = FontWeight.Bold,
+            color = p.textSecondary,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .clip(RoundedCornerShape(5.dp))
+                .background(p.surfaceHigh)
+                .border(0.8.dp, p.outline, RoundedCornerShape(5.dp))
+                .padding(horizontal = if (compact) 4.dp else 5.dp, vertical = 1.dp)
+        )
     }
 }
 

@@ -60,9 +60,6 @@ import kotlin.math.sin
 
 private val TabularNum = TextStyle(fontFeatureSettings = "tnum")
 
-// Official transparent horizontal lockup: [ (G) GAC | AION V 602 LUXURY ] (1520 x 173 px)
-internal const val GAC_AION_V_LOGO_ASPECT = 1520f / 173f
-
 /**
  * Symmetrical Zero-Scroll EV Vehicle Dashboard (62% width on 14.6-inch RHD landscape cockpit).
  * - Header height (36.dp), padding (14.dp × 12.dp), and gap (10.dp) match LeftMediaAppsColumn exactly.
