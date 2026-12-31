@@ -267,7 +267,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.18.3",
+    val currentVersion: String = "2.18.4",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",

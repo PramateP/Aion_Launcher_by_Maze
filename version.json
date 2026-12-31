@@ -1,7 +1,7 @@
 {
-  "versionName": "2.18.3",
-  "versionCode": 39,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.18.3.apk",
+  "versionName": "2.18.4",
+  "versionCode": 40,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.18.4.apk",
   "publishedAt": "2026-12-31",
-  "releaseNotes": "- **UI Readability & RHD Ergonomics:** ปรับคอนทราสต์ ลำดับสายตา และพื้นที่สัมผัสบนจอแนวนอน 14.6 นิ้ว ทั้งโหมดมืด/สว่าง, Aero Glass HUD, Cyber Neon, มาตรวัด 7-Segment, TPMS 4 ล้อ, แถบแบตเตอรี่ และ Trip A/B (ทั้งโหมดเต็มจอและ Split-Screen)\n- **GAC Cloud Sync & Token Security:** เข้ารหัส Token และ Verify Ticket ด้วย Android Keystore AES-256-GCM (รองรับ migrate อัตโนมัติ + ยกเว้นจาก Auto Backup), เพิ่ม Single-flight guard, Offline short-circuit, เคารพ HTTP 429 Retry-After และ Exponential Backoff (30–300 วิ)\n- **AI Box Multi-Window & Accessibility Fallbacks:** เพิ่มการป้องกัน overlay/split-dock/WindowMetrics บนเฟิร์มแวร์ที่จำกัดสิทธิ์ พร้อม fallback การเปิดหน้าต่างและยกเลิกคิวคำสั่งที่ค้างได้อย่างปลอดภัย\n- **Build & Native-Only Scope:** ปรับ Build_APK.bat อ่านเวอร์ชันอัตโนมัติ, เพิ่มตรวจสอบเวอร์ชันใน GitHub Actions และปรับ README/tools มุ่งเน้น Native Android (`android/`) เท่านั้น"
+  "releaseNotes": "- **Cyber Neon Smooth Concentric Corners:** แก้ไขเส้นขอบมุมและเส้นมุมโค้งใน `CockpitPanelSurface`, `CockpitSubCard` และ `CockpitPrimaryButton` ให้วาดก่อน `.clip(shape)` ด้วยระยะ `inset = strokePx / 2f` และรัศมีร่วมจุดศูนย์กลาง (`innerCr`), เปลี่ยนเส้นตรงมุมรูปตัว L ที่โดนตัดเฉียงเป็นส่วนโค้ง 90° (`drawArc`) ทั้ง 4 มุม และปรับความสว่างขอบให้สม่ำเสมอเท่ากันทั้ง 4 ด้าน"
 }

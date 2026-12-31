@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.18.4] - 2026-12-31
+
+### Fixed (Smooth Concentric Cyber Neon Corners & 90° Arcs)
+- **`CockpitTheme.kt` (`CockpitPanelSurface`, `CockpitSubCard`, `CockpitPrimaryButton`):**
+  - ย้าย `.drawWithContent` ขึ้นไปก่อน `.clip(shape)` เพื่อให้เนื้อหาและพื้นหลังถูกตัดตามมุมโค้ง ขณะที่เส้นนีออนด้านนอกคมชัดไม่โดนตัดครึ่ง (ใน `CockpitPrimaryButton` คง `.clickable` ไว้หลัง `.clip`)
+  - คำนวณ `inset = strokePx / 2f` และ `innerCr = (crPx - inset).coerceAtLeast(1f)` ให้เส้นฟุ้ง `BlurMaskFilter`, เส้นนีออนหลัก และเส้นแกนขาวร่วมจุดศูนย์กลางเดียวกัน
+  - เปลี่ยนเส้นตรงมุมรูปตัว L ที่ถูกตัดเฉียงใน `CockpitPanelSurface` เป็นส่วนโค้ง 90° (`drawArc`, `#70FAFF`, `StrokeCap.Round`) ทั้ง 4 มุม และปรับท่อไฟหลักให้สม่ำเสมอเท่ากันทุกด้าน
+
+---
+
 ## [2.18.3] - 2026-12-31
 
 ### Changed & Hardened (UI Readability, GAC Sync/Keystore Security, AI Box Fallbacks & Native-Only Scope)

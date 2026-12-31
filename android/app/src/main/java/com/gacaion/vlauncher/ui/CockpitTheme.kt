@@ -700,6 +700,9 @@ fun CockpitPanelSurface(
                 modifier = modifier
                     .drawBehind {
                         val crPx = cr.toPx()
+                        val strokePx = 1.9.dp.toPx()
+                        val inset = strokePx / 2f
+                        val innerCr = (crPx - inset).coerceAtLeast(1f)
                         val blurPx = (if (isTopBar) 9.dp else 14.dp).toPx().coerceAtLeast(1f)
                         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                             style = Paint.Style.STROKE
@@ -708,7 +711,78 @@ fun CockpitPanelSurface(
                             maskFilter = BlurMaskFilter(blurPx, BlurMaskFilter.Blur.NORMAL)
                         }
                         drawContext.canvas.nativeCanvas.drawRoundRect(
-                            1f, 1f, size.width - 1f, size.height - 1f, crPx, crPx, paint
+                            inset, inset, size.width - inset, size.height - inset, innerCr, innerCr, paint
+                        )
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        val crPx = cr.toPx()
+                        val strokePx = 1.9.dp.toPx()
+                        val inset = strokePx / 2f
+                        val innerCr = (crPx - inset).coerceAtLeast(1f)
+                        val rectSize = Size(
+                            (size.width - strokePx).coerceAtLeast(1f),
+                            (size.height - strokePx).coerceAtLeast(1f)
+                        )
+                        // Uniform pure-cyan neon tube (no diagonal brightness mismatch)
+                        drawRoundRect(
+                            color = glowColor,
+                            topLeft = Offset(inset, inset),
+                            size = rectSize,
+                            cornerRadius = CornerRadius(innerCr, innerCr),
+                            style = Stroke(width = strokePx)
+                        )
+                        // Crisp incandescent core centered along the same concentric path
+                        drawRoundRect(
+                            color = Color(0xC8FFFFFF),
+                            topLeft = Offset(inset, inset),
+                            size = rectSize,
+                            cornerRadius = CornerRadius(innerCr, innerCr),
+                            style = Stroke(width = 0.65.dp.toPx())
+                        )
+                        // 4 identical concentric 90° corner highlight arcs hugging innerCr
+                        val diam = innerCr * 2f
+                        val arcStyle = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round)
+                        val arcSize = Size(diam, diam)
+                        // Top-left
+                        drawArc(
+                            color = cornerAccent,
+                            startAngle = 180f,
+                            sweepAngle = 90f,
+                            useCenter = false,
+                            topLeft = Offset(inset, inset),
+                            size = arcSize,
+                            style = arcStyle
+                        )
+                        // Top-right
+                        drawArc(
+                            color = cornerAccent,
+                            startAngle = 270f,
+                            sweepAngle = 90f,
+                            useCenter = false,
+                            topLeft = Offset(size.width - inset - diam, inset),
+                            size = arcSize,
+                            style = arcStyle
+                        )
+                        // Bottom-right
+                        drawArc(
+                            color = cornerAccent,
+                            startAngle = 0f,
+                            sweepAngle = 90f,
+                            useCenter = false,
+                            topLeft = Offset(size.width - inset - diam, size.height - inset - diam),
+                            size = arcSize,
+                            style = arcStyle
+                        )
+                        // Bottom-left
+                        drawArc(
+                            color = cornerAccent,
+                            startAngle = 90f,
+                            sweepAngle = 90f,
+                            useCenter = false,
+                            topLeft = Offset(inset, size.height - inset - diam),
+                            size = arcSize,
+                            style = arcStyle
                         )
                     }
                     .clip(shape)
@@ -720,46 +794,7 @@ fun CockpitPanelSurface(
                                 Color(0xDC051322)
                             )
                         )
-                    )
-                    .drawWithContent {
-                        drawContent()
-                        val crPx = cr.toPx()
-                        val tubeBrush = Brush.linearGradient(
-                            listOf(glowColor, Color(0xFF80FCFF), Color(0xFF00B8E6), glowColor)
-                        )
-                        // Outer colored neon tube
-                        drawRoundRect(
-                            brush = tubeBrush,
-                            topLeft = Offset(1f, 1f),
-                            size = Size((size.width - 2f).coerceAtLeast(1f), (size.height - 2f).coerceAtLeast(1f)),
-                            cornerRadius = CornerRadius(crPx, crPx),
-                            style = Stroke(width = 2.dp.toPx())
-                        )
-                        // White-hot incandescent filament core
-                        drawRoundRect(
-                            color = Color(0xCCFFFFFF),
-                            topLeft = Offset(1f, 1f),
-                            size = Size((size.width - 2f).coerceAtLeast(1f), (size.height - 2f).coerceAtLeast(1f)),
-                            cornerRadius = CornerRadius(crPx, crPx),
-                            style = Stroke(width = 0.7.dp.toPx())
-                        )
-                        // Glowing L-shaped corner brackets (pure electric cyan)
-                        val arm = (if (isTopBar) 9.dp else 15.dp).toPx()
-                        val bw = 2.8.dp.toPx()
-                        val inset = 2f
-                        // Top-left
-                        drawLine(glowColor, Offset(inset, inset + arm * 0.45f), Offset(inset, inset + arm), bw, StrokeCap.Round)
-                        drawLine(glowColor, Offset(inset + arm * 0.45f, inset), Offset(inset + arm, inset), bw, StrokeCap.Round)
-                        // Top-right
-                        drawLine(cornerAccent, Offset(size.width - inset - arm, inset), Offset(size.width - inset - arm * 0.45f, inset), bw, StrokeCap.Round)
-                        drawLine(cornerAccent, Offset(size.width - inset, inset + arm * 0.45f), Offset(size.width - inset, inset + arm), bw, StrokeCap.Round)
-                        // Bottom-left
-                        drawLine(cornerAccent, Offset(inset, size.height - inset - arm), Offset(inset, size.height - inset - arm * 0.45f), bw, StrokeCap.Round)
-                        drawLine(cornerAccent, Offset(inset + arm * 0.45f, size.height - inset), Offset(inset + arm, size.height - inset), bw, StrokeCap.Round)
-                        // Bottom-right
-                        drawLine(glowColor, Offset(size.width - inset - arm, size.height - inset), Offset(size.width - inset - arm * 0.45f, size.height - inset), bw, StrokeCap.Round)
-                        drawLine(glowColor, Offset(size.width - inset, size.height - inset - arm), Offset(size.width - inset, size.height - inset - arm * 0.45f), bw, StrokeCap.Round)
-                    },
+                    ),
                 content = content
             )
         }
@@ -912,6 +947,9 @@ fun CockpitSubCard(
                 modifier = modifier
                     .drawBehind {
                         val crPx = cr.toPx()
+                        val strokePx = (if (isHeroOrAlert) 1.5.dp else 1.2.dp).toPx()
+                        val inset = strokePx / 2f
+                        val innerCr = (crPx - inset).coerceAtLeast(1f)
                         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                             style = Paint.Style.STROKE
                             strokeWidth = (if (isHeroOrAlert) 3.dp else 2.2.dp).toPx()
@@ -919,29 +957,36 @@ fun CockpitSubCard(
                             maskFilter = BlurMaskFilter((if (isHeroOrAlert) 8.dp else 6.dp).toPx().coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
                         }
                         drawContext.canvas.nativeCanvas.drawRoundRect(
-                            1f, 1f, size.width - 1f, size.height - 1f, crPx, crPx, paint
+                            inset, inset, size.width - inset, size.height - inset, innerCr, innerCr, paint
                         )
                     }
-                    .clip(shape)
-                    .background(if (translucentOverlay) baseBg.copy(alpha = baseBg.alpha * 0.82f) else baseBg)
                     .drawWithContent {
                         drawContent()
                         val crPx = cr.toPx()
+                        val strokePx = (if (isHeroOrAlert) 1.5.dp else 1.2.dp).toPx()
+                        val inset = strokePx / 2f
+                        val innerCr = (crPx - inset).coerceAtLeast(1f)
+                        val rectSize = Size(
+                            (size.width - strokePx).coerceAtLeast(1f),
+                            (size.height - strokePx).coerceAtLeast(1f)
+                        )
                         drawRoundRect(
                             color = rim,
-                            topLeft = Offset(0.8f, 0.8f),
-                            size = Size((size.width - 1.6f).coerceAtLeast(1f), (size.height - 1.6f).coerceAtLeast(1f)),
-                            cornerRadius = CornerRadius(crPx, crPx),
-                            style = Stroke(width = (if (isHeroOrAlert) 1.45.dp else 1.15.dp).toPx())
+                            topLeft = Offset(inset, inset),
+                            size = rectSize,
+                            cornerRadius = CornerRadius(innerCr, innerCr),
+                            style = Stroke(width = strokePx)
                         )
                         drawRoundRect(
                             color = if (isHeroOrAlert) Color(0xAAFFFFFF) else Color(0x55FFFFFF),
-                            topLeft = Offset(0.8f, 0.8f),
-                            size = Size((size.width - 1.6f).coerceAtLeast(1f), (size.height - 1.6f).coerceAtLeast(1f)),
-                            cornerRadius = CornerRadius(crPx, crPx),
+                            topLeft = Offset(inset, inset),
+                            size = rectSize,
+                            cornerRadius = CornerRadius(innerCr, innerCr),
                             style = Stroke(width = 0.45.dp.toPx())
                         )
-                    },
+                    }
+                    .clip(shape)
+                    .background(if (translucentOverlay) baseBg.copy(alpha = baseBg.alpha * 0.82f) else baseBg),
                 content = content
             )
         }
@@ -1040,6 +1085,9 @@ fun CockpitPrimaryButton(
                 modifier = modifier
                     .drawBehind {
                         val crPx = cr.toPx()
+                        val strokePx = 1.9.dp.toPx()
+                        val inset = strokePx / 2f
+                        val innerCr = (crPx - inset).coerceAtLeast(1f)
                         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                             style = Paint.Style.STROKE
                             strokeWidth = 4.dp.toPx()
@@ -1047,30 +1095,37 @@ fun CockpitPrimaryButton(
                             maskFilter = BlurMaskFilter(11.dp.toPx().coerceAtLeast(1f), BlurMaskFilter.Blur.NORMAL)
                         }
                         drawContext.canvas.nativeCanvas.drawRoundRect(
-                            1f, 1f, size.width - 1f, size.height - 1f, crPx, crPx, paint
+                            inset, inset, size.width - inset, size.height - inset, innerCr, innerCr, paint
+                        )
+                    }
+                    .drawWithContent {
+                        drawContent()
+                        val crPx = cr.toPx()
+                        val strokePx = 1.9.dp.toPx()
+                        val inset = strokePx / 2f
+                        val innerCr = (crPx - inset).coerceAtLeast(1f)
+                        val rectSize = Size(
+                            (size.width - strokePx).coerceAtLeast(1f),
+                            (size.height - strokePx).coerceAtLeast(1f)
+                        )
+                        drawRoundRect(
+                            color = p.primary,
+                            topLeft = Offset(inset, inset),
+                            size = rectSize,
+                            cornerRadius = CornerRadius(innerCr, innerCr),
+                            style = Stroke(width = strokePx)
+                        )
+                        drawRoundRect(
+                            color = Color(0xE0FFFFFF),
+                            topLeft = Offset(inset, inset),
+                            size = rectSize,
+                            cornerRadius = CornerRadius(innerCr, innerCr),
+                            style = Stroke(width = 0.7.dp.toPx())
                         )
                     }
                     .clip(shape)
                     .background(Color(0xFF051C2B))
-                    .clickable { onClick() }
-                    .drawWithContent {
-                        drawContent()
-                        val crPx = cr.toPx()
-                        drawRoundRect(
-                            color = p.primary,
-                            topLeft = Offset(1f, 1f),
-                            size = Size((size.width - 2f).coerceAtLeast(1f), (size.height - 2f).coerceAtLeast(1f)),
-                            cornerRadius = CornerRadius(crPx, crPx),
-                            style = Stroke(width = 1.9.dp.toPx())
-                        )
-                        drawRoundRect(
-                            color = Color(0xE0FFFFFF),
-                            topLeft = Offset(1f, 1f),
-                            size = Size((size.width - 2f).coerceAtLeast(1f), (size.height - 2f).coerceAtLeast(1f)),
-                            cornerRadius = CornerRadius(crPx, crPx),
-                            style = Stroke(width = 0.7.dp.toPx())
-                        )
-                    },
+                    .clickable { onClick() },
                 contentAlignment = contentAlignment,
                 content = content
             )
