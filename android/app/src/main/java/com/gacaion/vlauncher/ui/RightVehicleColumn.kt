@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -36,11 +37,14 @@ import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.gacaion.vlauncher.R
 import com.gacaion.vlauncher.model.ElectricityTariffState
 import com.gacaion.vlauncher.model.GacVehicleCatalog
 import com.gacaion.vlauncher.model.GpsDriveState
@@ -404,12 +408,14 @@ private fun ChassisTpmsBlueprintCard(
         modifier = modifier,
         lowSurface = true
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            VehicleThemeStageBackdrop(p = p)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -433,7 +439,7 @@ private fun ChassisTpmsBlueprintCard(
                     softWrap = false,
                     modifier = Modifier
                         .clip(RoundedCornerShape(99.dp))
-                        .background(p.surfaceHigh)
+                        .background(p.surfaceHigh.copy(alpha = 0.86f))
                         .clickable { onCycleTpmsUnit() }
                         .padding(horizontal = 9.dp, vertical = 4.dp)
                 )
@@ -467,7 +473,6 @@ private fun ChassisTpmsBlueprintCard(
                     .fillMaxHeight(),
                 contentAlignment = Alignment.Center
             ) {
-                BlueprintAmbientAura(isCharging = vehicle.isCharging, p = p)
                 Box(
                     modifier = Modifier
                         .fillMaxHeight(0.95f)
@@ -510,6 +515,7 @@ private fun ChassisTpmsBlueprintCard(
             compact = false,
             p = p
         )
+            }
         }
     }
 }
@@ -593,7 +599,7 @@ internal fun BatteryDetailsFooterBar(
         modifier = modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(if (compact) 9.dp else 12.dp))
-            .background(p.surfaceHigh)
+            .background(p.surfaceHigh.copy(alpha = 0.84f))
             .border(1.dp, p.outline.copy(alpha = 0.6f), RoundedCornerShape(if (compact) 9.dp else 12.dp))
             .padding(
                 horizontal = if (compact) 8.dp else 9.dp,
@@ -668,106 +674,49 @@ internal fun BatteryDetailsFooterBar(
 }
 
 @Composable
-internal fun BlueprintAmbientAura(
-    isCharging: Boolean,
+internal fun VehicleThemeStageBackdrop(
     p: CockpitPalette,
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier.fillMaxSize()) {
-        val w = size.width
-        val h = size.height
-        when (p.visualKind) {
-            CockpitVisualKind.CYBER_NEON -> {
-                val coreColor = if (isCharging) p.success else p.primary
-                // Underbody Neon Kit glow (wide magenta rear/side aura + intense electric cyan core)
-                drawOval(
-                    brush = Brush.radialGradient(
-                        colors = listOf(p.accentSecondary.copy(alpha = 0.34f), p.accentSecondary.copy(alpha = 0.12f), Color.Transparent),
-                        center = Offset(w * 0.5f, h * 0.58f),
-                        radius = maxOf(w, h) * 0.58f
-                    ),
-                    topLeft = Offset(-w * 0.22f, h * 0.06f),
-                    size = Size(w * 1.44f, h * 0.94f)
-                )
-                drawOval(
-                    brush = Brush.radialGradient(
-                        colors = listOf(coreColor.copy(alpha = 0.46f), coreColor.copy(alpha = 0.16f), Color.Transparent),
-                        center = Offset(w * 0.5f, h * 0.46f),
-                        radius = maxOf(w, h) * 0.48f
-                    ),
-                    topLeft = Offset(-w * 0.12f, h * 0.02f),
-                    size = Size(w * 1.24f, h * 0.90f)
-                )
-                // Ground neon under-car side skirt light bars
-                val barBlur = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
-                    style = android.graphics.Paint.Style.STROKE
-                    strokeWidth = 9f
-                    color = coreColor.copy(alpha = 0.72f).toArgb()
-                    maskFilter = android.graphics.BlurMaskFilter(16f, android.graphics.BlurMaskFilter.Blur.NORMAL)
-                }
-                drawContext.canvas.nativeCanvas.drawLine(w * 0.24f, h * 0.28f, w * 0.24f, h * 0.74f, barBlur)
-                drawContext.canvas.nativeCanvas.drawLine(w * 0.76f, h * 0.28f, w * 0.76f, h * 0.74f, barBlur)
-                barBlur.color = p.accentSecondary.copy(alpha = 0.65f).toArgb()
-                drawContext.canvas.nativeCanvas.drawLine(w * 0.28f, h * 0.84f, w * 0.72f, h * 0.84f, barBlur)
-            }
-            CockpitVisualKind.SPORT_TRACK -> {
-                // Tactical radar reticle circle + 4 crosshair ticks
-                val cx = w * 0.5f
-                val cy = h * 0.50f
-                val r = minOf(w, h) * 0.44f
-                drawCircle(p.primary.copy(alpha = 0.18f), radius = r, center = Offset(cx, cy), style = Stroke(width = 2f))
-                drawCircle(p.outline.copy(alpha = 0.38f), radius = r * 0.78f, center = Offset(cx, cy), style = Stroke(width = 1.4f))
-                drawLine(p.primary.copy(alpha = 0.45f), Offset(cx - r * 1.08f, cy), Offset(cx - r * 0.84f, cy), strokeWidth = 2f)
-                drawLine(p.primary.copy(alpha = 0.45f), Offset(cx + r * 0.84f, cy), Offset(cx + r * 1.08f, cy), strokeWidth = 2f)
-                drawLine(p.primary.copy(alpha = 0.45f), Offset(cx, cy - r * 1.08f), Offset(cx, cy - r * 0.86f), strokeWidth = 2f)
-                drawLine(p.primary.copy(alpha = 0.45f), Offset(cx, cy + r * 0.86f), Offset(cx, cy + r * 1.08f), strokeWidth = 2f)
-            }
-            CockpitVisualKind.LUXURY_EXECUTIVE -> {
-                drawOval(
-                    brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFFD4AF37).copy(alpha = 0.28f), Color(0xFF785A12).copy(alpha = 0.08f), Color.Transparent),
-                        center = Offset(w * 0.5f, h * 0.50f),
-                        radius = maxOf(w, h) * 0.52f
-                    ),
-                    topLeft = Offset(-w * 0.12f, h * 0.02f),
-                    size = Size(w * 1.24f, h * 0.96f)
-                )
-            }
-            CockpitVisualKind.AERO_GLASS -> {
-                val auraA = if (p.isDark) 0.32f else 0.22f
-                drawOval(
-                    brush = Brush.radialGradient(
-                        colors = listOf(p.accentSecondary.copy(alpha = auraA * 0.85f), Color.Transparent),
-                        center = Offset(w * 0.52f, h * 0.56f),
-                        radius = maxOf(w, h) * 0.54f
-                    ),
-                    topLeft = Offset(-w * 0.16f, h * 0.06f),
-                    size = Size(w * 1.32f, h * 0.90f)
-                )
-                drawOval(
-                    brush = Brush.radialGradient(
-                        colors = listOf((if (isCharging) p.success else p.primary).copy(alpha = auraA), Color.Transparent),
-                        center = Offset(w * 0.48f, h * 0.45f),
-                        radius = maxOf(w, h) * 0.45f
-                    ),
-                    topLeft = Offset(-w * 0.08f, h * 0.02f),
-                    size = Size(w * 1.16f, h * 0.88f)
-                )
-            }
-            CockpitVisualKind.M3_MINIMAL -> {
-                val auraColor = if (isCharging) p.success else p.textPrimary
-                val alphaPeak = if (isCharging) 0.12f else if (p.isDark) 0.06f else 0.04f
-                drawOval(
-                    brush = Brush.radialGradient(
-                        colors = listOf(auraColor.copy(alpha = alphaPeak), Color.Transparent),
-                        center = Offset(w * 0.5f, h * 0.5f),
-                        radius = maxOf(w, h) * 0.50f
-                    ),
-                    topLeft = Offset(-w * 0.10f, h * 0.02f),
-                    size = Size(w * 1.20f, h * 0.96f)
-                )
-            }
-        }
+    val bgRes = when (p.visualKind) {
+        CockpitVisualKind.CYBER_NEON -> R.drawable.bg_vehicle_cyber_neon
+        CockpitVisualKind.SPORT_TRACK -> R.drawable.bg_vehicle_sport_carbon
+        CockpitVisualKind.LUXURY_EXECUTIVE -> R.drawable.bg_vehicle_luxury_gold
+        CockpitVisualKind.AERO_GLASS -> R.drawable.bg_vehicle_aero_glass
+        CockpitVisualKind.M3_MINIMAL -> if (p.isDark) R.drawable.bg_vehicle_m3_dark else R.drawable.bg_vehicle_m3_light
+    }
+    val scrim = if (p.isDark) {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xB8040810),
+                Color(0x42040810),
+                Color(0x52040810),
+                Color(0xBD040810)
+            )
+        )
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xCCFFFFFF),
+                Color(0x55FFFFFF),
+                Color(0x66FFFFFF),
+                Color(0xD8FFFFFF)
+            )
+        )
+    }
+    Box(modifier = modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(id = bgRes),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = if (p.isPureMinimal) 0.62f else 0.78f,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(scrim)
+        )
     }
 }
 
@@ -789,7 +738,8 @@ private fun TpmsWheelPod(
 
     CockpitSubCard(
         modifier = Modifier.fillMaxWidth(),
-        alert = isAlert
+        alert = isAlert,
+        translucentOverlay = true
     ) {
         Column(
             modifier = Modifier
@@ -1217,7 +1167,6 @@ internal fun DigitalSpeedometerGauge(
     val displaySpeed = animatedSpeed.roundToInt().coerceIn(0, 999)
     val activeColor = when {
         displaySpeed >= 150 -> p.error
-        p.visualKind == CockpitVisualKind.CYBER_NEON && displaySpeed >= 105 -> p.accentSecondary
         p.visualKind == CockpitVisualKind.CYBER_NEON -> p.primary
         p.visualKind == CockpitVisualKind.SPORT_TRACK && displaySpeed >= 120 -> p.accentSecondary
         p.visualKind == CockpitVisualKind.SPORT_TRACK -> p.textPrimary
@@ -1322,7 +1271,7 @@ internal fun DigitalSpeedometerGauge(
             textSize = (dh * 0.135f).coerceIn(13f, 22f)
             typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
             letterSpacing = 0.08f
-            color = (if (p.isNeon) p.accentSecondary else p.textMuted).toArgb()
+            color = (if (p.isNeon) p.primary else p.textMuted).toArgb()
         }
         drawContext.canvas.nativeCanvas.drawText(modeLabelText, unitX, digitTopY + dh * 0.22f, tagPaint)
 
@@ -1371,7 +1320,7 @@ internal fun DigitalSpeedometerGauge(
                 }
                 isLit && p.visualKind == CockpitVisualKind.CYBER_NEON -> when {
                     segSpeed > 150f -> p.error
-                    segSpeed > 96f -> p.accentSecondary
+                    segSpeed > 105f -> Color(0xFF78FCFF)
                     else -> p.primary
                 }
                 isLit && p.visualKind == CockpitVisualKind.LUXURY_EXECUTIVE -> when {
@@ -1647,138 +1596,159 @@ private fun TripCompactCard(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 7.dp)
+                .padding(horizontal = 7.dp, vertical = 6.dp)
         ) {
         val isCompactH = maxHeight < 146.dp
         Column(
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.SpaceBetween
         ) {
-            // Row 1: Trip Title + Tariff Rate Chip + Efficiency Badge + History Chip (Trip B)
+            // Row 1: Trip Title + History Pill (Trip B) | Tariff Rate Chip
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(label, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, maxLines = 1, softWrap = false)
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(
-                        tariff.shortChipLabel,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = p.primary,
-                        style = TabularNum,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(p.surface)
-                            .border(1.dp, p.primary.copy(alpha = 0.45f), RoundedCornerShape(7.dp))
-                            .clickable { onOpenTariffSettings() }
-                            .padding(horizontal = 5.dp, vertical = 2.dp)
-                    )
-                    Text(
-                        effText,
-                        fontSize = 9.5.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = effColor,
-                        maxLines = 1,
-                        softWrap = false,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(effBg)
-                            .padding(horizontal = 5.dp, vertical = 2.dp)
-                    )
+                    Text(label, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, maxLines = 1, softWrap = false)
                     if (historyCount != null && onOpenHistory != null) {
                         Text(
-                            "🕘($historyCount)",
-                            fontSize = 9.5.sp,
+                            "🕘$historyCount",
+                            fontSize = 8.8.sp,
                             fontWeight = FontWeight.Bold,
                             color = p.primary,
                             style = TabularNum,
                             maxLines = 1,
                             softWrap = false,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(7.dp))
+                                .clip(RoundedCornerShape(6.dp))
                                 .background(p.surface)
                                 .clickable { onOpenHistory() }
-                                .padding(horizontal = 5.dp, vertical = 2.dp)
+                                .padding(horizontal = 4.dp, vertical = 1.5.dp)
                         )
                     }
                 }
-            }
-
-            // Row 2: Distance + Duration & Max Speed
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Bottom
-            ) {
-                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        String.format(Locale.US, "%.1f", trip.distanceKm),
-                        fontSize = if (isCompactH) 20.sp else 23.5.sp,
-                        lineHeight = if (isCompactH) 21.sp else 25.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = p.textPrimary,
-                        style = TabularNum,
-                        maxLines = 1
-                    )
-                    Text(
-                        "กม.",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = p.textSecondary,
-                        modifier = Modifier.padding(bottom = 2.dp)
-                    )
-                }
                 Text(
-                    "⏱ ${formatDurationCompact(trip.durationSec)} • 🚀 ${trip.maxSpeedKmh}",
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = p.textSecondary,
-                    style = TabularNum,
-                    maxLines = 1,
-                    softWrap = false
-                )
-            }
-
-            // Row 3: Electricity Used (% + kWh + km/kWh) & Trip Cost (THB + THB/km)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(p.surfaceLowest)
-                    .border(1.dp, p.outline.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                    .clickable { onOpenTariffSettings() }
-                    .padding(horizontal = 7.dp, vertical = if (isCompactH) 3.dp else 4.dp),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
-                Text(
-                    "🔋 ${String.format(Locale.US, "%.1f", trip.effectiveSocPctForCapacity(batteryCapacityKwh))}% • ⚡ ${String.format(Locale.US, "%.1f", trip.effectiveEnergyKwh)} kWh" +
-                        if (trip.distanceKm >= 0.1) " • 📊 ${String.format(Locale.US, "%.1f", trip.tripKmPerKwh)} กม./kWh" else "",
-                    fontSize = if (isCompactH) 9.8.sp else 10.5.sp,
-                    lineHeight = 12.sp,
+                    tariff.shortChipLabel,
+                    fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
                     color = p.primary,
                     style = TabularNum,
                     maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    softWrap = false,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .background(p.surface)
+                        .border(1.dp, p.primary.copy(alpha = 0.45f), RoundedCornerShape(6.dp))
+                        .clickable { onOpenTariffSettings() }
+                        .padding(horizontal = 5.dp, vertical = 1.5.dp)
                 )
-                Text(
-                    "💰 ค่าไฟ ${String.format(Locale.US, "%.2f", costBaht)} บาท" +
-                        if (trip.distanceKm >= 0.1) " (${String.format(Locale.US, "%.2f", costPerKm)} ฿/กม.)" else " (${tariff.modeLabel})",
-                    fontSize = if (isCompactH) 9.8.sp else 10.6.sp,
-                    lineHeight = 12.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = p.success,
-                    style = TabularNum,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+            }
+
+            // Row 2: Distance | Efficiency Badge stacked cleanly over Duration & Max Speed
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        String.format(Locale.US, "%.1f", trip.distanceKm),
+                        fontSize = if (isCompactH) 19.sp else 21.5.sp,
+                        lineHeight = if (isCompactH) 20.sp else 23.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = p.textPrimary,
+                        style = TabularNum,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(
+                        "กม.",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = p.textSecondary,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                }
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Text(
+                        effText,
+                        fontSize = 8.8.sp,
+                        lineHeight = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = effColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(effBg)
+                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                    Text(
+                        "⏱${formatDurationCompact(trip.durationSec)} • 🚀${trip.maxSpeedKmh}",
+                        fontSize = 9.sp,
+                        lineHeight = 10.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = p.textSecondary,
+                        style = TabularNum,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+            }
+
+            // Row 3: Electricity Used (% + kWh + km/kWh) & Trip Cost (THB + THB/km) — zero truncation
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(p.surfaceLowest)
+                    .border(1.dp, p.outline.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
+                    .clickable { onOpenTariffSettings() }
+                    .padding(horizontal = 5.dp, vertical = if (isCompactH) 3.dp else 4.dp)
+            ) {
+                val lineSp = when {
+                    maxWidth < 152.dp -> 8.1.sp
+                    maxWidth < 176.dp -> 8.6.sp
+                    else -> 9.5.sp
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(1.5.dp)
+                ) {
+                    Text(
+                        "🔋 ${String.format(Locale.US, "%.1f", trip.effectiveSocPctForCapacity(batteryCapacityKwh))}% • ⚡ ${String.format(Locale.US, "%.1f", trip.effectiveEnergyKwh)} kWh" +
+                            if (trip.distanceKm >= 0.1) " • ${String.format(Locale.US, "%.1f", trip.tripKmPerKwh)} กม./kWh" else "",
+                        fontSize = lineSp,
+                        letterSpacing = (-0.15).sp,
+                        lineHeight = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = p.primary,
+                        style = TabularNum,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(
+                        "💰 ค่าไฟ ${String.format(Locale.US, "%.2f", costBaht)} บาท" +
+                            if (trip.distanceKm >= 0.1) " (${String.format(Locale.US, "%.2f", costPerKm)} ฿/กม.)" else " (${tariff.modeLabel})",
+                        fontSize = lineSp,
+                        letterSpacing = (-0.15).sp,
+                        lineHeight = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = p.success,
+                        style = TabularNum,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
 
             // Row 4: Friendly Action Buttons

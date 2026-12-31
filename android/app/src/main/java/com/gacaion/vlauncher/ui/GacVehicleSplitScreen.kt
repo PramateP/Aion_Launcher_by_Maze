@@ -503,12 +503,14 @@ private fun SplitBlueprintTpmsCard(
         modifier = modifier,
         lowSurface = true
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 8.dp, vertical = 5.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            VehicleThemeStageBackdrop(p = p)
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -524,7 +526,7 @@ private fun SplitBlueprintTpmsCard(
                     color = p.primary,
                     modifier = Modifier
                         .clip(RoundedCornerShape(99.dp))
-                        .background(p.surfaceHigh)
+                        .background(p.surfaceHigh.copy(alpha = 0.86f))
                         .clickable { onCycleTpmsUnit() }
                         .padding(horizontal = 7.dp, vertical = 1.dp)
                 )
@@ -548,7 +550,6 @@ private fun SplitBlueprintTpmsCard(
                 modifier = Modifier.weight(if (brandProfile.supportedFeatures.hasTpms) 0.92f else 1f).fillMaxHeight(),
                 contentAlignment = Alignment.Center
             ) {
-                BlueprintAmbientAura(isCharging = vehicle.isCharging, p = p)
                 Box(
                     modifier = Modifier.fillMaxHeight(0.92f).aspectRatio(0.49f),
                     contentAlignment = Alignment.Center
@@ -583,6 +584,7 @@ private fun SplitBlueprintTpmsCard(
             compact = true,
             p = p
         )
+            }
         }
     }
 }
@@ -605,7 +607,8 @@ private fun SplitTpmsPod(
     }
     CockpitSubCard(
         modifier = modifier.fillMaxWidth(),
-        alert = isAlert
+        alert = isAlert,
+        translucentOverlay = true
     ) {
         Column(
             modifier = Modifier

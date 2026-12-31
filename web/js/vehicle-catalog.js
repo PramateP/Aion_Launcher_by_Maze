@@ -15,7 +15,7 @@ export const THAI_PROVINCES = [
 export const M3_THEME_SWATCHES = [
   { id: 'auto_model', labelTh: 'ตามรุ่นรถ (Auto)', subtitleTh: 'เลือกสไตล์ห้องโดยสารตามรุ่นรถอัตโนมัติ', dark: '#38BDF8', secondary: '#818CF8', light: '#0284C7', forcesDark: false },
   { id: 'm3_minimal', labelTh: 'M3 Minimal', subtitleTh: 'Material 3 แท้ เรียบคลีน รองรับสว่าง/มืด', dark: '#E4E4E7', secondary: '#52525B', light: '#18181B', forcesDark: false },
-  { id: 'cyber_neon', labelTh: 'Cyber Neon', subtitleTh: 'หลอดนีออนเรืองแสงจริง + ตารางเลเซอร์ไซเบอร์', dark: '#00F5FF', secondary: '#FF00AA', light: '#00F5FF', forcesDark: true },
+  { id: 'cyber_neon', labelTh: 'Cyber Neon', subtitleTh: 'หลอดนีออนฟ้า Cyan เรืองแสงคมชัด + ตารางเลเซอร์', dark: '#00F5FF', secondary: '#00B8E6', light: '#00B8E6', forcesDark: true },
   { id: 'luxury_gold', labelTh: 'Executive Gold', subtitleTh: 'ออบซิเดียนขัดเงา ขอบทองแชมเปญ 24K สองชั้น', dark: '#D4AF37', secondary: '#FDE68A', light: '#D4AF37', forcesDark: true },
   { id: 'sport_carbon', labelTh: 'RS Track Carbon', subtitleTh: 'ลายคาร์บอนไฟเบอร์ มุมตัด 45° สปอร์ตเรซซิ่ง', dark: '#FF3B1D', secondary: '#FFB800', light: '#FF3B1D', forcesDark: true },
   { id: 'aero_glass', labelTh: 'Aero Glass HUD', subtitleTh: 'กระจกฝ้าโปร่งแสง ออโรร่าโฮโลแกรม สว่าง/มืด', dark: '#38BDF8', secondary: '#818CF8', light: '#0284C7', forcesDark: false },

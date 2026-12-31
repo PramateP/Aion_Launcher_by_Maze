@@ -1758,7 +1758,7 @@ function renderTripUI() {
     if (metaEl) metaEl.textContent = `⏱ ${formatDriveTime(slot.driveSec)} • 🚀 ${Math.round(slot.maxSpeedKmh || 0)}`;
     if (energyEl) {
       energyEl.textContent = `🔋 ${m.soc.toFixed(1)}% • ⚡ ${m.kwh.toFixed(1)} kWh` +
-        (m.dist >= 0.1 ? ` • 📊 ${m.kmPerKwh.toFixed(1)} กม./kWh` : '');
+        (m.dist >= 0.1 ? ` • ${m.kmPerKwh.toFixed(1)} กม./kWh` : '');
     }
     if (costEl) {
       costEl.textContent = `💰 ค่าไฟ ${costBaht.toFixed(2)} บาท` +
@@ -1969,8 +1969,6 @@ function renderDigitalSevenSegSpeedo(kmh) {
   const isLux = sw === 'luxury_gold';
   const activeColor = val >= 150
     ? 'var(--md-error)'
-    : isNeon && val >= 105
-    ? '#FF00AA'
     : isNeon
     ? '#00F5FF'
     : isSport && val >= 120
@@ -2036,8 +2034,8 @@ function renderDigitalSevenSegSpeedo(kmh) {
         fill = segKmh > 144 ? '#FF1E1E' : segKmh > 90 ? '#FFB800' : '#22C55E';
       } else if (segKmh > 150) {
         fill = 'var(--md-error)';
-      } else if (isNeon && segKmh > 96) {
-        fill = '#FF00AA';
+      } else if (isNeon && segKmh > 105) {
+        fill = '#78FCFF';
       } else if (isNeon) {
         fill = '#00F5FF';
       } else if (isLux) {

@@ -6056,14 +6056,24 @@ button, input, select {
 
 /* Blueprint + 4-Wheel TPMS Pane (49% Center Column) */
 .blueprint-tpms-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   min-height: 0;
   padding: 10px 12px;
   gap: 8px;
   border-radius: 16px;
-  background: var(--md-surface-lowest);
+  background-color: var(--md-surface-lowest);
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
   border: 1px solid var(--md-outline-variant);
+}
+
+.blueprint-tpms-card > * {
+  position: relative;
+  z-index: 1;
 }
 
 .blueprint-head-row {
@@ -6117,7 +6127,9 @@ button, input, select {
   gap: 3px;
   padding: 10px;
   border-radius: 14px;
-  background: var(--md-surface-high);
+  background: color-mix(in srgb, var(--md-surface-high) 76%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid var(--md-outline-variant);
   text-align: left;
 }
@@ -6565,7 +6577,7 @@ button, input, select {
   flex-direction: column;
   justify-content: space-between;
   gap: 4px;
-  padding: 9px 11px;
+  padding: 7px 8px;
   border-radius: 16px;
   background: var(--md-surface-high);
   border: 1px solid var(--md-outline-variant);
@@ -6684,30 +6696,28 @@ button, input, select {
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 4px 7px;
-  border-radius: 10px;
+  padding: 4px 5px;
+  border-radius: 9px;
   background: var(--md-surface-lowest);
   border: 1px solid color-mix(in srgb, var(--md-outline-variant) 75%, transparent);
   cursor: pointer;
 }
 
 .trip-energy-main {
-  font-size: 0.68rem;
+  font-size: 0.62rem;
+  letter-spacing: -0.01em;
   font-weight: 700;
   color: var(--md-primary);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
 
 .trip-cost-line {
-  font-size: 0.69rem;
+  font-size: 0.62rem;
+  letter-spacing: -0.01em;
   font-weight: 800;
   color: var(--md-success);
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
 }
 
@@ -7971,7 +7981,7 @@ button, input, select {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  background: radial-gradient(ellipse 76% 64% at 50% 48%, var(--stage-glow, rgba(56, 189, 248, 0.22)) 0%, transparent 74%);
+  background: none;
   border-radius: 16px;
 }
 .svg-car-wrap .thai-plate-badge {
@@ -8030,7 +8040,9 @@ button, input, select {
   margin-top: 6px;
   padding: 7px 11px;
   border-radius: 12px;
-  background: var(--md-surface-high);
+  background: color-mix(in srgb, var(--md-surface-high) 84%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
   border: 1px solid var(--md-outline-variant);
   font-variant-numeric: tabular-nums;
 }
@@ -8309,7 +8321,24 @@ button, input, select {
 [data-swatch="m3_minimal"] .hud-topbar { box-shadow: none !important; }
 [data-swatch="m3_minimal"] .dig-seg-lit { fill: var(--md-on-surface) !important; filter: none !important; }
 
-/* 2. CYBER NEON (True Emissive Neon Tube Lighting + Synthwave Laser Grid) */
+[data-theme="dark"][data-swatch="m3_minimal"] .blueprint-tpms-card,
+[data-theme="dark"][data-swatch="pure_minimal"] .blueprint-tpms-card {
+  background-image:
+    linear-gradient(180deg, rgba(9, 9, 11, 0.72) 0%, rgba(9, 9, 11, 0.30) 45%, rgba(9, 9, 11, 0.74) 100%),
+    url('../assets/backgrounds/bg_vehicle_m3_dark.jpg?v=2.18.0') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+[data-theme="light"][data-swatch="m3_minimal"] .blueprint-tpms-card,
+[data-theme="light"][data-swatch="pure_minimal"] .blueprint-tpms-card {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.34) 45%, rgba(255, 255, 255, 0.82) 100%),
+    url('../assets/backgrounds/bg_vehicle_m3_light.jpg?v=2.18.0') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+
+/* 2. CYBER NEON (Pure Electric Cyan Neon Tube Lighting + Laser Grid — Zero Magenta) */
 [data-swatch="cyber_neon"] {
   --md-bg: #020308;
   --md-surface-lowest: rgba(4, 7, 17, 0.88);
@@ -8330,7 +8359,7 @@ button, input, select {
   --md-outline: #5A8BB4;
   --md-outline-variant: #00F5FF;
   --md-track: rgba(0, 245, 255, 0.16);
-  --neon-secondary: #FF00AA;
+  --neon-secondary: #5CF8FF;
   --stage-top: #020308;
   --stage-bot: #080D1C;
   --stage-glow: rgba(0, 245, 255, 0.42);
@@ -8339,21 +8368,21 @@ button, input, select {
   background-color: #020308 !important;
   background-image:
     radial-gradient(ellipse 52% 46% at 18% 35%, rgba(0, 245, 255, 0.22) 0%, transparent 72%),
-    radial-gradient(ellipse 52% 46% at 82% 38%, rgba(255, 0, 170, 0.22) 0%, transparent 72%),
+    radial-gradient(ellipse 52% 46% at 82% 38%, rgba(0, 184, 255, 0.19) 0%, transparent 72%),
     linear-gradient(180deg, transparent 48%, rgba(0, 245, 255, 0.16) 48.3%, transparent 48.9%),
     repeating-linear-gradient(0deg, transparent 0 38px, rgba(0, 245, 255, 0.08) 38px 39px),
-    repeating-linear-gradient(90deg, transparent 0 58px, rgba(255, 0, 170, 0.06) 58px 59px) !important;
+    repeating-linear-gradient(90deg, transparent 0 58px, rgba(0, 184, 230, 0.06) 58px 59px) !important;
 }
 [data-swatch="cyber_neon"] .panel-card,
 [data-swatch="cyber_neon"] .hud-topbar,
 [data-swatch="cyber_neon"] .bottom-dock-zone {
   border-radius: 14px !important;
   border: 1.8px solid #00F5FF !important;
-  background: linear-gradient(180deg, rgba(8, 19, 38, 0.86) 0%, rgba(4, 7, 16, 0.90) 54%, rgba(15, 7, 28, 0.86) 100%) !important;
+  background: linear-gradient(180deg, rgba(8, 19, 38, 0.86) 0%, rgba(4, 7, 16, 0.90) 54%, rgba(5, 19, 34, 0.86) 100%) !important;
   box-shadow:
     0 0 0 0.7px rgba(255, 255, 255, 0.65) inset,
     0 0 22px rgba(0, 245, 255, 0.36),
-    0 0 42px rgba(255, 0, 170, 0.16),
+    0 0 40px rgba(0, 184, 230, 0.18),
     inset 0 0 18px rgba(0, 245, 255, 0.10) !important;
 }
 [data-swatch="cyber_neon"] .hero-speedo-card,
@@ -8363,11 +8392,19 @@ button, input, select {
 [data-swatch="cyber_neon"] .trip-compact-card {
   border-radius: 10px !important;
   border: 1.4px solid #00F5FF !important;
-  background: rgba(4, 8, 20, 0.82) !important;
+  background-color: rgba(4, 8, 20, 0.82) !important;
   box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.5) inset, 0 0 12px rgba(0, 245, 255, 0.24) !important;
+}
+[data-swatch="cyber_neon"] .blueprint-tpms-card {
+  background-image:
+    linear-gradient(180deg, rgba(2, 6, 16, 0.72) 0%, rgba(2, 6, 16, 0.24) 45%, rgba(2, 6, 16, 0.74) 100%),
+    url('../assets/backgrounds/bg_vehicle_cyber_neon.jpg?v=2.18.0') !important;
+  background-size: cover !important;
+  background-position: center !important;
 }
 [data-swatch="cyber_neon"] .media-btn.play-primary,
 [data-swatch="cyber_neon"] .trip-btn.primary,
+[data-swatch="cyber_neon"] .trip-act-btn.primary,
 [data-swatch="cyber_neon"] .split-bar-btn.exit {
   border-radius: 10px !important;
   background: #051C2B !important;
@@ -8376,12 +8413,10 @@ button, input, select {
   box-shadow: 0 0 0 0.6px rgba(255, 255, 255, 0.78) inset, 0 0 18px rgba(0, 245, 255, 0.62) !important;
 }
 [data-swatch="cyber_neon"] .svg-car-wrap {
-  background:
-    radial-gradient(ellipse 64% 52% at 50% 46%, rgba(0, 245, 255, 0.44) 0%, transparent 66%),
-    radial-gradient(ellipse 84% 72% at 50% 58%, rgba(255, 0, 170, 0.30) 0%, transparent 78%) !important;
+  background: none !important;
 }
 [data-swatch="cyber_neon"] .dig-seg-lit {
-  filter: drop-shadow(0 0 6px #00F5FF) drop-shadow(0 0 16px rgba(255, 0, 170, 0.55)) !important;
+  filter: drop-shadow(0 0 6px #00F5FF) drop-shadow(0 0 16px rgba(0, 184, 230, 0.62)) !important;
 }
 
 /* 3. EXECUTIVE GOLD (Brushed Obsidian + Double 24K Champagne Gold Bezel) */
@@ -8425,6 +8460,13 @@ button, input, select {
   border: none !important;
 }
 [data-swatch="luxury_gold"] .dig-seg-lit { fill: #F5D061 !important; filter: drop-shadow(0 0 5px rgba(212, 175, 55, 0.45)); }
+[data-swatch="luxury_gold"] .blueprint-tpms-card {
+  background-image:
+    linear-gradient(180deg, rgba(10, 8, 6, 0.72) 0%, rgba(10, 8, 6, 0.24) 45%, rgba(10, 8, 6, 0.76) 100%),
+    url('../assets/backgrounds/bg_vehicle_luxury_gold.jpg?v=2.18.0') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
 
 /* 4. RS TRACK CARBON (45° Chamfered Tactical Panels + Carbon Weave + F1 Shift Lights) */
 [data-swatch="sport_carbon"] {
@@ -8472,6 +8514,13 @@ button, input, select {
   color: #FFFFFF !important;
 }
 [data-swatch="sport_carbon"] .dig-seg-lit { filter: none !important; }
+[data-swatch="sport_carbon"] .blueprint-tpms-card {
+  background-image:
+    linear-gradient(180deg, rgba(6, 8, 11, 0.70) 0%, rgba(6, 8, 11, 0.26) 45%, rgba(6, 8, 11, 0.76) 100%),
+    url('../assets/backgrounds/bg_vehicle_sport_carbon.jpg?v=2.18.0') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
 
 /* 5. AERO GLASS HUD (Multi-Orb Aurora Mesh + Frosted Translucent Glass) */
 [data-theme="dark"][data-swatch="aero_glass"] {
@@ -8515,6 +8564,18 @@ button, input, select {
   backdrop-filter: blur(18px) saturate(150%);
   -webkit-backdrop-filter: blur(18px) saturate(150%);
   border: 1.3px solid var(--md-outline-variant) !important;
+}
+[data-swatch="aero_glass"] .blueprint-tpms-card {
+  background-image:
+    linear-gradient(180deg, rgba(5, 12, 24, 0.68) 0%, rgba(5, 12, 24, 0.22) 45%, rgba(5, 12, 24, 0.72) 100%),
+    url('../assets/backgrounds/bg_vehicle_aero_glass.jpg?v=2.18.0') !important;
+  background-size: cover !important;
+  background-position: center !important;
+}
+[data-theme="light"][data-swatch="aero_glass"] .blueprint-tpms-card {
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.74) 0%, rgba(255, 255, 255, 0.34) 45%, rgba(255, 255, 255, 0.78) 100%),
+    url('../assets/backgrounds/bg_vehicle_aero_glass.jpg?v=2.18.0') !important;
 }
 
 /* Theme Studio Visual Gallery Cards */

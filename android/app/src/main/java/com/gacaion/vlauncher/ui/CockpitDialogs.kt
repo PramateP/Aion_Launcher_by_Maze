@@ -1824,7 +1824,10 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
                                     .weight(1f),
                                 contentAlignment = Alignment.Center
                             ) {
-                                BlueprintAmbientAura(isCharging = vehicle.isCharging, p = prevP)
+                                VehicleThemeStageBackdrop(
+                                    p = prevP,
+                                    modifier = Modifier.clip(RoundedCornerShape(12.dp))
+                                )
                                 Box(
                                     modifier = Modifier
                                         .fillMaxHeight(0.92f)
@@ -2244,7 +2247,7 @@ private fun ThemeArchitectureCard(
         else -> RoundedCornerShape(12.dp)
     }
     val previewBg: Brush = when (sw) {
-        CockpitThemeSwatch.CYBER_NEON -> Brush.linearGradient(listOf(Color(0xFF020308), Color(0xFF08213A), Color(0xFF28052A)))
+        CockpitThemeSwatch.CYBER_NEON -> Brush.linearGradient(listOf(Color(0xFF02040A), Color(0xFF06253D), Color(0xFF031324)))
         CockpitThemeSwatch.LUXURY_EXECUTIVE -> Brush.linearGradient(listOf(Color(0xFF14100C), Color(0xFF281F12), Color(0xFF0A0806)))
         CockpitThemeSwatch.SPORT_TRACK -> Brush.linearGradient(listOf(Color(0xFF0B0E14), Color(0xFF191F2A), Color(0xFF2C100C)))
         CockpitThemeSwatch.AERO_GLASS -> Brush.linearGradient(

@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.18.0] - 2026-12-31
+
+### Changed & Fixed (Full-Line Trip Cards, Theme Stage Backgrounds & Pure Cyan Cyber Neon)
+- **Trip A / Trip B Full Cockpit แสดงครบทุกบรรทัด (`RightVehicleColumn.kt`, `cockpit.css`, `app.js`)**:
+  - จัดลำดับ `TripCompactCard` ใหม่ ย้ายป้ายประสิทธิภาพ (`🌿 ประหยัด`) ไปชิดขวาเหนือเวลา/ความเร็วสูงสุด ไม่ถูกตัดเป็น `🌿 ประหยั` อีกต่อไป
+  - ปรับขนาดตัวอักษรแบบ responsive (`BoxWithConstraints` `lineSp`) และช่องไฟแถบพลังงาน/ค่าไฟ ให้แสดงข้อความเต็มครบทุกตัวอักษรในบรรทัดเดียว (`🔋 26.9% • ⚡ 20.3 kWh • 7.0 กม./kWh` และ `💰 ค่าไฟ 60.83 บาท (0.43 ฿/กม.)`) ไม่มี `...`
+- **ยกเลิก Aura ใต้ตัวรถ และเพิ่มภาพฉากหลังตามแต่ละธีม (`RightVehicleColumn.kt`, `GacVehicleSplitScreen.kt`, `CockpitTheme.kt`, `web/`)**:
+  - ลบ `BlueprintAmbientAura` และ radial aura ใน `.svg-car-wrap` ออกทั้งหมด
+  - เพิ่ม `VehicleThemeStageBackdrop` ใช้ภาพฉากหลังสถาปัตยกรรมความละเอียดคมชัดขนาดกะทัดรัด (JPEG 960×720, ~44–103 KB/ภาพ) ครบทั้ง 6 ภาพใน `res/drawable-nodpi/` และ `web/assets/backgrounds/`: `Cyber Neon`, `RS Track Carbon`, `Executive Gold`, `Aero Glass`, `M3 Minimal Dark` และ `M3 Minimal Light` พร้อม Scrim ช่วยให้อ่านค่า TPMS และแบตเตอรี่ได้คมชัด
+  - ปรับ `TpmsWheelPod`, `SplitTpmsPod` และ `BatteryDetailsFooterBar` ให้โปร่งแสงเล็กน้อยกลมกลืนกับฉากหลัง
+- **`Cyber Neon` เป็นสีฟ้า Electric Cyan ล้วน (`CockpitModels.kt`, `CockpitTheme.kt`, `RightVehicleColumn.kt`, `CockpitDialogs.kt`, `web/`)**:
+  - ถอดสีชมพู/Magenta (`#FF00AA`) และโทนม่วงทั้งหมดออกจาก `Cyber Neon` (ฉากหลัง, ท่อไฟ Neon, L-corner brackets, กรอบ Highlight, เลข 7-Segment, แถบความเร็ว LED และการ์ดพรีวิวใน Theme Studio) ใช้โทนฟ้า Electric Cyan `#00F5FF` / `#00B8E6` / `#70FAFF` คู่แกนหลอดสีขาว `#FFFFFF` ล้วน
+
+---
+
 ## [2.17.0] - 2026-12-31
 
 ### Changed (Complete Theme Architecture Overhaul — 5 Truly Distinct Cockpit Styles)

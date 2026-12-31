@@ -267,7 +267,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.17.0",
+    val currentVersion: String = "2.18.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
@@ -328,7 +328,7 @@ enum class CockpitThemeSwatch(
 ) {
     AUTO_MODEL("auto_model", "ตามรุ่นรถ (Auto)", "เลือกสไตล์ห้องโดยสารตามรุ่นรถอัตโนมัติ", 0xFF38BDF8, 0xFF818CF8),
     M3_MINIMAL("m3_minimal", "M3 Minimal", "Material 3 แท้ เรียบคลีน รองรับสว่าง/มืด", 0xFFE4E4E7, 0xFF52525B),
-    CYBER_NEON("cyber_neon", "Cyber Neon", "หลอดนีออนเรืองแสงจริง + ตารางเลเซอร์ไซเบอร์", 0xFF00F5FF, 0xFFFF00AA),
+    CYBER_NEON("cyber_neon", "Cyber Neon", "หลอดนีออนฟ้า Cyan เรืองแสงคมชัด + ตารางเลเซอร์", 0xFF00F5FF, 0xFF00B8E6),
     LUXURY_EXECUTIVE("luxury_gold", "Executive Gold", "ออบซิเดียนขัดเงา ขอบทองแชมเปญ 24K สองชั้น", 0xFFD4AF37, 0xFFFDE68A),
     SPORT_TRACK("sport_carbon", "RS Track Carbon", "ลายคาร์บอนไฟเบอร์ มุมตัด 45° สปอร์ตเรซซิ่ง", 0xFFFF3B1D, 0xFFFFB800),
     AERO_GLASS("aero_glass", "Aero Glass HUD", "กระจกฝ้าโปร่งแสง ออโรร่าโฮโลแกรม สว่าง/มืด", 0xFF38BDF8, 0xFF818CF8);

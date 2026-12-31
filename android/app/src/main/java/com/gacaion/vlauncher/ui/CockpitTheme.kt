@@ -178,7 +178,7 @@ fun buildCockpitPalette(
             onPrimary = Color(0xFFE8FFFF), // Crisp white-hot text inside hollow neon-tube buttons
             primaryContainer = Color(0x3D00F5FF),
             onPrimaryContainer = Color(0xFFE8FFFF),
-            accentSecondary = Color(0xFFFF00AA),
+            accentSecondary = Color(0xFF5CF8FF),
             success = Color(0xFF00FF9D),
             successContainer = Color(0x3300FF9D),
             warning = Color(0xFFFFEA00),
@@ -192,7 +192,7 @@ fun buildCockpitPalette(
             stageBgTop = Color(0xFF020308),
             stageBgBottom = Color(0xFF080D1C),
             stageGlow = Color(0x7000F5FF),
-            stageRing = Color(0x88FF00AA)
+            stageRing = Color(0x8800C8FF)
         )
 
         CockpitVisualKind.LUXURY_EXECUTIVE -> CockpitPalette(
@@ -508,7 +508,7 @@ fun CockpitScreenBackdrop(modifier: Modifier = Modifier) {
                 val h = size.height
                 drawRect(color = Color(0xFF020308))
 
-                // Ambient synthwave cyan & hot-magenta light pools
+                // Ambient pure electric cyan light pools
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(Color(0xFF00F5FF).copy(alpha = 0.22f), Color.Transparent),
@@ -520,7 +520,7 @@ fun CockpitScreenBackdrop(modifier: Modifier = Modifier) {
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(Color(0xFFFF00AA).copy(alpha = 0.22f), Color.Transparent),
+                        colors = listOf(Color(0xFF00B8FF).copy(alpha = 0.20f), Color.Transparent),
                         center = Offset(w * 0.80f, h * 0.38f),
                         radius = maxOf(w, h) * 0.48f
                     ),
@@ -549,16 +549,16 @@ fun CockpitScreenBackdrop(modifier: Modifier = Modifier) {
                     val bx = -w * 0.45f + (w * 1.90f) * frac
                     val isCenter = i == rayCount / 2
                     drawLine(
-                        color = (if (i % 2 == 0) Color(0xFF00F5FF) else Color(0xFFFF00AA))
-                            .copy(alpha = if (isCenter) 0.22f else 0.11f),
+                        color = (if (i % 2 == 0) Color(0xFF00F5FF) else Color(0xFF0099CC))
+                            .copy(alpha = if (isCenter) 0.24f else 0.12f),
                         start = Offset(vanishX, horizonY),
                         end = Offset(bx, gridBottom),
                         strokeWidth = if (isCenter) 2f else 1.2f
                     )
                 }
-                // Glowing neon horizon line
+                // Glowing neon cyan horizon line
                 drawLine(
-                    color = Color(0xFFFF00AA).copy(alpha = 0.28f),
+                    color = Color(0xFF00D8FF).copy(alpha = 0.28f),
                     start = Offset(0f, horizonY),
                     end = Offset(w, horizonY),
                     strokeWidth = 6f
@@ -695,7 +695,7 @@ fun CockpitPanelSurface(
             val cr = if (isTopBar) 12.dp else 15.dp
             val shape = RoundedCornerShape(cr)
             val glowColor = accentOverride ?: p.primary
-            val secColor = p.accentSecondary
+            val cornerAccent = Color(0xFF70FAFF)
             Box(
                 modifier = modifier
                     .drawBehind {
@@ -717,14 +717,16 @@ fun CockpitPanelSurface(
                             listOf(
                                 Color(0xDC081326),
                                 Color(0xE2040710),
-                                Color(0xDC0F071C)
+                                Color(0xDC051322)
                             )
                         )
                     )
                     .drawWithContent {
                         drawContent()
                         val crPx = cr.toPx()
-                        val tubeBrush = Brush.linearGradient(listOf(glowColor, secColor, glowColor))
+                        val tubeBrush = Brush.linearGradient(
+                            listOf(glowColor, Color(0xFF80FCFF), Color(0xFF00B8E6), glowColor)
+                        )
                         // Outer colored neon tube
                         drawRoundRect(
                             brush = tubeBrush,
@@ -741,20 +743,20 @@ fun CockpitPanelSurface(
                             cornerRadius = CornerRadius(crPx, crPx),
                             style = Stroke(width = 0.7.dp.toPx())
                         )
-                        // Glowing L-shaped corner brackets
+                        // Glowing L-shaped corner brackets (pure electric cyan)
                         val arm = (if (isTopBar) 9.dp else 15.dp).toPx()
                         val bw = 2.8.dp.toPx()
                         val inset = 2f
-                        // Top-left (Cyan)
+                        // Top-left
                         drawLine(glowColor, Offset(inset, inset + arm * 0.45f), Offset(inset, inset + arm), bw, StrokeCap.Round)
                         drawLine(glowColor, Offset(inset + arm * 0.45f, inset), Offset(inset + arm, inset), bw, StrokeCap.Round)
-                        // Top-right (Magenta)
-                        drawLine(secColor, Offset(size.width - inset - arm, inset), Offset(size.width - inset - arm * 0.45f, inset), bw, StrokeCap.Round)
-                        drawLine(secColor, Offset(size.width - inset, inset + arm * 0.45f), Offset(size.width - inset, inset + arm), bw, StrokeCap.Round)
-                        // Bottom-left (Magenta)
-                        drawLine(secColor, Offset(inset, size.height - inset - arm), Offset(inset, size.height - inset - arm * 0.45f), bw, StrokeCap.Round)
-                        drawLine(secColor, Offset(inset + arm * 0.45f, size.height - inset), Offset(inset + arm, size.height - inset), bw, StrokeCap.Round)
-                        // Bottom-right (Cyan)
+                        // Top-right
+                        drawLine(cornerAccent, Offset(size.width - inset - arm, inset), Offset(size.width - inset - arm * 0.45f, inset), bw, StrokeCap.Round)
+                        drawLine(cornerAccent, Offset(size.width - inset, inset + arm * 0.45f), Offset(size.width - inset, inset + arm), bw, StrokeCap.Round)
+                        // Bottom-left
+                        drawLine(cornerAccent, Offset(inset, size.height - inset - arm), Offset(inset, size.height - inset - arm * 0.45f), bw, StrokeCap.Round)
+                        drawLine(cornerAccent, Offset(inset + arm * 0.45f, size.height - inset), Offset(inset + arm, size.height - inset), bw, StrokeCap.Round)
+                        // Bottom-right
                         drawLine(glowColor, Offset(size.width - inset - arm, size.height - inset), Offset(size.width - inset - arm * 0.45f, size.height - inset), bw, StrokeCap.Round)
                         drawLine(glowColor, Offset(size.width - inset, size.height - inset - arm), Offset(size.width - inset, size.height - inset - arm * 0.45f), bw, StrokeCap.Round)
                     },
@@ -870,16 +872,19 @@ fun CockpitSubCard(
     highlight: Boolean = false,
     alert: Boolean = false,
     lowSurface: Boolean = false,
+    translucentOverlay: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
     val p = LocalCockpitPalette.current
+    val bgAlpha = if (translucentOverlay) 0.76f else 1f
     when (p.visualKind) {
         CockpitVisualKind.M3_MINIMAL -> {
             val shape = RoundedCornerShape(14.dp)
+            val baseBg = if (alert) p.warningContainer.copy(alpha = 0.55f) else if (lowSurface) p.surfaceLowest else p.surfaceHigh
             Box(
                 modifier = modifier
                     .clip(shape)
-                    .background(if (alert) p.warningContainer.copy(alpha = 0.55f) else if (lowSurface) p.surfaceLowest else p.surfaceHigh)
+                    .background(if (translucentOverlay) baseBg.copy(alpha = baseBg.alpha * 0.80f) else baseBg)
                     .border(1.dp, if (alert) p.warning else p.outline, shape),
                 content = content
             )
@@ -890,9 +895,10 @@ fun CockpitSubCard(
             val shape = RoundedCornerShape(cr)
             val rim = when {
                 alert -> p.error
-                highlight -> p.accentSecondary
+                highlight -> Color(0xFF68FAFF)
                 else -> p.primary
             }
+            val baseBg = if (lowSurface) Color(0xCC040814) else Color(0xB808142A)
             Box(
                 modifier = modifier
                     .drawBehind {
@@ -908,7 +914,7 @@ fun CockpitSubCard(
                         )
                     }
                     .clip(shape)
-                    .background(if (lowSurface) Color(0xCC040814) else Color(0xB808142A))
+                    .background(if (translucentOverlay) baseBg.copy(alpha = baseBg.alpha * 0.82f) else baseBg)
                     .drawWithContent {
                         drawContent()
                         val crPx = cr.toPx()
@@ -940,10 +946,11 @@ fun CockpitSubCard(
                     listOf(Color(0xAAFDE68A), Color(0x70D4AF37), Color(0x506E5011))
                 )
             }
+            val baseBg = if (lowSurface) Color(0xFF0A0806) else Color(0xFF17130E)
             Box(
                 modifier = modifier
                     .clip(shape)
-                    .background(if (lowSurface) Color(0xFF0A0806) else Color(0xFF17130E))
+                    .background(if (translucentOverlay) baseBg.copy(alpha = bgAlpha) else baseBg)
                     .border(1.dp, rimBrush, shape),
                 content = content
             )
@@ -956,10 +963,11 @@ fun CockpitSubCard(
                 highlight -> p.primary
                 else -> p.outline
             }
+            val baseBg = if (alert) p.warningContainer.copy(alpha = 0.45f) else if (lowSurface) Color(0xFF090C10) else Color(0xFF161B22)
             Box(
                 modifier = modifier
                     .clip(shape)
-                    .background(if (alert) p.warningContainer.copy(alpha = 0.45f) else if (lowSurface) Color(0xFF090C10) else Color(0xFF161B22))
+                    .background(if (translucentOverlay) baseBg.copy(alpha = baseBg.alpha * bgAlpha) else baseBg)
                     .border(1.1.dp, rim, shape),
                 content = content
             )
@@ -972,7 +980,7 @@ fun CockpitSubCard(
                     .clip(shape)
                     .background(
                         if (alert) p.warningContainer.copy(alpha = 0.50f)
-                        else Color.White.copy(alpha = if (p.isDark) 0.07f else 0.48f)
+                        else Color.White.copy(alpha = if (p.isDark) (if (translucentOverlay) 0.08f else 0.07f) else (if (translucentOverlay) 0.56f else 0.48f))
                     )
                     .border(
                         width = 1.dp,
