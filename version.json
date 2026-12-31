@@ -1,7 +1,7 @@
 {
-  "versionName": "2.15.0",
-  "versionCode": 33,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.15.0.apk",
+  "versionName": "2.16.0",
+  "versionCode": 34,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.16.0.apk",
   "publishedAt": "2026-12-31",
-  "releaseNotes": "- แก้ปัญหาตัวเลขความเร็วบังเข็มในโหมด Split-Screen โดยเปลี่ยนจากมาตรวัดเข็มอนาล็อกเป็น **มาตรวัดความเร็วดิจิทัล 7-Segment LED/LCD** เต็มรูปแบบ (`888` Ghost Matrix + แถบ LED 0–180 กม./ชม. แยกโซนบน–ล่างชัดเจนไม่ทับกัน) ทั้งโหมดเต็มจอ, Split-Screen และ Web Companion\n- รองรับสีสถานะความเร็วอัตโนมัติ (สีหลัก / เตือนเหลือง ≥125 / แดง ≥150) และโหมด `PURE_MINIMAL` โมโนโครมไร้แสงฟุ้ง\n- ผ่านการทดสอบรันจริงบน Android Virtual Device (`Pixel_Tablet` API 34) ทั้งโหมดเต็มจอและ Multi-Window Split-Screen ที่ 0 และ 88 กม./ชม."
+  "releaseNotes": "- เพิ่ม **Cyber Neon Theme Style** (`cyber_neon` — ธีมนีออนเรืองแสง Electric Cyan `#00F5FF` + Magenta `#E879F9` + Hot Pink `#FF2A85`) ทั้งโหมดมืดและสว่าง เลือกได้ใน `⚙️ ตั้งค่า` และหน้ายืนยันรถหลังล็อกอิน\n- เสริมเอฟเฟกต์นีออนเฉพาะตัว: ขอบการ์ดเรืองแสงสีฟ้าไซเบอร์, ฉากออร่ารถ 2 ชั้น (Cyan + Magenta), แสง Bloom รอบผังตัวรถ/ไฟท้าย และมาตรวัด 7-Segment LED แบบหลอดพลาสม่าพร้อมแถบความเร็วไล่สี Cyan → Magenta → Hot Pink\n- ปรับระยะขอบ/ขนาดฟอนต์ `BatteryDetailsFooterBar` และ `TpmsWheelPod` ในโหมดเต็มจอแก้ปัญหาตัวท้าย `12.6V` / `°C` ชิดขอบขวา"
 }

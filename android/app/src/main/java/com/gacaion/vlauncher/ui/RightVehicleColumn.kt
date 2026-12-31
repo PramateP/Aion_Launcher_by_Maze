@@ -595,7 +595,7 @@ internal fun BatteryDetailsFooterBar(
             .background(p.surfaceHigh)
             .border(1.dp, p.outline.copy(alpha = 0.6f), RoundedCornerShape(if (compact) 9.dp else 12.dp))
             .padding(
-                horizontal = if (compact) 8.dp else 11.dp,
+                horizontal = if (compact) 8.dp else 9.dp,
                 vertical = if (compact) 4.dp else 7.dp
             ),
         verticalAlignment = Alignment.CenterVertically,
@@ -603,7 +603,7 @@ internal fun BatteryDetailsFooterBar(
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 5.dp)
         ) {
             Text(
                 if (compact) "🔋" else "🔋 วิ่งได้",
@@ -615,8 +615,8 @@ internal fun BatteryDetailsFooterBar(
             )
             Text(
                 "${vehicle.rangeKm}",
-                fontSize = if (compact) 14.5.sp else 20.sp,
-                lineHeight = if (compact) 15.sp else 21.sp,
+                fontSize = if (compact) 14.5.sp else 19.sp,
+                lineHeight = if (compact) 15.sp else 20.sp,
                 fontWeight = FontWeight.Black,
                 color = if (p.isPureMinimal) p.textPrimary else p.primary,
                 style = TabularNum,
@@ -625,7 +625,7 @@ internal fun BatteryDetailsFooterBar(
             )
             Text(
                 "กม.",
-                fontSize = if (compact) 9.5.sp else 11.sp,
+                fontSize = if (compact) 9.5.sp else 10.5.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = p.textSecondary,
                 maxLines = 1,
@@ -633,7 +633,7 @@ internal fun BatteryDetailsFooterBar(
             )
             Text(
                 stateLabel,
-                fontSize = if (compact) 8.8.sp else 10.sp,
+                fontSize = if (compact) 8.8.sp else 9.5.sp,
                 fontWeight = FontWeight.Bold,
                 color = stateColor,
                 style = TabularNum,
@@ -642,18 +642,20 @@ internal fun BatteryDetailsFooterBar(
                 modifier = Modifier
                     .clip(RoundedCornerShape(6.dp))
                     .background(p.surfaceLowest)
-                    .padding(horizontal = if (compact) 4.dp else 6.dp, vertical = 2.dp)
+                    .padding(horizontal = if (compact) 4.dp else 5.dp, vertical = 2.dp)
             )
         }
+
+        Spacer(modifier = Modifier.width(6.dp))
 
         Row(
             modifier = Modifier.horizontalScroll(rememberScrollState()),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 5.dp)
         ) {
             Text(
-                "🌡️ ${String.format(Locale.US, if (compact) "%.0f" else "%.1f", vehicle.batteryTempC)}°C • ⚡ ${String.format(Locale.US, "%.0f", vehicle.hvVoltage)}V • 🔋 ${String.format(Locale.US, "%.1f", vehicle.aux12v)}V",
-                fontSize = if (compact) 8.8.sp else 10.5.sp,
+                "🌡️ ${String.format(Locale.US, "%.0f", vehicle.batteryTempC)}°C • ⚡ ${String.format(Locale.US, "%.0f", vehicle.hvVoltage)}V • 🔋 ${String.format(Locale.US, "%.1f", vehicle.aux12v)}V",
+                fontSize = if (compact) 8.8.sp else 10.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = p.textSecondary,
                 style = TabularNum,
@@ -673,6 +675,38 @@ internal fun BlueprintAmbientAura(
     Canvas(modifier = modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
+        if (p.isNeon) {
+            val secAlpha = if (p.isDark) 0.22f else 0.12f
+            val coreAlpha = if (p.isDark) 0.36f else 0.20f
+            val coreColor = if (isCharging) p.success else p.primary
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        p.neonSecondary.copy(alpha = secAlpha),
+                        p.neonSecondary.copy(alpha = secAlpha * 0.35f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.5f, h * 0.54f),
+                    radius = maxOf(w, h) * 0.58f
+                ),
+                topLeft = Offset(-w * 0.18f, h * 0.08f),
+                size = Size(w * 1.36f, h * 0.90f)
+            )
+            drawOval(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        coreColor.copy(alpha = coreAlpha),
+                        coreColor.copy(alpha = coreAlpha * 0.38f),
+                        Color.Transparent
+                    ),
+                    center = Offset(w * 0.5f, h * 0.48f),
+                    radius = maxOf(w, h) * 0.46f
+                ),
+                topLeft = Offset(-w * 0.08f, h * 0.04f),
+                size = Size(w * 1.16f, h * 0.88f)
+            )
+            return@Canvas
+        }
         val auraColor = when {
             isCharging -> p.success
             p.isPureMinimal -> p.textPrimary
@@ -723,7 +757,7 @@ private fun TpmsWheelPod(
             .clip(RoundedCornerShape(14.dp))
             .background(if (isAlert) p.warningContainer.copy(alpha = 0.55f) else p.surfaceHigh)
             .border(1.dp, if (isAlert) p.warning else p.outline.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(horizontal = 8.dp, vertical = 9.dp),
         horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
         verticalArrangement = Arrangement.spacedBy(3.dp)
     ) {
@@ -761,7 +795,7 @@ private fun TpmsWheelPod(
         }
         Text(
             "${tireHealthText(tire)} • 🌡️ ${tire.tempC}°C",
-            fontSize = 11.5.sp,
+            fontSize = 10.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (isAlert) p.warning else p.textSecondary,
             style = TabularNum,
@@ -802,8 +836,9 @@ internal fun StructuralChassisCanvas(
             lineTo(bodyRight - bodyW * 0.36f, bodyTop + 4f)
             close()
         }
-        drawPath(leftBeam, color = p.primary.copy(alpha = 0.16f))
-        drawPath(rightBeam, color = p.primary.copy(alpha = 0.16f))
+        val beamAlpha = if (p.isNeon) 0.28f else 0.16f
+        drawPath(leftBeam, color = p.primary.copy(alpha = beamAlpha))
+        drawPath(rightBeam, color = p.primary.copy(alpha = beamAlpha))
 
         // Wheels (FL, FR, RL, RR) with TPMS alert coloring
         val wh = bodyH * 0.155f
@@ -840,8 +875,17 @@ internal fun StructuralChassisCanvas(
             size = Size(bodyW, bodyH),
             cornerRadius = CornerRadius(cornerR, cornerR)
         )
+        if (p.isNeon) {
+            drawRoundRect(
+                color = p.primary.copy(alpha = 0.26f),
+                topLeft = Offset(bodyLeft, bodyTop),
+                size = Size(bodyW, bodyH),
+                cornerRadius = CornerRadius(cornerR, cornerR),
+                style = Stroke(width = 9f)
+            )
+        }
         drawRoundRect(
-            color = p.primary.copy(alpha = 0.78f),
+            color = p.primary.copy(alpha = if (p.isNeon) 0.96f else 0.78f),
             topLeft = Offset(bodyLeft, bodyTop),
             size = Size(bodyW, bodyH),
             cornerRadius = CornerRadius(cornerR, cornerR),
@@ -943,6 +987,9 @@ internal fun StructuralChassisCanvas(
 
         // Rear trunk & tail-light bar
         val tailColor = if (vehicle.trunkOpen) p.warning else p.error
+        if (p.isNeon) {
+            drawLine(tailColor.copy(alpha = 0.30f), Offset(bodyLeft + bodyW * 0.14f, bodyTop + bodyH - 5f), Offset(bodyRight - bodyW * 0.14f, bodyTop + bodyH - 5f), strokeWidth = 9f, cap = StrokeCap.Round)
+        }
         drawLine(tailColor, Offset(bodyLeft + bodyW * 0.16f, bodyTop + bodyH - 5f), Offset(bodyRight - bodyW * 0.16f, bodyTop + bodyH - 5f), strokeWidth = 4.5f, cap = StrokeCap.Round)
     }
 }
@@ -956,11 +1003,23 @@ private fun HeroSpeedometerCard(
     p: CockpitPalette
 ) {
     val isMoving = gps.speedKmh >= 1.5f
+    val speedoCardBg = if (p.isNeon) {
+        Brush.verticalGradient(
+            listOf(
+                p.primary.copy(alpha = if (p.isDark) 0.11f else 0.07f),
+                p.surfaceLowest,
+                p.neonSecondary.copy(alpha = if (p.isDark) 0.08f else 0.05f)
+            )
+        )
+    } else null
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(p.surfaceLowest)
-            .border(1.dp, p.outline, RoundedCornerShape(16.dp))
+            .then(
+                if (speedoCardBg != null) Modifier.background(speedoCardBg)
+                else Modifier.background(p.surfaceLowest)
+            )
+            .border(if (p.isNeon) 1.3.dp else 1.dp, p.outline, RoundedCornerShape(16.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
@@ -1156,6 +1215,9 @@ internal fun DigitalSpeedometerGauge(
         )
 
         val glowStroke = Stroke(width = (dh * 0.055f).coerceIn(3f, 8f), join = StrokeJoin.Round)
+        val neonOuterStroke = Stroke(width = (dh * 0.105f).coerceIn(6f, 15f), join = StrokeJoin.Round)
+        val neonInnerStroke = Stroke(width = (dh * 0.06f).coerceIn(3.5f, 9f), join = StrokeJoin.Round)
+        val neonHaloColor = (if (displaySpeed >= 150) p.error else p.neonSecondary).copy(alpha = if (p.isDark) 0.18f else 0.10f)
         for (slotIdx in 0..2) {
             val dx = startX + slotIdx * (dw + dGap)
             // Always draw ghost 888 LCD matrix
@@ -1169,7 +1231,10 @@ internal fun DigitalSpeedometerGauge(
                 for (seg in 0..6) {
                     if ((mask and (1 shl seg)) != 0) {
                         val path = buildSevenSegPath(seg, dx, digitTopY, dw, dh)
-                        if (!p.isPureMinimal) {
+                        if (p.isNeon) {
+                            drawPath(path = path, color = neonHaloColor, style = neonOuterStroke)
+                            drawPath(path = path, color = activeColor.copy(alpha = 0.36f), style = neonInnerStroke)
+                        } else if (!p.isPureMinimal) {
                             drawPath(path = path, color = activeColor.copy(alpha = 0.22f), style = glowStroke)
                         }
                         drawPath(path = path, color = activeColor)
@@ -1222,6 +1287,8 @@ internal fun DigitalSpeedometerGauge(
             val isLit = i < litCount
             val segColor = when {
                 isLit && segSpeed > 150f -> p.error
+                isLit && p.isNeon && segSpeed > 102f -> p.neonSecondary
+                isLit && p.isNeon -> p.primary
                 isLit && segSpeed > 125f -> p.warning
                 isLit -> activeColor
                 segSpeed > 150f -> p.error.copy(alpha = 0.22f)
@@ -1233,6 +1300,9 @@ internal fun DigitalSpeedometerGauge(
                 lineTo(sx0 + segW, barTop + barH)
                 lineTo(sx0, barTop + barH)
                 close()
+            }
+            if (p.isNeon && isLit) {
+                drawPath(path = block, color = segColor.copy(alpha = 0.28f), style = Stroke(width = 3.5f, join = StrokeJoin.Round))
             }
             drawPath(path = block, color = segColor)
         }

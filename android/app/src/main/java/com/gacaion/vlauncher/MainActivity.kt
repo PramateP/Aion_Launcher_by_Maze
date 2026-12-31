@@ -15,7 +15,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import com.gacaion.vlauncher.model.ActiveDialog
+import com.gacaion.vlauncher.model.CockpitThemeSwatch
 import com.gacaion.vlauncher.model.GacVehicleCatalog
+import com.gacaion.vlauncher.model.ThemeBrightnessMode
 import com.gacaion.vlauncher.ui.AionCockpitTheme
 import com.gacaion.vlauncher.ui.CockpitScreen
 import com.gacaion.vlauncher.ui.GacVehicleSplitScreen
@@ -112,7 +114,10 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
-        val isDebugCmd = intent.hasExtra("mock_speed_kmh") || intent.getBooleanExtra("launch_self_split", false)
+        val isDebugCmd = intent.hasExtra("mock_speed_kmh") ||
+            intent.getBooleanExtra("launch_self_split", false) ||
+            intent.hasExtra("mock_theme") ||
+            intent.hasExtra("mock_swatch")
         if (!isDebugCmd && ::controller.isInitialized &&
             SystemClock.elapsedRealtime() - controller.lastSelfSplitLaunchElapsedMs > 2500L
         ) {
@@ -123,6 +128,12 @@ class MainActivity : ComponentActivity() {
 
     private fun handleDebugIntent(intent: Intent?) {
         if (intent == null || !::controller.isInitialized) return
+        intent.getStringExtra("mock_theme")?.takeIf { it.isNotBlank() }?.let { modeId ->
+            controller.setThemeBrightnessMode(ThemeBrightnessMode.fromId(modeId))
+        }
+        intent.getStringExtra("mock_swatch")?.takeIf { it.isNotBlank() }?.let { swId ->
+            controller.setThemeSwatch(CockpitThemeSwatch.fromId(swId))
+        }
         if (intent.hasExtra("mock_speed_kmh")) {
             val spd = intent.getFloatExtra("mock_speed_kmh", 0f)
             val hdg = intent.getFloatExtra("mock_heading_deg", 0f)

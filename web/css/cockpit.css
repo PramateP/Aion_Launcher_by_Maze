@@ -8284,3 +8284,81 @@ button, input, select {
 .self-split-active .hero-speedo-card {
   padding: 6px 10px;
 }
+
+/* ==========================================================================
+   v2.16.0 CYBER NEON THEME STYLE (Electric Cyan + Magenta Plasma Glow)
+   ========================================================================== */
+[data-theme="dark"][data-swatch="cyber_neon"] {
+  --md-bg: #04060C;
+  --md-surface-lowest: #060A14;
+  --md-surface-low: #070B16;
+  --md-surface: #0A0F1D;
+  --md-surface-high: #111A2E;
+  --md-surface-highest: #16233D;
+  --md-primary: #00F5FF;
+  --md-on-primary: #001F24;
+  --md-primary-container: #083344;
+  --md-on-primary-container: #A5F3FC;
+  --md-success: #00FF9D;
+  --md-success-container: #033A28;
+  --md-warning: #FACC15;
+  --md-error: #FF2A85;
+  --md-on-surface: #F0FDFF;
+  --md-on-surface-variant: #9AC2E4;
+  --md-outline: #6285A8;
+  --md-outline-variant: rgba(0, 245, 255, 0.54);
+  --md-track: rgba(0, 245, 255, 0.16);
+  --neon-secondary: #E879F9;
+  --stage-top: #04060C;
+  --stage-bot: #0D1426;
+  --stage-glow: rgba(0, 245, 255, 0.34);
+  --stage-ring: rgba(232, 121, 249, 0.45);
+}
+
+[data-theme="light"][data-swatch="cyber_neon"] {
+  --md-bg: #E8F4FA;
+  --md-surface-lowest: #FFFFFF;
+  --md-surface-low: #D8ECF8;
+  --md-surface: #F8FDFF;
+  --md-surface-high: #E3F2FC;
+  --md-surface-highest: #D2EBF8;
+  --md-primary: #0096C7;
+  --md-on-primary: #FFFFFF;
+  --md-primary-container: #CFFAFE;
+  --md-on-primary-container: #083344;
+  --md-success: #00A86B;
+  --md-warning: #D97706;
+  --md-error: #E11D48;
+  --md-on-surface: #061325;
+  --md-on-surface-variant: #284B6E;
+  --md-outline: #56789A;
+  --md-outline-variant: rgba(0, 150, 199, 0.50);
+  --md-track: rgba(0, 150, 199, 0.14);
+  --neon-secondary: #D946EF;
+  --stage-top: #F0FAFF;
+  --stage-bot: #DDF0FA;
+  --stage-glow: rgba(0, 150, 199, 0.20);
+  --stage-ring: rgba(217, 70, 239, 0.24);
+}
+
+[data-theme="dark"][data-swatch="cyber_neon"] .panel-card,
+[data-theme="dark"][data-swatch="cyber_neon"] .hud-topbar,
+[data-theme="dark"][data-swatch="cyber_neon"] .hero-speedo-card,
+[data-theme="dark"][data-swatch="cyber_neon"] .blueprint-tpms-card,
+[data-theme="dark"][data-swatch="cyber_neon"] .bottom-dock-zone {
+  box-shadow: 0 0 18px rgba(0, 245, 255, 0.14), inset 0 0 16px rgba(0, 245, 255, 0.05);
+}
+
+[data-swatch="cyber_neon"] .hero-speedo-card {
+  background: linear-gradient(180deg, rgba(0, 245, 255, 0.11) 0%, var(--md-surface-lowest) 48%, rgba(232, 121, 249, 0.08) 100%) !important;
+}
+
+[data-swatch="cyber_neon"] .svg-car-wrap {
+  background:
+    radial-gradient(ellipse 68% 58% at 50% 48%, rgba(0, 245, 255, 0.32) 0%, transparent 66%),
+    radial-gradient(ellipse 84% 70% at 50% 54%, rgba(232, 121, 249, 0.20) 0%, transparent 76%);
+}
+
+[data-swatch="cyber_neon"] .dig-seg-lit {
+  filter: drop-shadow(0 0 6px rgba(0, 245, 255, 0.55)) drop-shadow(0 0 13px rgba(232, 121, 249, 0.32));
+}

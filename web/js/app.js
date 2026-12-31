@@ -1963,7 +1963,8 @@ function renderDigitalSevenSegSpeedo(kmh) {
   if (!segLayer || !barLayer) return;
 
   const val = Math.max(0, Math.min(999, Math.round(Number(kmh) || 0)));
-  const activeColor = val >= 150 ? 'var(--md-error)' : val >= 125 ? 'var(--md-warning)' : 'var(--md-primary)';
+  const isNeon = document.documentElement.getAttribute('data-swatch') === 'cyber_neon';
+  const activeColor = val >= 150 ? 'var(--md-error)' : (!isNeon && val >= 125) ? 'var(--md-warning)' : 'var(--md-primary)';
   if (unitEl) unitEl.style.fill = activeColor;
 
   const slots = [
@@ -2009,7 +2010,15 @@ function renderDigitalSevenSegSpeedo(kmh) {
     const lit = i < litCount;
     let fill = segKmh > 150 ? 'rgba(255, 138, 128, 0.24)' : 'var(--md-track)';
     if (lit) {
-      fill = segKmh > 150 ? 'var(--md-error)' : segKmh > 125 ? 'var(--md-warning)' : activeColor;
+      if (segKmh > 150) {
+        fill = 'var(--md-error)';
+      } else if (isNeon && segKmh > 102) {
+        fill = '#E879F9';
+      } else if (isNeon) {
+        fill = 'var(--md-primary)';
+      } else {
+        fill = segKmh > 125 ? 'var(--md-warning)' : activeColor;
+      }
     }
     const poly = `${(x0 + slant).toFixed(1)},${barTop} ${(x0 + segW + slant).toFixed(1)},${barTop} ${(x0 + segW).toFixed(1)},${barTop + barH} ${x0.toFixed(1)},${barTop + barH}`;
     barHtml += `<polygon points="${poly}" fill="${fill}"/>`;
@@ -4011,6 +4020,9 @@ document.getElementById('btn-map-work')?.addEventListener('click', () => {
     const resolved = resolveSwatchId(activeProfile.themeSwatch, activeProfile.modelId);
     document.documentElement.setAttribute('data-swatch', resolved);
     try { localStorage.setItem(BRIGHTNESS_KEY, brightnessMode); } catch (_) {}
+    if (typeof renderDigitalSevenSegSpeedo === 'function') {
+      renderDigitalSevenSegSpeedo(speedState.speedKmh || 0);
+    }
   };
 
   const renderBlueprintPreviewSvg = () => `

@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -446,11 +447,23 @@ private fun SplitHeroSpeedometerCard(
     p: CockpitPalette
 ) {
     val isMoving = speedKmh >= 1.5f
+    val neonBg = if (p.isNeon) {
+        Brush.verticalGradient(
+            listOf(
+                p.primary.copy(alpha = if (p.isDark) 0.11f else 0.07f),
+                p.surfaceLowest,
+                p.neonSecondary.copy(alpha = if (p.isDark) 0.08f else 0.05f)
+            )
+        )
+    } else null
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(p.surfaceLowest)
-            .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+            .then(
+                if (neonBg != null) Modifier.background(neonBg)
+                else Modifier.background(p.surfaceLowest)
+            )
+            .border(if (p.isNeon) 1.2.dp else 1.dp, p.outline, RoundedCornerShape(14.dp))
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
@@ -499,11 +512,23 @@ private fun SplitBlueprintTpmsCard(
     p: CockpitPalette,
     onCycleTpmsUnit: () -> Unit
 ) {
+    val neonBg = if (p.isNeon) {
+        Brush.verticalGradient(
+            listOf(
+                p.primary.copy(alpha = if (p.isDark) 0.08f else 0.05f),
+                p.surfaceLowest,
+                p.neonSecondary.copy(alpha = if (p.isDark) 0.07f else 0.04f)
+            )
+        )
+    } else null
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(p.surfaceLowest)
-            .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+            .then(
+                if (neonBg != null) Modifier.background(neonBg)
+                else Modifier.background(p.surfaceLowest)
+            )
+            .border(if (p.isNeon) 1.2.dp else 1.dp, p.outline, RoundedCornerShape(14.dp))
             .padding(horizontal = 8.dp, vertical = 5.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {

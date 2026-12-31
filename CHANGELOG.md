@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.16.0] - 2026-12-31
+
+### Added & Fixed (Cyber Neon Theme Style + Full Cockpit Text Fit Polish)
+- **เพิ่มธีม `Cyber Neon (นีออนเรืองแสง)` (`CockpitModels.kt`, `CockpitTheme.kt`, `RightVehicleColumn.kt`, `GacVehicleSplitScreen.kt`, `web/`)**:
+  - เพิ่ม `CockpitThemeSwatch.CYBER_NEON` (`"cyber_neon"`) เลือกได้ใน `⚙️ ตั้งค่า` และหน้ายืนยันรถหลังล็อกอิน (รองรับทั้งโหมดมืด `#04060C` + `#00F5FF` / `#E879F9` / `#FF2A85` และโหมดสว่าง)
+  - ฉากหลังรถ **Dual-Tone Neon Aura** (Cyan + Magenta), แสง **Chassis Bloom** รอบผังรถ/ไฟ DRL/ไฟท้าย, การ์ดพื้นหลังไล่เฉดนีออน และ **Plasma 7-Segment Digital Speedometer** พร้อมแถบ LED ไล่สี Cyan → Magenta (`>102`) → Hot Pink (`>150`)
+  - รองรับ 1:1 บน Web Companion (`web/css/cockpit.css`, `web/js/vehicle-catalog.js`, `web/js/app.js`)
+- **Full Cockpit Fit Polish (`RightVehicleColumn.kt`)**:
+  - ปรับ padding/ขนาดฟอนต์ `BatteryDetailsFooterBar` และ `TpmsWheelPod` เพื่อไม่ให้ตัวท้าย `12.6V` และ `°C` ชิด/ถูกตัดขอบขวาในโหมดเต็มจอ
+
+---
+
 ## [2.15.0] - 2026-12-31
 
 ### Changed & Fixed (7-Segment Automotive Digital Speedometer — Zero Split Overlap)

@@ -267,7 +267,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.15.0",
+    val currentVersion: String = "2.16.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
@@ -322,6 +322,7 @@ enum class GacBrandLine(val label: String) {
 enum class CockpitThemeSwatch(val id: String, val labelTh: String, val previewHexDark: Long, val previewHexLight: Long) {
     AUTO_MODEL("auto_model", "ตามรุ่นรถอัตโนมัติ", 0xFF38BDF8, 0xFF0284C7),
     PURE_MINIMAL("pure_minimal", "Pure Minimal (โมโนโครม)", 0xFFE4E4E7, 0xFF18181B),
+    CYBER_NEON("cyber_neon", "Cyber Neon (นีออนเรืองแสง)", 0xFF00F5FF, 0xFF0096C7),
     AION_CYAN("aion_cyan", "AION Cyan", 0xFF38BDF8, 0xFF0284C7),
     SUNSET_ORANGE("sunset_orange", "Sunset Orange", 0xFFFB923C, 0xFFEA580C),
     HYPTEC_CHAMPAGNE("hyptec_champagne", "HYPTEC Champagne", 0xFFD4AF37, 0xFFA16207),

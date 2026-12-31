@@ -45,7 +45,9 @@ data class CockpitPalette(
     val stageBgTop: Color,
     val stageBgBottom: Color,
     val stageGlow: Color,
-    val stageRing: Color
+    val stageRing: Color,
+    val isNeon: Boolean = false,
+    val neonSecondary: Color = Color(0xFFE879F9)
 )
 
 private data class AccentTokens(
@@ -61,6 +63,11 @@ private fun resolveAccentTokens(isDark: Boolean, swatch: CockpitThemeSwatch): Ac
             AccentTokens(Color(0xFFE4E4E7), Color(0xFF09090B), Color(0xFF27272A), Color(0xFFFAFAFA))
         } else {
             AccentTokens(Color(0xFF18181B), Color(0xFFFAFAFA), Color(0xFFE4E4E7), Color(0xFF09090B))
+        }
+        CockpitThemeSwatch.CYBER_NEON -> if (isDark) {
+            AccentTokens(Color(0xFF00F5FF), Color(0xFF001F24), Color(0xFF083344), Color(0xFFA5F3FC))
+        } else {
+            AccentTokens(Color(0xFF0096C7), Color(0xFFFFFFFF), Color(0xFFCFFAFE), Color(0xFF083344))
         }
         CockpitThemeSwatch.SUNSET_ORANGE -> if (isDark) {
             AccentTokens(Color(0xFFFB923C), Color(0xFF431407), Color(0xFF5A250C), Color(0xFFFFEDD5))
@@ -106,6 +113,7 @@ fun buildCockpitPalette(
         else -> swatch
     }
     val isMinimal = resolvedSwatch == CockpitThemeSwatch.PURE_MINIMAL
+    val isNeon = resolvedSwatch == CockpitThemeSwatch.CYBER_NEON
     val acc = resolveAccentTokens(isDark, resolvedSwatch)
 
     return if (isMinimal) {
@@ -168,6 +176,72 @@ fun buildCockpitPalette(
                 stageBgBottom = Color(0xFFF4F4F5),
                 stageGlow = Color.Transparent,
                 stageRing = Color.Transparent
+            )
+        }
+    } else if (isNeon) {
+        if (isDark) {
+            CockpitPalette(
+                isDark = true,
+                isPureMinimal = false,
+                swatch = resolvedSwatch,
+                background = Color(0xFF04060C),
+                railBg = Color(0xFF070B16),
+                surface = Color(0xFF0A0F1D),
+                surfaceHigh = Color(0xFF111A2E),
+                surfaceLowest = Color(0xFF060A14),
+                outline = Color(0x8A00F5FF),
+                primary = acc.primary,
+                onPrimary = acc.onPrimary,
+                primaryContainer = acc.primaryContainer,
+                onPrimaryContainer = acc.onPrimaryContainer,
+                success = Color(0xFF00FF9D),
+                successContainer = Color(0xFF033A28),
+                warning = Color(0xFFFACC15),
+                warningContainer = Color(0xFF422006),
+                error = Color(0xFFFF2A85),
+                errorContainer = Color(0xFF4C0519),
+                textPrimary = Color(0xFFF0FDFF),
+                textSecondary = Color(0xFF9AC2E4),
+                textMuted = Color(0xFF6285A8),
+                track = Color(0x2800F5FF),
+                stageBgTop = Color(0xFF04060C),
+                stageBgBottom = Color(0xFF0D1426),
+                stageGlow = Color(0x5900F5FF),
+                stageRing = Color(0x99E879F9),
+                isNeon = true,
+                neonSecondary = Color(0xFFE879F9)
+            )
+        } else {
+            CockpitPalette(
+                isDark = false,
+                isPureMinimal = false,
+                swatch = resolvedSwatch,
+                background = Color(0xFFE8F4FA),
+                railBg = Color(0xFFD8ECF8),
+                surface = Color(0xFFF8FDFF),
+                surfaceHigh = Color(0xFFE3F2FC),
+                surfaceLowest = Color(0xFFFFFFFF),
+                outline = Color(0x800096C7),
+                primary = acc.primary,
+                onPrimary = acc.onPrimary,
+                primaryContainer = acc.primaryContainer,
+                onPrimaryContainer = acc.onPrimaryContainer,
+                success = Color(0xFF00A86B),
+                successContainer = Color(0xFFD1FAE5),
+                warning = Color(0xFFD97706),
+                warningContainer = Color(0xFFFEF3C7),
+                error = Color(0xFFE11D48),
+                errorContainer = Color(0xFFFEE2E2),
+                textPrimary = Color(0xFF061325),
+                textSecondary = Color(0xFF284B6E),
+                textMuted = Color(0xFF56789A),
+                track = Color(0x220096C7),
+                stageBgTop = Color(0xFFF0FAFF),
+                stageBgBottom = Color(0xFFDDF0FA),
+                stageGlow = Color(0x330096C7),
+                stageRing = Color(0x4DD946EF),
+                isNeon = true,
+                neonSecondary = Color(0xFFD946EF)
             )
         }
     } else if (isDark) {
@@ -276,7 +350,8 @@ fun AionCockpitTheme(
         stageBgTop = animateColorAsState(target.stageBgTop, animSpec, label = "stageTop").value,
         stageBgBottom = animateColorAsState(target.stageBgBottom, animSpec, label = "stageBot").value,
         stageGlow = animateColorAsState(target.stageGlow, animSpec, label = "stageGlow").value,
-        stageRing = animateColorAsState(target.stageRing, animSpec, label = "stageRing").value
+        stageRing = animateColorAsState(target.stageRing, animSpec, label = "stageRing").value,
+        neonSecondary = animateColorAsState(target.neonSecondary, animSpec, label = "neonSec").value
     )
 
     val colorScheme = if (darkTheme) {
