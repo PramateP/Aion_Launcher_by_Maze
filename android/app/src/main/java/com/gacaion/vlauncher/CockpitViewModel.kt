@@ -55,7 +55,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.18.5).
+ * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.18.6).
  */
 class CockpitController(
     private val activity: Activity,

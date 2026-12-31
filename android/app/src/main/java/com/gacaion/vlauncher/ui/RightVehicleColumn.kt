@@ -1,5 +1,6 @@
 package com.gacaion.vlauncher.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -31,6 +32,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidPath
@@ -459,8 +461,8 @@ private fun ChassisTpmsBlueprintCard(
                     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.Start
                 ) {
-                    TpmsWheelPod("🛞 ล้อหน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
-                    TpmsWheelPod("🛞 ล้อหลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
+                    TpmsWheelPod("หน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
+                    TpmsWheelPod("หลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
                 }
             }
 
@@ -500,8 +502,8 @@ private fun ChassisTpmsBlueprintCard(
                     verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
                     horizontalAlignment = Alignment.End
                 ) {
-                    TpmsWheelPod("🛞 ล้อหน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)
-                    TpmsWheelPod("🛞 ล้อหลังขวา", vehicle.rr, vehicle.tpmsUnit, p, alignEnd = true)
+                    TpmsWheelPod("หน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)
+                    TpmsWheelPod("หลังขวา", vehicle.rr, vehicle.tpmsUnit, p, alignEnd = true)
                 }
             }
         }
@@ -722,6 +724,101 @@ internal fun VehicleThemeStageBackdrop(
 }
 
 @Composable
+internal fun MetricCardBackdrop(
+    @DrawableRes bgRes: Int,
+    p: CockpitPalette,
+    darkImageAlpha: Float = 0.88f,
+    lightImageAlpha: Float = 0.78f,
+    centerProtected: Boolean = true,
+    modifier: Modifier = Modifier
+) {
+    val scrim = if (p.isDark) {
+        if (centerProtected) {
+            Brush.radialGradient(
+                colors = listOf(Color(0x52040812), Color(0x28040812))
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(Color(0x46040812), Color(0x24040812), Color(0x58040812))
+            )
+        }
+    } else {
+        if (centerProtected) {
+            Brush.radialGradient(
+                colors = listOf(Color(0x18FFFFFF), Color(0x2EFFFFFF))
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(Color(0x56FFFFFF), Color(0x38FFFFFF), Color(0x64FFFFFF))
+            )
+        }
+    }
+    Box(modifier = modifier.fillMaxSize()) {
+        Image(
+            painter = painterResource(id = bgRes),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alpha = if (p.isDark) darkImageAlpha else lightImageAlpha,
+            modifier = Modifier.fillMaxSize()
+        )
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(scrim)
+        )
+    }
+}
+
+@Composable
+internal fun TpmsTireWatermark(
+    alignEnd: Boolean,
+    isAlert: Boolean,
+    p: CockpitPalette,
+    modifier: Modifier = Modifier
+) {
+    val strokeColor = (if (isAlert) p.warning else p.primary)
+        .copy(alpha = if (p.isDark) 0.24f else 0.20f)
+    Canvas(modifier = modifier.fillMaxSize()) {
+        val h = size.height
+        val w = size.width
+        val rOuter = h * 0.62f
+        val rInner = h * 0.42f
+        val rHub = h * 0.22f
+        val cx = if (alignEnd) w - h * 0.16f else h * 0.16f
+        val cy = h * 0.56f
+        drawCircle(
+            color = strokeColor,
+            radius = rOuter,
+            center = Offset(cx, cy),
+            style = Stroke(width = (h * 0.11f).coerceIn(5f, 12f))
+        )
+        drawCircle(
+            color = strokeColor.copy(alpha = strokeColor.alpha * 0.8f),
+            radius = rInner,
+            center = Offset(cx, cy),
+            style = Stroke(width = 2f)
+        )
+        drawCircle(
+            color = strokeColor.copy(alpha = strokeColor.alpha * 0.7f),
+            radius = rHub,
+            center = Offset(cx, cy),
+            style = Stroke(width = 2f)
+        )
+        // Subtle radial spokes
+        for (i in 0 until 5) {
+            val angle = Math.toRadians((i * 72.0) + 18.0)
+            drawLine(
+                color = strokeColor.copy(alpha = strokeColor.alpha * 0.75f),
+                start = Offset(cx + (cos(angle) * rHub).toFloat(), cy + (sin(angle) * rHub).toFloat()),
+                end = Offset(cx + (cos(angle) * rInner).toFloat(), cy + (sin(angle) * rInner).toFloat()),
+                strokeWidth = 2.2f,
+                cap = StrokeCap.Round
+            )
+        }
+    }
+}
+
+@Composable
 private fun TpmsWheelPod(
     posLabel: String,
     tire: TireData,
@@ -746,55 +843,86 @@ private fun TpmsWheelPod(
         alert = isAlert,
         translucentOverlay = true
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 9.dp),
-            horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
-            verticalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            Text(
-                posLabel,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
-                color = p.textSecondary,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
+        Box(modifier = Modifier.fillMaxWidth()) {
+            TpmsTireWatermark(
+                alignEnd = alignEnd,
+                isAlert = isAlert,
+                p = p,
+                modifier = Modifier.matchParentSize()
             )
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 9.dp),
+                horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Text(
-                    formatted,
-                    fontSize = 24.sp,
-                    lineHeight = 25.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = accent,
-                    style = TabularNum,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                Text(
-                    unit,
-                    fontSize = 11.sp,
+                    posLabel,
+                    fontSize = 11.5.sp,
                     fontWeight = FontWeight.Bold,
                     color = p.textSecondary,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.padding(bottom = 2.dp)
+                    overflow = TextOverflow.Ellipsis
                 )
+                Row(
+                    verticalAlignment = Alignment.Bottom,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Text(
+                        formatted,
+                        fontSize = 24.sp,
+                        lineHeight = 25.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = accent,
+                        style = TabularNum,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Text(
+                        unit,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = p.textSecondary,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(bottom = 2.dp)
+                    )
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    if (isAlert) {
+                        Text(
+                            "${tireHealthText(tire)} • ${tire.tempC}°C",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = p.warning,
+                            style = TabularNum,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(p.success)
+                        )
+                        Text(
+                            "${tire.tempC}°C",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = p.textSecondary,
+                            style = TabularNum,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                    }
+                }
             }
-            Text(
-                "${tireHealthText(tire)} • 🌡️ ${tire.tempC}°C",
-                fontSize = 10.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = if (isAlert) p.warning else p.textSecondary,
-                style = TabularNum,
-                maxLines = 1,
-                softWrap = false
-            )
         }
     }
 }
@@ -1002,13 +1130,21 @@ private fun HeroSpeedometerCard(
         highlight = p.isNeon,
         lowSurface = true
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 14.dp, vertical = 10.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            MetricCardBackdrop(
+                bgRes = R.drawable.bg_card_speedometer,
+                p = p,
+                darkImageAlpha = 0.72f,
+                lightImageAlpha = 0.48f,
+                centerProtected = true
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
         // Top HUD row: Drive/Park state | Compass
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -1072,6 +1208,7 @@ private fun HeroSpeedometerCard(
                 softWrap = false
             )
         }
+            }
         }
     }
 }
@@ -1400,46 +1537,42 @@ internal fun FourSubMetricsRow(
             horizontalArrangement = Arrangement.spacedBy(if (isTight) 5.dp else 7.dp)
         ) {
             SubMetricBox(
-                Modifier.weight(1f).fillMaxHeight(),
-                label = "🛣️ ไมล์สะสม",
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                bgRes = R.drawable.bg_card_odometer,
                 mainValue = String.format(Locale.US, "%,d", vehicle.odometerKm),
                 unit = "กม.",
-                hint = if (isCompactW) "วิ่งรวม" else "วิ่งรวมทั้งหมด",
+                secondaryValue = null,
                 showHint = showHint,
                 isCompactW = isCompactW,
                 p = p
             )
             SubMetricBox(
-                Modifier.weight(1f).fillMaxHeight(),
-                label = if (isCompactW) "⚡ กินไฟ" else "⚡ อัตรากินไฟ",
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                bgRes = R.drawable.bg_card_energy,
                 mainValue = String.format(Locale.US, "%.1f", vehicle.consumptionKwh100),
                 unit = "kWh",
-                hint = if (isCompactW) {
-                    "${efficiencyIconOnly(vehicle.consumptionKwh100)} ${String.format(Locale.US, "%.1f", kmPerKwh)} กม./kWh"
-                } else {
-                    "${efficiencyBadgeText(vehicle.consumptionKwh100)} • ${String.format(Locale.US, "%.1f", kmPerKwh)} กม./kWh"
-                },
+                secondaryValue = "${String.format(Locale.US, "%.1f", kmPerKwh)} กม./kWh",
                 showHint = showHint,
                 isCompactW = isCompactW,
                 p = p,
                 highlight = true
             )
             SubMetricBox(
-                Modifier.weight(1f).fillMaxHeight(),
-                label = "❄️ ในรถ",
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                bgRes = R.drawable.bg_card_cabin_temp,
                 mainValue = String.format(Locale.US, "%.1f", vehicle.cabinTempC),
                 unit = "°C",
-                hint = cabinTempFeelText(vehicle.cabinTempC),
+                secondaryValue = null,
                 showHint = showHint,
                 isCompactW = isCompactW,
                 p = p
             )
             SubMetricBox(
-                Modifier.weight(1f).fillMaxHeight(),
-                label = "🌤️ ภายนอก",
+                modifier = Modifier.weight(1f).fillMaxHeight(),
+                bgRes = R.drawable.bg_card_outside_temp,
                 mainValue = String.format(Locale.US, "%.0f", vehicle.outsideTempC),
                 unit = "°C",
-                hint = outsideTempFeelShortText(vehicle.outsideTempC),
+                secondaryValue = null,
                 showHint = showHint,
                 isCompactW = isCompactW,
                 p = p
@@ -1451,74 +1584,91 @@ internal fun FourSubMetricsRow(
 @Composable
 private fun SubMetricBox(
     modifier: Modifier,
-    label: String,
+    @DrawableRes bgRes: Int,
     mainValue: String,
     unit: String,
-    hint: String,
+    secondaryValue: String?,
     showHint: Boolean,
     isCompactW: Boolean,
     p: CockpitPalette,
     highlight: Boolean = false
 ) {
+    val valueStyle = if (p.isDark) {
+        TabularNum.copy(shadow = Shadow(color = Color(0xCC000000), offset = Offset(0f, 1.5f), blurRadius = 4f))
+    } else {
+        TabularNum
+    }
     CockpitSubCard(
         modifier = modifier,
         highlight = highlight
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = if (isCompactW) 3.dp else 6.dp, vertical = 3.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-        Text(
-            label,
-            fontSize = if (isCompactW) 9.5.sp else 11.sp,
-            lineHeight = 11.sp,
-            fontWeight = FontWeight.SemiBold,
-            color = p.textSecondary,
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
-        Row(
-            verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                mainValue,
-                fontSize = if (isCompactW) 14.5.sp else 17.5.sp,
-                lineHeight = if (isCompactW) 16.sp else 20.sp,
-                fontWeight = FontWeight.ExtraBold,
-                color = if (highlight) p.primary else p.textPrimary,
-                style = TabularNum,
-                maxLines = 1,
-                softWrap = false
+        Box(modifier = Modifier.fillMaxSize()) {
+            MetricCardBackdrop(
+                bgRes = bgRes,
+                p = p,
+                darkImageAlpha = 0.90f,
+                lightImageAlpha = 0.82f,
+                centerProtected = true
             )
-            Text(
-                unit,
-                fontSize = if (isCompactW) 8.5.sp else 10.sp,
-                lineHeight = 10.sp,
-                fontWeight = FontWeight.Bold,
-                color = p.textMuted,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.padding(bottom = 1.dp)
-            )
-        }
-        if (showHint) {
-            Text(
-                hint,
-                fontSize = if (isCompactW) 8.2.sp else 9.2.sp,
-                lineHeight = 10.sp,
-                fontWeight = FontWeight.Medium,
-                color = if (highlight) p.primary else p.textMuted,
-                style = TabularNum,
-                maxLines = 1,
-                softWrap = false,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = if (isCompactW) 4.dp else 6.dp, vertical = 3.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(if (p.isDark) Color(0x88050A14) else Color(0xD6FFFFFF))
+                        .border(
+                            0.8.dp,
+                            if (p.isDark) Color(0x30FFFFFF) else Color(0x44000000),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .padding(horizontal = if (isCompactW) 6.dp else 8.dp, vertical = 4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        Text(
+                            mainValue,
+                            fontSize = if (isCompactW) 16.sp else 20.sp,
+                            lineHeight = if (isCompactW) 18.sp else 22.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            color = if (highlight) p.primary else p.textPrimary,
+                            style = valueStyle,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        Text(
+                            unit,
+                            fontSize = if (isCompactW) 9.sp else 10.5.sp,
+                            lineHeight = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = p.textSecondary,
+                            maxLines = 1,
+                            softWrap = false,
+                            modifier = Modifier.padding(bottom = 2.dp)
+                        )
+                    }
+                    if (showHint && secondaryValue != null) {
+                        Text(
+                            secondaryValue,
+                            fontSize = if (isCompactW) 8.4.sp else 9.5.sp,
+                            lineHeight = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (highlight) p.primary else p.textSecondary,
+                            style = TabularNum,
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -1607,11 +1757,19 @@ private fun TripCompactCard(
     CockpitSubCard(
         modifier = modifier
     ) {
-        BoxWithConstraints(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 7.dp, vertical = 6.dp)
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            MetricCardBackdrop(
+                bgRes = R.drawable.bg_card_trip_route,
+                p = p,
+                darkImageAlpha = 0.80f,
+                lightImageAlpha = 0.65f,
+                centerProtected = false
+            )
+            BoxWithConstraints(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 7.dp, vertical = 6.dp)
+            ) {
         val isCompactH = maxHeight < 146.dp
         Column(
             modifier = Modifier.fillMaxSize(),
@@ -1664,7 +1822,11 @@ private fun TripCompactCard(
 
             // Row 2: Distance | Efficiency Badge stacked cleanly over Duration & Max Speed
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (p.isDark) Color(0x66050A14) else Color(0xBCFFFFFF))
+                    .padding(horizontal = 6.dp, vertical = 3.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -1724,7 +1886,7 @@ private fun TripCompactCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(9.dp))
-                    .background(p.surfaceLowest)
+                    .background(p.surfaceLowest.copy(alpha = 0.90f))
                     .border(1.dp, p.outline.copy(alpha = 0.45f), RoundedCornerShape(9.dp))
                     .clickable { onOpenTariffSettings() }
                     .padding(horizontal = 5.dp, vertical = if (isCompactH) 3.dp else 4.dp)
@@ -1775,7 +1937,7 @@ private fun TripCompactCard(
                         .weight(1f)
                         .height(if (isCompactH) 32.dp else 36.dp)
                         .clip(RoundedCornerShape(9.dp))
-                        .background(p.surface)
+                        .background(p.surface.copy(alpha = 0.90f))
                         .border(1.dp, p.outline.copy(alpha = 0.65f), RoundedCornerShape(9.dp))
                         .clickable { onReset() },
                     contentAlignment = Alignment.Center
@@ -1792,6 +1954,7 @@ private fun TripCompactCard(
                 }
             }
         }
+            }
         }
     }
 }

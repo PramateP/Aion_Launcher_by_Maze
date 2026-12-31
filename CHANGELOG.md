@@ -4,6 +4,24 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.18.6] - 2026-12-31
+
+### Added & Changed (Contextual Card Backgrounds, TPMS Watermarks, Frosted Readability Pills & Decluttered Labels)
+- **ภาพพื้นหลังสื่อความหมาย 6 ภาพ (`res/drawable-nodpi/bg_card_*.jpg`, รวม `129.1 KB`, ไร้ข้อความ/ลายน้ำ):**
+  - `bg_card_odometer.jpg` (`360×480`, ทางหลวงโค้งเรืองแสงสำหรับเลขไมล์สะสม)
+  - `bg_card_energy.jpg` (`360×480`, สายฟ้าและคลื่นพลังงานสีเขียวมรกต-ฟ้าสำหรับอัตราสิ้นเปลือง)
+  - `bg_card_cabin_temp.jpg` (`360×480`, กลับด้านแนวนอนเป็นห้องโดยสาร **RHD** พร้อมริ้วลมแอร์สีฟ้า)
+  - `bg_card_outside_temp.jpg` (`360×480`, ดวงอาทิตย์สีอำพันและชั้นเมฆสำหรับอุณหภูมิภายนอก)
+  - `bg_card_trip_route.jpg` (`480×480`, แผนที่เส้นทาง GPS เรืองแสงสำหรับ `ทริป A / ทริป B`)
+  - `bg_card_speedometer.jpg` (`640×360`, เส้นแสงความเร็วตามขอบซ้าย-ขวาสำหรับมาตรวัด 7-Segment Digital)
+- **`RightVehicleColumn.kt` & `GacVehicleSplitScreen.kt`:**
+  - เพิ่ม `MetricCardBackdrop` และปรับระดับความชัดให้เห็นภาพเด่นชัดทั้งโหมดมืดและสว่าง (Sub-Metrics `0.90f`/`0.82f`, Trip A/B `0.80f`/`0.65f` และ Split `0.74f`/`0.58f`, Speedometer `0.72f`/`0.48f` และ Split `0.68f`/`0.42f`)
+  - เพิ่มลายน้ำหน้ายาง `TpmsTireWatermark` (`0.24f` Dark / `0.20f` Light) บนการ์ด TPMS ทั้ง 4 ล้อ และลดสถานะยางปกติเป็นจุดเขียว `● 33°C`
+  - เพิ่มแคปซูลกระจกฝ้า (`RoundedCornerShape(10.dp)`) รองหลังตัวเลขใน `SubMetricBox` และแถวพลังงาน/ค่าไฟทริปเพื่อรักษาคอนทราสต์คมชัด
+  - ตัดป้ายข้อความซ้ำซ้อน (`ไมล์สะสม`, `กินไฟ`, `ในรถ`, `ภายนอก`, `วิ่งรวมทั้งหมด`, `เย็นสบาย`, `อบอุ่น`, คำว่า `ล้อ`) เพื่อให้ภาพพื้นหลังสื่อความหมายได้เอง
+
+---
+
 ## [2.18.5] - 2026-12-31
 
 ### Added & Changed (Official Model Logos for All 8 Models, No `GAC` Prefix & `AION i60`)

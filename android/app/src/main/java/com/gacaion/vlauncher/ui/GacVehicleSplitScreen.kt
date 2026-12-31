@@ -39,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.gacaion.vlauncher.CockpitController
+import com.gacaion.vlauncher.R
 import com.gacaion.vlauncher.model.ActiveDialog
 import com.gacaion.vlauncher.model.ElectricityTariffState
 import com.gacaion.vlauncher.model.GacVehicleCatalog
@@ -447,12 +448,20 @@ private fun SplitHeroSpeedometerCard(
         highlight = p.isNeon,
         lowSurface = true
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 10.dp, vertical = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            MetricCardBackdrop(
+                bgRes = R.drawable.bg_card_speedometer,
+                p = p,
+                darkImageAlpha = 0.68f,
+                lightImageAlpha = 0.42f,
+                centerProtected = true
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 10.dp, vertical = 6.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -487,6 +496,7 @@ private fun SplitHeroSpeedometerCard(
             heroMode = false,
             p = p
         )
+            }
         }
     }
 }
@@ -542,8 +552,8 @@ private fun SplitBlueprintTpmsCard(
                     modifier = Modifier.weight(1f).fillMaxHeight().clickable { onCycleTpmsUnit() },
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    SplitTpmsPod(Modifier.weight(1f), "🛞 หน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
-                    SplitTpmsPod(Modifier.weight(1f), "🛞 หลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
+                    SplitTpmsPod(Modifier.weight(1f), "หน้าซ้าย", vehicle.fl, vehicle.tpmsUnit, p, alignEnd = false)
+                    SplitTpmsPod(Modifier.weight(1f), "หลังซ้าย", vehicle.rl, vehicle.tpmsUnit, p, alignEnd = false)
                 }
             }
             Box(
@@ -574,8 +584,8 @@ private fun SplitBlueprintTpmsCard(
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                     horizontalAlignment = Alignment.End
                 ) {
-                    SplitTpmsPod(Modifier.weight(1f), "🛞 หน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)
-                    SplitTpmsPod(Modifier.weight(1f), "🛞 หลังขวา", vehicle.rr, vehicle.tpmsUnit, p, alignEnd = true)
+                    SplitTpmsPod(Modifier.weight(1f), "หน้าขวา", vehicle.fr, vehicle.tpmsUnit, p, alignEnd = true)
+                    SplitTpmsPod(Modifier.weight(1f), "หลังขวา", vehicle.rr, vehicle.tpmsUnit, p, alignEnd = true)
                 }
             }
         }
@@ -614,19 +624,41 @@ private fun SplitTpmsPod(
         alert = isAlert,
         translucentOverlay = true
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 7.dp, vertical = 3.dp),
-            horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
-            verticalArrangement = Arrangement.SpaceEvenly
-        ) {
-            Text(label, fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold, color = p.textSecondary, maxLines = 1, softWrap = false)
-            Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(formatted, fontSize = 16.sp, lineHeight = 17.sp, fontWeight = FontWeight.ExtraBold, color = accent, style = SplitTabNum, maxLines = 1, softWrap = false)
-                Text(unit, fontSize = 8.5.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold, color = p.textSecondary, modifier = Modifier.padding(bottom = 1.dp), softWrap = false)
+        Box(modifier = Modifier.fillMaxSize()) {
+            TpmsTireWatermark(
+                alignEnd = alignEnd,
+                isAlert = isAlert,
+                p = p
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 7.dp, vertical = 3.dp),
+                horizontalAlignment = if (alignEnd) Alignment.End else Alignment.Start,
+                verticalArrangement = Arrangement.SpaceEvenly
+            ) {
+                Text(label, fontSize = 9.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold, color = p.textSecondary, maxLines = 1, softWrap = false)
+                Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(formatted, fontSize = 16.sp, lineHeight = 17.sp, fontWeight = FontWeight.ExtraBold, color = accent, style = SplitTabNum, maxLines = 1, softWrap = false)
+                    Text(unit, fontSize = 8.5.sp, lineHeight = 10.sp, fontWeight = FontWeight.Bold, color = p.textSecondary, modifier = Modifier.padding(bottom = 1.dp), softWrap = false)
+                }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    if (isAlert) {
+                        Text("${tireHealthText(tire)} • ${tire.tempC}°C", fontSize = 8.8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, color = p.warning, style = SplitTabNum, maxLines = 1, softWrap = false)
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .size(5.dp)
+                                .clip(CircleShape)
+                                .background(p.success)
+                        )
+                        Text("${tire.tempC}°C", fontSize = 8.8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary, style = SplitTabNum, maxLines = 1, softWrap = false)
+                    }
+                }
             }
-            Text("${tireHealthText(tire)} • 🌡️${tire.tempC}°C", fontSize = 8.8.sp, lineHeight = 10.sp, fontWeight = FontWeight.SemiBold, color = if (isAlert) p.warning else p.textSecondary, style = SplitTabNum, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -670,12 +702,20 @@ private fun SplitTripCard(
     CockpitSubCard(
         modifier = modifier
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 7.dp, vertical = 4.dp),
-            verticalArrangement = Arrangement.SpaceBetween
-        ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            MetricCardBackdrop(
+                bgRes = R.drawable.bg_card_trip_route,
+                p = p,
+                darkImageAlpha = 0.74f,
+                lightImageAlpha = 0.58f,
+                centerProtected = false
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.SpaceBetween
+            ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(label, fontSize = 9.5.sp, lineHeight = 11.sp, fontWeight = FontWeight.ExtraBold, color = p.primary, maxLines = 1, softWrap = false)
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -744,7 +784,10 @@ private fun SplitTripCard(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxWidth()
+                .clip(RoundedCornerShape(6.dp))
+                .background(if (p.isDark) Color(0x78050A14) else Color(0xC2FFFFFF))
                 .clickable { onOpenTariffSettings() }
+                .padding(horizontal = 4.dp, vertical = 1.5.dp)
         ) {
             val lineSp = if (maxWidth < 165.dp) 8.0.sp else 8.6.sp
             Column(
@@ -783,7 +826,7 @@ private fun SplitTripCard(
                     .weight(1f)
                     .height(30.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .background(p.surface)
+                    .background(p.surface.copy(alpha = 0.90f))
                     .border(1.dp, p.outline.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
                     .clickable { onReset() },
                 contentAlignment = Alignment.Center
@@ -799,6 +842,7 @@ private fun SplitTripCard(
                 Text("💾 บันทึก", fontSize = 10.5.sp, lineHeight = 12.sp, fontWeight = FontWeight.Bold, color = p.onPrimary, maxLines = 1, softWrap = false)
             }
         }
+            }
         }
     }
 }

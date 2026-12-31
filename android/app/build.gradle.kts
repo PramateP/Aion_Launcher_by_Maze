@@ -11,8 +11,8 @@ android {
         applicationId = "com.gacaion.vlauncher"
         minSdk = 26 // Supports Android 8.0 through Android 13/14 AI Boxes (CarlinKit / Ottocast)
         targetSdk = 34
-        versionCode = 41
-        versionName = "2.18.5"
+        versionCode = 42
+        versionName = "2.18.6"
     }
 
     val keystoreFile = rootProject.file("aion-v-release.jks")
