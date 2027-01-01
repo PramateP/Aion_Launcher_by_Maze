@@ -341,6 +341,7 @@ fun CockpitScreen(
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
                             onOpenTariffSettings = { controller.openDialog(ActiveDialog.TARIFF_SETTINGS) },
+                            onOpenChargingPlanner = { controller.openDialog(ActiveDialog.CHARGING_PLANNER) },
                             onSyncNow = controller::fetchGacVehicleStatusNow,
                             onOpenGacLogin = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
                         )
@@ -381,6 +382,7 @@ fun CockpitScreen(
                             onSaveTrip = controller::saveTrip,
                             onOpenTripHistory = { controller.openDialog(ActiveDialog.TRIP_HISTORY) },
                             onOpenTariffSettings = { controller.openDialog(ActiveDialog.TARIFF_SETTINGS) },
+                            onOpenChargingPlanner = { controller.openDialog(ActiveDialog.CHARGING_PLANNER) },
                             onSyncNow = controller::fetchGacVehicleStatusNow,
                             onOpenGacLogin = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
                         )

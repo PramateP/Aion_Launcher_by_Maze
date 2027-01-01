@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.19.0] - 2027-01-01
+
+### Added (Real-World EV Charging Time Calculator & Direct GAC Cloud AC Schedule)
+- **Zero-Clutter Entry Points (`RightVehicleColumn.kt`, `CockpitScreen.kt`, `GacVehicleSplitScreen.kt`, `CockpitDialogs.kt`):**
+  - ไม่เพิ่มปุ่ม/แถบใดๆ บนหน้าจอหลักและโหมด Split-Screen — แตะที่แถบ **`BatteryDetailsFooterBar`** (`🔋 วิ่งได้ ...`) หรือป้าย **`% SoC`** กลางตัวรถ หรือกด **`⚡ คำนวณเวลาชาร์จ`** ใน `⚙️ ตั้งค่า`
+- **Charging Calculator & Data Models (`CockpitModels.kt`, `CockpitViewModel.kt`):**
+  - เพิ่ม `ChargingPlannerState`, `ChargingPlanEstimate`, `resolveChargingStartClock()`, `computeChargingPlan()` และบันทึกค่าตั้งค่าถาวร (`chg_plan_*`)
+  - คำนวณเวลาหยุดชาร์จ (`HH:mm` + ป้าย `พรุ่งนี้` หากข้ามคืน), ระยะเวลา (`ชม. / นาที`), พลังงานเติมเข้าแบต/จากตู้ (`kWh`), คิดสูญเสีย OBC AC 8% และชะลอท้าย >95% บนตู้ ≥5 kW, พร้อมค่าไฟประมาณการตามเรทที่ตั้งไว้
+- **Direct GAC International Schedule API (`GacConnectNativeClient.kt`):**
+  - อ่านตารางชาร์จปัจจุบันของรถใน `getStatus()` (`chargingMode`, `chargeWindowStart`, `chargeWindowStop`, `chargeWeekly`, `chargeEndType`) ตรงตามสเปก `wattferry/gac-connect/models.py`
+  - เพิ่มคำสั่ง `charge-schedule-once` (`chargingMode = 1`, `chargingEndType = 0`, dated `startTime`/`stopTime`) และ `charge-schedule-loop` (`chargingMode = 2`, `weeklyReservation = 127`, `dailyReservationStartTime`/`StopTime` + `startTime`/`stopTime`) ผ่าน `/charging/reservation` (ไม่ต้องใช้ PIN) พร้อมปุ่ม `⚡ ชาร์จทันที` (`chargingMode = 0`)
+
+---
+
 ## [2.18.7] - 2027-01-01
 
 ### Fixed (GAC International Login, Version Gate `2.0.36`, Keystore AI Box Safety & Login UX)

@@ -1,6 +1,9 @@
 package com.gacaion.vlauncher.model
 
 import androidx.compose.ui.graphics.ImageBitmap
+import java.util.Calendar
+import java.util.Locale
+import kotlin.math.ceil
 
 const val SELF_LAUNCHER_PKG = "com.gacaion.vlauncher"
 const val SELF_LAUNCHER_LABEL = "AION V ข้อมูลรถ"
@@ -199,8 +202,142 @@ data class VehicleState(
     val lastUpdatedEpochMs: Long = 0L,
     val isCloudConnected: Boolean = false,
     val modeLabel: String = "Demo",
-    val gacSessionState: String = "demo" // "demo" | "connected" | "offline" | "auth_expired"
+    val gacSessionState: String = "demo", // "demo" | "connected" | "offline" | "auth_expired"
+    val chargingMode: String = "",
+    val chargeWindowStart: String = "",
+    val chargeWindowStop: String = "",
+    val chargeWeeklyMask: Int = 0,
+    val chargeEndType: Int = 0
 )
+
+data class ChargingPlannerState(
+    val targetSocPct: Int = 90,
+    val chargerKw: Double = 7.0,
+    val useLiveCarPower: Boolean = false,
+    val includeObcLoss: Boolean = true,
+    val startMode: String = "now", // "now" | "tou_22" | "custom"
+    val customStartHour: Int = 22,
+    val customStartMinute: Int = 0,
+    val sending: Boolean = false,
+    val statusMessage: String = "",
+    val isError: Boolean = false
+)
+
+data class ChargingPlanEstimate(
+    val currentSocPct: Double,
+    val targetSocPct: Int,
+    val deltaSocPct: Double,
+    val batteryCapacityKwh: Double,
+    val energyToBatteryKwh: Double,
+    val gridEnergyKwh: Double,
+    val effectiveBatteryKw: Double,
+    val obcEfficiency: Double,
+    val baseMinutes: Int,
+    val taperMinutes: Int,
+    val totalMinutes: Int,
+    val startHour: Int,
+    val startMinute: Int,
+    val stopHour: Int,
+    val stopMinute: Int,
+    val startHHmm: String,
+    val stopHHmm: String,
+    val crossesMidnight: Boolean,
+    val estimatedCostBaht: Double
+) {
+    val durationLabel: String
+        get() {
+            if (totalMinutes <= 0) return "ถึงเป้าหมายแล้ว"
+            val h = totalMinutes / 60
+            val m = totalMinutes % 60
+            return when {
+                h > 0 && m > 0 -> "$h ชม. $m นาที"
+                h > 0 -> "$h ชม."
+                else -> "$m นาที"
+            }
+        }
+}
+
+fun resolveChargingStartClock(
+    planner: ChargingPlannerState,
+    nowMillis: Long = System.currentTimeMillis()
+): Pair<Int, Int> {
+    return when (planner.startMode) {
+        "tou_22" -> 22 to 0
+        "custom" -> planner.customStartHour.coerceIn(0, 23) to planner.customStartMinute.coerceIn(0, 59)
+        else -> {
+            val cal = Calendar.getInstance().apply {
+                timeInMillis = nowMillis + 60_000L
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
+            cal.get(Calendar.HOUR_OF_DAY) to cal.get(Calendar.MINUTE)
+        }
+    }
+}
+
+fun computeChargingPlan(
+    currentSocPct: Double,
+    targetSocPct: Int,
+    batteryCapacityKwh: Double,
+    chargerKw: Double,
+    useLiveCarPower: Boolean,
+    includeObcLoss: Boolean,
+    startHour: Int,
+    startMinute: Int,
+    tariffRateBahtPerKwh: Double,
+    nowMillis: Long = System.currentTimeMillis()
+): ChargingPlanEstimate {
+    val clampedTarget = targetSocPct.coerceIn(50, 100)
+    val safeSoc = currentSocPct.coerceIn(0.0, 100.0)
+    val safeCap = batteryCapacityKwh.coerceAtLeast(10.0)
+    val deltaSoc = (clampedTarget.toDouble() - safeSoc).coerceAtLeast(0.0)
+    val energyToBattery = safeCap * (deltaSoc / 100.0)
+    val obcEfficiency = if (useLiveCarPower || !includeObcLoss) 1.0 else 0.92
+    val safeChargerKw = chargerKw.coerceIn(1.0, 250.0)
+    val effectiveKw = safeChargerKw * obcEfficiency
+    val baseMinDouble = if (deltaSoc <= 0.0) 0.0 else (energyToBattery / effectiveKw) * 60.0
+    val taperMinDouble = if (deltaSoc > 0.0 && clampedTarget > 95 && safeChargerKw >= 5.0) {
+        ((clampedTarget - 95) / 5.0) * 12.0
+    } else 0.0
+    val totalMin = if (deltaSoc <= 0.0) 0 else ceil(baseMinDouble + taperMinDouble).toInt().coerceAtLeast(1)
+    val gridEnergy = energyToBattery / obcEfficiency
+    val costBaht = gridEnergy * tariffRateBahtPerKwh
+
+    val startCal = Calendar.getInstance().apply {
+        timeInMillis = nowMillis
+        set(Calendar.HOUR_OF_DAY, startHour.coerceIn(0, 23))
+        set(Calendar.MINUTE, startMinute.coerceIn(0, 59))
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+    }
+    val stopCal = (startCal.clone() as Calendar).apply {
+        add(Calendar.MINUTE, totalMin)
+    }
+    val crossesMidnight = stopCal.get(Calendar.DAY_OF_YEAR) != startCal.get(Calendar.DAY_OF_YEAR) ||
+        stopCal.get(Calendar.YEAR) != startCal.get(Calendar.YEAR)
+
+    return ChargingPlanEstimate(
+        currentSocPct = safeSoc,
+        targetSocPct = clampedTarget,
+        deltaSocPct = deltaSoc,
+        batteryCapacityKwh = safeCap,
+        energyToBatteryKwh = energyToBattery,
+        gridEnergyKwh = gridEnergy,
+        effectiveBatteryKw = effectiveKw,
+        obcEfficiency = obcEfficiency,
+        baseMinutes = ceil(baseMinDouble).toInt(),
+        taperMinutes = ceil(taperMinDouble).toInt(),
+        totalMinutes = totalMin,
+        startHour = startCal.get(Calendar.HOUR_OF_DAY),
+        startMinute = startCal.get(Calendar.MINUTE),
+        stopHour = stopCal.get(Calendar.HOUR_OF_DAY),
+        stopMinute = stopCal.get(Calendar.MINUTE),
+        startHHmm = String.format(Locale.US, "%02d:%02d", startCal.get(Calendar.HOUR_OF_DAY), startCal.get(Calendar.MINUTE)),
+        stopHHmm = String.format(Locale.US, "%02d:%02d", stopCal.get(Calendar.HOUR_OF_DAY), stopCal.get(Calendar.MINUTE)),
+        crossesMidnight = crossesMidnight,
+        estimatedCostBaht = costBaht
+    )
+}
 
 data class SyncSettingsState(
     val autoRefreshOnReconnect: Boolean = true,
@@ -267,7 +404,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.18.7",
+    val currentVersion: String = "2.19.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
@@ -308,7 +445,8 @@ enum class ActiveDialog {
     SELF_SPLIT_PICKER,
     TARIFF_SETTINGS,
     VEHICLE_PERSONALIZE,
-    SETTINGS_HUB
+    SETTINGS_HUB,
+    CHARGING_PLANNER
 }
 
 // ==================== UNIVERSAL GAC MULTI-MODEL CATALOG & PERSONALIZATION ====================

@@ -85,6 +85,7 @@ fun RightVehicleColumn(
     onSaveTrip: (String) -> Unit,
     onOpenTripHistory: () -> Unit,
     onOpenTariffSettings: () -> Unit = {},
+    onOpenChargingPlanner: () -> Unit = {},
     onSyncNow: () -> Unit,
     onOpenGacLogin: () -> Unit
 ) {
@@ -137,7 +138,8 @@ fun RightVehicleColumn(
                                 vehicle = vehicle,
                                 brandProfile = brandProfile,
                                 p = p,
-                                onCycleTpmsUnit = onCycleTpmsUnit
+                                onCycleTpmsUnit = onCycleTpmsUnit,
+                                onOpenChargingPlanner = onOpenChargingPlanner
                             )
 
                             FourSubMetricsRow(
@@ -401,7 +403,8 @@ private fun ChassisTpmsBlueprintCard(
     vehicle: VehicleState,
     brandProfile: VehicleBrandProfile,
     p: CockpitPalette,
-    onCycleTpmsUnit: () -> Unit
+    onCycleTpmsUnit: () -> Unit,
+    onOpenChargingPlanner: () -> Unit = {}
 ) {
     CockpitSubCard(
         modifier = modifier,
@@ -488,7 +491,9 @@ private fun ChassisTpmsBlueprintCard(
                         isCharging = vehicle.isCharging,
                         compact = false,
                         p = p,
-                        modifier = Modifier.offset(y = 6.dp)
+                        modifier = Modifier
+                            .offset(y = 6.dp)
+                            .clickable { onOpenChargingPlanner() }
                     )
                 }
             }
@@ -508,11 +513,12 @@ private fun ChassisTpmsBlueprintCard(
             }
         }
 
-        // Integrated Battery Summary Footer Bar
+        // Integrated Battery Summary Footer Bar (tap to open Charging Time Calculator & GAC Schedule)
         BatteryDetailsFooterBar(
             vehicle = vehicle,
             compact = false,
-            p = p
+            p = p,
+            modifier = Modifier.clickable { onOpenChargingPlanner() }
         )
             }
         }

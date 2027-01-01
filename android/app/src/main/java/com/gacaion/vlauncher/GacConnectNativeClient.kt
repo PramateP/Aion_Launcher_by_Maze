@@ -23,6 +23,7 @@ import java.security.interfaces.RSAPublicKey
 import java.security.spec.PKCS8EncodedKeySpec
 import java.security.spec.RSAPublicKeySpec
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
 import javax.crypto.Cipher
@@ -1853,6 +1854,19 @@ class GacConnectNativeClient(private val context: Context) {
                 2 -> "loop"
                 else -> null
             }
+            val rawWeekly = optExactInt(chg, "weeklyReservation")
+            val chargeWeekly = if (rawWeekly != null && rawWeekly in 0..127) rawWeekly else null
+            val rawEndType = optExactInt(chg, "chargingEndType")
+            val chargeEndType = if (rawEndType == 0 || rawEndType == 1) rawEndType else null
+            val dailyStartRaw = optFiniteDouble(chg, "dailyReservationStartTime")?.toLong()
+            val dailyStopRaw = optFiniteDouble(chg, "dailyReservationStopTime")?.toLong()
+            val startStruct = chg.optJSONObject("startTime")
+            val stopStruct = chg.optJSONObject("stopTime")
+            val isNotSetPlaceholder = (dailyStartRaw == 0L && dailyStopRaw == 0L) &&
+                (startStruct == null || (optExactInt(startStruct, "hour") == 0 && optExactInt(startStruct, "minute") == 0)) &&
+                (stopStruct == null || (optExactInt(stopStruct, "hour") == 0 && optExactInt(stopStruct, "minute") == 0))
+            val chargeWindowStart = if (isNotSetPlaceholder) null else parseChargeWindowClock(chg, "startTime", "dailyReservationStartTime")
+            val chargeWindowStop = if (isNotSetPlaceholder) null else parseChargeWindowClock(chg, "stopTime", "dailyReservationStopTime")
             val curA = if (notInvalid(chg, "chargingCurrentFlag")) {
                 optFiniteDouble(chg, "chargingCurrent")?.takeIf { it >= 0.0 && it < CURRENT_UNKNOWN_THRESHOLD }
             } else null
@@ -2027,6 +2041,10 @@ class GacConnectNativeClient(private val context: Context) {
                 if (isCharging != null) put("isCharging", isCharging)
                 if (chargeEnded != null) put("chargeEnded", chargeEnded)
                 if (chargingMode != null) put("chargingMode", chargingMode)
+                if (chargeWindowStart != null) put("chargeWindowStart", chargeWindowStart)
+                if (chargeWindowStop != null) put("chargeWindowStop", chargeWindowStop)
+                if (chargeWeekly != null) put("chargeWeekly", chargeWeekly)
+                if (chargeEndType != null) put("chargeEndType", chargeEndType)
                 if (pluggedIn != null) put("pluggedIn", pluggedIn)
                 if (powerKw != null) put("chargePowerKw", powerKw)
                 if (voltV != null) put("hvVoltage", voltV)
@@ -2085,6 +2103,97 @@ class GacConnectNativeClient(private val context: Context) {
                 put("error", e.message ?: "ไม่สามารถดึงสถานะรถจาก GAC ได้")
             }
         }
+    }
+
+    // ==================== Charging Schedule Helpers (vehicle.py / models.py Parity) ====================
+
+    private fun parseChargeWindowClock(chg: JSONObject, structKey: String, dailyKey: String): String? {
+        val struct = chg.optJSONObject(structKey)
+        if (struct != null) {
+            val h = optExactInt(struct, "hour")
+            val m = optExactInt(struct, "minute")
+            if (h != null && m != null && h in 0..23 && m in 0..59) {
+                return String.format(Locale.US, "%02d:%02d", h, m)
+            }
+        }
+        val raw = optFiniteDouble(chg, dailyKey)?.toLong() ?: return null
+        val twoDaysMs = 2L * 86_400_000L
+        if (raw in 0L until twoDaysMs) {
+            val h = ((raw / 3_600_000L) % 24L).toInt()
+            val m = ((raw / 60_000L) % 60L).toInt()
+            return String.format(Locale.US, "%02d:%02d", h, m)
+        }
+        if (raw in twoDaysMs until 253_402_300_800_000L) {
+            val fmt = SimpleDateFormat("HH:mm", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("GMT+8")
+            }
+            return fmt.format(java.util.Date(raw))
+        }
+        return null
+    }
+
+    private fun buildCalendarStruct(cal: Calendar): Map<String, Any> = linkedMapOf(
+        "year" to cal.get(Calendar.YEAR),
+        "month" to (cal.get(Calendar.MONTH) + 1),
+        "day" to cal.get(Calendar.DAY_OF_MONTH),
+        "hour" to cal.get(Calendar.HOUR_OF_DAY),
+        "minute" to cal.get(Calendar.MINUTE),
+        "second" to 0,
+        "millisecond" to 0
+    )
+
+    private fun nextScheduleMinute(tz: TimeZone): Calendar =
+        Calendar.getInstance(tz).apply {
+            add(Calendar.SECOND, 90)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+        }
+
+    /**
+     * Exact parity with wattferry/gac-connect/vehicle.py `_next_window`:
+     * weekday bitmask uses Mon=1, Tue=2, ..., Sun=64 (0 = one-time any day).
+     */
+    private fun computeNextChargeWindow(
+        sh: Int,
+        sm: Int,
+        eh: Int,
+        em: Int,
+        tz: TimeZone,
+        weekly: Int,
+        openNow: Boolean = true
+    ): Pair<Calendar, Calendar> {
+        val now = Calendar.getInstance(tz)
+        val start = (now.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, sh)
+            set(Calendar.MINUTE, sm)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            add(Calendar.DAY_OF_MONTH, -1)
+        }
+        repeat(16) {
+            val stop = (start.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, eh)
+                set(Calendar.MINUTE, em)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= start.timeInMillis) {
+                    add(Calendar.DAY_OF_MONTH, 1)
+                }
+            }
+            val pyWeekday = (start.get(Calendar.DAY_OF_WEEK) + 5) % 7 // Calendar.MONDAY(2)->0 .. SUNDAY(1)->6
+            val dayMatch = (weekly == 0) || ((weekly and (1 shl pyWeekday)) != 0)
+            val timeMatch = if (openNow) stop.timeInMillis > now.timeInMillis else start.timeInMillis > now.timeInMillis
+            if (dayMatch && timeMatch) {
+                return start to stop
+            }
+            start.add(Calendar.DAY_OF_MONTH, 1)
+        }
+        val fallbackStop = (start.clone() as Calendar).apply {
+            set(Calendar.HOUR_OF_DAY, eh)
+            set(Calendar.MINUTE, em)
+            if (timeInMillis <= start.timeInMillis) add(Calendar.DAY_OF_MONTH, 1)
+        }
+        return start to fallbackStop
     }
 
     // ==================== Remote Commands (commands.py Parity) ====================
@@ -2182,6 +2291,61 @@ class GacConnectNativeClient(private val context: Context) {
                     "identifier" to mapOf("vin" to vin),
                     "operations" to listOf(mapOf("chargingMode" to 0))
                 )
+                "charge-schedule-once" -> {
+                    val sh = ((params["startHour"] as? Number)?.toInt() ?: 22).coerceIn(0, 23)
+                    val sm = ((params["startMinute"] as? Number)?.toInt() ?: 0).coerceIn(0, 59)
+                    val eh = ((params["stopHour"] as? Number)?.toInt() ?: 6).coerceIn(0, 23)
+                    val em = ((params["stopMinute"] as? Number)?.toInt() ?: 0).coerceIn(0, 59)
+                    if (sh == eh && sm == em) {
+                        throw IllegalArgumentException("เวลาเริ่มและเวลาหยุดชาร์จต้องไม่ตรงกัน")
+                    }
+                    val tz = TimeZone.getTimeZone(getRegionInfo(region).tz)
+                    val (rawStart, stopCal) = computeNextChargeWindow(sh, sm, eh, em, tz, weekly = 0, openNow = true)
+                    val minStart = nextScheduleMinute(tz)
+                    val startCal = if (rawStart.timeInMillis >= minStart.timeInMillis) rawStart else minStart
+                    if (startCal.timeInMillis >= stopCal.timeInMillis) {
+                        throw IllegalArgumentException("ช่วงเวลาสิ้นสุดเร็วกว่าเวลาเริ่มชาร์จ กรุณาเพิ่ม % เป้าหมายหรือขยับเวลาเริ่ม")
+                    }
+                    "$pfx/charging/reservation" to linkedMapOf(
+                        "identifier" to mapOf("vin" to vin),
+                        "operations" to listOf(
+                            linkedMapOf(
+                                "chargingMode" to 1,
+                                "chargingEndType" to 0,
+                                "startTime" to buildCalendarStruct(startCal),
+                                "stopTime" to buildCalendarStruct(stopCal)
+                            )
+                        )
+                    )
+                }
+                "charge-schedule-loop" -> {
+                    val sh = ((params["startHour"] as? Number)?.toInt() ?: 22).coerceIn(0, 23)
+                    val sm = ((params["startMinute"] as? Number)?.toInt() ?: 0).coerceIn(0, 59)
+                    val eh = ((params["stopHour"] as? Number)?.toInt() ?: 6).coerceIn(0, 23)
+                    val em = ((params["stopMinute"] as? Number)?.toInt() ?: 0).coerceIn(0, 59)
+                    val weekly = ((params["weekly"] as? Number)?.toInt() ?: 127).coerceIn(1, 127)
+                    if (sh == eh && sm == em) {
+                        throw IllegalArgumentException("เวลาเริ่มและเวลาหยุดชาร์จต้องไม่ตรงกัน")
+                    }
+                    val tz = TimeZone.getTimeZone(getRegionInfo(region).tz)
+                    val (startCal, stopCal) = computeNextChargeWindow(sh, sm, eh, em, tz, weekly = weekly, openNow = true)
+                    val startMs = (sh * 60L + sm) * 60_000L
+                    val stopMs = (eh * 60L + em) * 60_000L + if (eh * 60 + em <= sh * 60 + sm) 86_400_000L else 0L
+                    "$pfx/charging/reservation" to linkedMapOf(
+                        "identifier" to mapOf("vin" to vin),
+                        "operations" to listOf(
+                            linkedMapOf(
+                                "dailyReservationStartTime" to startMs,
+                                "dailyReservationStopTime" to stopMs,
+                                "weeklyReservation" to weekly,
+                                "chargingMode" to 2,
+                                "chargingEndType" to 0,
+                                "startTime" to buildCalendarStruct(startCal),
+                                "stopTime" to buildCalendarStruct(stopCal)
+                            )
+                        )
+                    )
+                }
                 else -> throw IllegalArgumentException("ไม่รองรับคำสั่ง $commandName")
             }
 

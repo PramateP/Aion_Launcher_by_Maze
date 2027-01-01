@@ -55,7 +55,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.18.7).
+ * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.19.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -161,6 +161,9 @@ class CockpitController(
 
     private val _tariff = MutableStateFlow(loadElectricityTariff())
     val tariff: StateFlow<ElectricityTariffState> = _tariff.asStateFlow()
+
+    private val _chargingPlanner = MutableStateFlow(loadChargingPlannerPrefs())
+    val chargingPlanner: StateFlow<ChargingPlannerState> = _chargingPlanner.asStateFlow()
 
     private val _network = MutableStateFlow(NetworkUiState())
     val network: StateFlow<NetworkUiState> = _network.asStateFlow()
@@ -296,6 +299,13 @@ class CockpitController(
         if (dialog == ActiveDialog.NETWORK_SWITCHER) refreshNetworkFromJson(networkMonitor.getStatusJson())
         if (dialog == ActiveDialog.GIT_UPDATER) refreshUpdaterStatus()
         if (dialog == ActiveDialog.GAC_LOGIN) syncGacSessionToUi()
+        if (dialog == ActiveDialog.CHARGING_PLANNER) {
+            _chargingPlanner.update { cur ->
+                val curSocCeil = ceil(_vehicle.value.socPct).toInt().coerceIn(50, 100)
+                val target = if (cur.targetSocPct < curSocCeil && curSocCeil < 99) curSocCeil else cur.targetSocPct
+                cur.copy(targetSocPct = target, statusMessage = "", isError = false)
+            }
+        }
         _activeDialog.value = dialog
     }
 
@@ -1841,6 +1851,165 @@ class CockpitController(
         showToast("ตั้งเรทค่าไฟ: ${next.modeLabel} (${String.format(Locale.US, "%.2f", next.rateBahtPerKwh)} บาท/kWh)")
     }
 
+    // ==================== Charging Time Calculator & Direct GAC Schedule ====================
+
+    private fun loadChargingPlannerPrefs(): ChargingPlannerState {
+        val target = prefs.getInt("chg_plan_target_soc", 90).coerceIn(50, 100)
+        val kw = prefs.getFloat("chg_plan_power_kw", 7.0f).toDouble().coerceIn(1.0, 250.0)
+        val loss = prefs.getBoolean("chg_plan_include_loss", true)
+        val mode = prefs.getString("chg_plan_start_mode", "now") ?: "now"
+        val validMode = if (mode in setOf("now", "tou_22", "custom")) mode else "now"
+        val hour = prefs.getInt("chg_plan_start_hour", 22).coerceIn(0, 23)
+        val minute = prefs.getInt("chg_plan_start_minute", 0).coerceIn(0, 59)
+        return ChargingPlannerState(
+            targetSocPct = target,
+            chargerKw = kw,
+            includeObcLoss = loss,
+            startMode = validMode,
+            customStartHour = hour,
+            customStartMinute = minute
+        )
+    }
+
+    private fun persistChargingPlannerPrefs(st: ChargingPlannerState) {
+        prefs.edit()
+            .putInt("chg_plan_target_soc", st.targetSocPct)
+            .putFloat("chg_plan_power_kw", st.chargerKw.toFloat())
+            .putBoolean("chg_plan_include_loss", st.includeObcLoss)
+            .putString("chg_plan_start_mode", st.startMode)
+            .putInt("chg_plan_start_hour", st.customStartHour)
+            .putInt("chg_plan_start_minute", st.customStartMinute)
+            .apply()
+    }
+
+    fun updateChargingTargetSoc(pct: Int) {
+        val next = _chargingPlanner.value.copy(targetSocPct = pct.coerceIn(50, 100), statusMessage = "", isError = false)
+        _chargingPlanner.value = next
+        persistChargingPlannerPrefs(next)
+    }
+
+    fun updateChargingPowerKw(kw: Double, useLive: Boolean = false) {
+        val next = _chargingPlanner.value.copy(
+            chargerKw = kw.coerceIn(1.0, 250.0),
+            useLiveCarPower = useLive,
+            statusMessage = "",
+            isError = false
+        )
+        _chargingPlanner.value = next
+        persistChargingPlannerPrefs(next)
+    }
+
+    fun setChargingIncludeObcLoss(include: Boolean) {
+        val next = _chargingPlanner.value.copy(includeObcLoss = include, statusMessage = "", isError = false)
+        _chargingPlanner.value = next
+        persistChargingPlannerPrefs(next)
+    }
+
+    fun setChargingStartMode(mode: String) {
+        val valid = if (mode in setOf("now", "tou_22", "custom")) mode else "now"
+        val next = _chargingPlanner.value.copy(startMode = valid, statusMessage = "", isError = false)
+        _chargingPlanner.value = next
+        persistChargingPlannerPrefs(next)
+    }
+
+    fun adjustChargingCustomStart(deltaMinutes: Int) {
+        val cur = _chargingPlanner.value
+        val baseTotal = if (cur.startMode == "tou_22") 22 * 60 else cur.customStartHour * 60 + cur.customStartMinute
+        val wrapped = ((baseTotal + deltaMinutes) % 1440 + 1440) % 1440
+        val next = cur.copy(
+            startMode = "custom",
+            customStartHour = wrapped / 60,
+            customStartMinute = wrapped % 60,
+            statusMessage = "",
+            isError = false
+        )
+        _chargingPlanner.value = next
+        persistChargingPlannerPrefs(next)
+    }
+
+    fun applyCalculatedChargeSchedule(loopDaily: Boolean) {
+        if (!gacClient.isAuthenticated()) {
+            _chargingPlanner.update {
+                it.copy(statusMessage = "กรุณาล็อกอินบัญชี GAC Cloud ก่อนส่งคำสั่งลงรถ", isError = true)
+            }
+            openDialog(ActiveDialog.GAC_LOGIN)
+            return
+        }
+        val st = _chargingPlanner.value
+        val veh = _vehicle.value
+        val effectiveKw = if (st.useLiveCarPower && veh.isCharging && veh.chargePowerKw >= 0.5) veh.chargePowerKw else st.chargerKw
+        val (sh, sm) = resolveChargingStartClock(st)
+        val plan = computeChargingPlan(
+            currentSocPct = veh.socPct,
+            targetSocPct = st.targetSocPct,
+            batteryCapacityKwh = activeBrandProfile.batteryCapacityKwh,
+            chargerKw = effectiveKw,
+            useLiveCarPower = st.useLiveCarPower && veh.isCharging && veh.chargePowerKw >= 0.5,
+            includeObcLoss = st.includeObcLoss,
+            startHour = sh,
+            startMinute = sm,
+            tariffRateBahtPerKwh = _tariff.value.rateBahtPerKwh
+        )
+        if (plan.totalMinutes <= 0) {
+            _chargingPlanner.update { it.copy(statusMessage = "แบตเตอรี่ปัจจุบันถึงเป้าหมาย ${st.targetSocPct}% แล้ว", isError = false) }
+            showToast("แบตเตอรี่ปัจจุบันถึงเป้าหมายแล้ว")
+            return
+        }
+        val cmdName = if (loopDaily) "charge-schedule-loop" else "charge-schedule-once"
+        val params = JSONObject().apply {
+            put("startHour", plan.startHour)
+            put("startMinute", plan.startMinute)
+            put("stopHour", plan.stopHour)
+            put("stopMinute", plan.stopMinute)
+            if (loopDaily) put("weekly", 127)
+        }
+        _chargingPlanner.update {
+            it.copy(sending = true, statusMessage = "กำลังส่งตารางชาร์จ ${plan.startHHmm}–${plan.stopHHmm} น. ไปยังรถ...", isError = false)
+        }
+        scope.launch(Dispatchers.IO) {
+            val res = gacClient.sendCommand(_gacAuth.value.activeVin, cmdName, params)
+            val ok = res.optBoolean("ok", false)
+            val msg = if (ok) {
+                if (loopDaily) "ตั้งเวลาชาร์จซ้ำทุกวัน ${plan.startHHmm}–${plan.stopHHmm} น. ลงรถสำเร็จแล้ว"
+                else "ตั้งเวลาชาร์จครั้งเดียว ${plan.startHHmm}–${plan.stopHHmm} น. ลงรถสำเร็จแล้ว"
+            } else {
+                res.optString("error", "ตั้งเวลาชาร์จลงรถไม่สำเร็จ")
+            }
+            _chargingPlanner.update {
+                it.copy(sending = false, statusMessage = msg, isError = !ok)
+            }
+            showToast(msg)
+            if (ok) {
+                delay(1500)
+                fetchGacVehicleStatusNow(silent = true)
+            }
+        }
+    }
+
+    fun setChargeNowOnVehicle() {
+        if (!gacClient.isAuthenticated()) {
+            openDialog(ActiveDialog.GAC_LOGIN)
+            return
+        }
+        _chargingPlanner.update {
+            it.copy(sending = true, statusMessage = "กำลังส่งคำสั่งเปิดชาร์จทันที (ปิดตารางเวลา)...", isError = false)
+        }
+        scope.launch(Dispatchers.IO) {
+            val res = gacClient.sendCommand(_gacAuth.value.activeVin, "charge-now", null)
+            val ok = res.optBoolean("ok", false)
+            val msg = if (ok) "ส่งคำสั่งชาร์จทันที (Free Mode) เรียบร้อยแล้ว"
+            else res.optString("error", "ส่งคำสั่งชาร์จทันทีไม่สำเร็จ")
+            _chargingPlanner.update {
+                it.copy(sending = false, statusMessage = msg, isError = !ok)
+            }
+            showToast(msg)
+            if (ok) {
+                delay(1500)
+                fetchGacVehicleStatusNow(silent = true)
+            }
+        }
+    }
+
     fun resetTrip(slot: String) {
         val fresh = TripSlot(lastObservedSocPct = _vehicle.value.socPct)
         if (slot == "A") {
@@ -2543,6 +2712,11 @@ class CockpitController(
                             pluggedIn = if (s.has("pluggedIn")) s.optBoolean("pluggedIn", cur.pluggedIn) else cur.pluggedIn,
                             chargePowerKw = if (s.has("chargePowerKw")) s.optDouble("chargePowerKw", cur.chargePowerKw) else cur.chargePowerKw,
                             chargeRemainMin = if (s.has("chargeRemainMin")) s.optInt("chargeRemainMin", cur.chargeRemainMin) else cur.chargeRemainMin,
+                            chargingMode = if (s.has("chargingMode")) s.optString("chargingMode", cur.chargingMode) else cur.chargingMode,
+                            chargeWindowStart = if (s.has("chargeWindowStart")) s.optString("chargeWindowStart", cur.chargeWindowStart) else cur.chargeWindowStart,
+                            chargeWindowStop = if (s.has("chargeWindowStop")) s.optString("chargeWindowStop", cur.chargeWindowStop) else cur.chargeWindowStop,
+                            chargeWeeklyMask = if (s.has("chargeWeekly")) s.optInt("chargeWeekly", cur.chargeWeeklyMask) else cur.chargeWeeklyMask,
+                            chargeEndType = if (s.has("chargeEndType")) s.optInt("chargeEndType", cur.chargeEndType) else cur.chargeEndType,
                             hvVoltage = if (s.has("hvVoltage")) s.optDouble("hvVoltage", cur.hvVoltage) else cur.hvVoltage,
                             odometerKm = if (s.has("odometerKm")) s.optLong("odometerKm", cur.odometerKm) else cur.odometerKm,
                             consumptionKwh100 = if (s.has("consumptionKwh100")) s.optDouble("consumptionKwh100", cur.consumptionKwh100) else cur.consumptionKwh100,

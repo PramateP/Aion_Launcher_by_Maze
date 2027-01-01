@@ -362,7 +362,8 @@ fun GacVehicleSplitScreen(
                             vehicle = vehicle,
                             brandProfile = brandProfile,
                             p = p,
-                            onCycleTpmsUnit = controller::cycleTpmsUnit
+                            onCycleTpmsUnit = controller::cycleTpmsUnit,
+                            onOpenChargingPlanner = { controller.openDialog(ActiveDialog.CHARGING_PLANNER) }
                         )
 
                         // Row 4: 4 Sub-Metrics Strip
@@ -507,7 +508,8 @@ private fun SplitBlueprintTpmsCard(
     vehicle: VehicleState,
     brandProfile: VehicleBrandProfile,
     p: CockpitPalette,
-    onCycleTpmsUnit: () -> Unit
+    onCycleTpmsUnit: () -> Unit,
+    onOpenChargingPlanner: () -> Unit = {}
 ) {
     CockpitSubCard(
         modifier = modifier,
@@ -574,7 +576,9 @@ private fun SplitBlueprintTpmsCard(
                         isCharging = vehicle.isCharging,
                         compact = true,
                         p = p,
-                        modifier = Modifier.offset(y = 3.dp)
+                        modifier = Modifier
+                            .offset(y = 3.dp)
+                            .clickable { onOpenChargingPlanner() }
                     )
                 }
             }
@@ -592,7 +596,8 @@ private fun SplitBlueprintTpmsCard(
         BatteryDetailsFooterBar(
             vehicle = vehicle,
             compact = true,
-            p = p
+            p = p,
+            modifier = Modifier.clickable { onOpenChargingPlanner() }
         )
             }
         }

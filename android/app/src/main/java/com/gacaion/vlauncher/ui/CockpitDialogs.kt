@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
@@ -64,6 +65,7 @@ fun CockpitDialogsHost(controller: CockpitController) {
         ActiveDialog.TARIFF_SETTINGS -> TariffSettingsDialog(controller)
         ActiveDialog.VEHICLE_PERSONALIZE -> VehiclePersonalizeDialog(controller)
         ActiveDialog.SETTINGS_HUB -> SettingsHubDialog(controller)
+        ActiveDialog.CHARGING_PLANNER -> ChargingPlannerDialog(controller)
         ActiveDialog.NONE -> Unit
     }
 
@@ -2099,8 +2101,13 @@ private fun SettingsHubDialog(controller: CockpitController) {
                             color = p.textSecondary
                         )
                     }
-                    Button(onClick = { controller.openDialog(ActiveDialog.VEHICLE_PERSONALIZE) }) {
-                        Text("ปรับแต่งรถ / โลโก้", maxLines = 1, softWrap = false)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { controller.openDialog(ActiveDialog.CHARGING_PLANNER) }) {
+                            Text("⚡ คำนวณเวลาชาร์จ", maxLines = 1, softWrap = false)
+                        }
+                        Button(onClick = { controller.openDialog(ActiveDialog.VEHICLE_PERSONALIZE) }) {
+                            Text("ปรับแต่งรถ / โลโก้", maxLines = 1, softWrap = false)
+                        }
                     }
                 }
             }
@@ -2357,6 +2364,504 @@ private fun SettingsTileCard(
                 Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(subtitle, fontSize = 11.sp, color = p.textSecondary, maxLines = 2, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+// ==================== 13. EV CHARGING TIME CALCULATOR & DIRECT GAC SCHEDULE ====================
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ChargingPlannerDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val vehicle by controller.vehicle.collectAsState()
+    val planner by controller.chargingPlanner.collectAsState()
+    val ownerProfile by controller.ownerProfile.collectAsState()
+    val tariff by controller.tariff.collectAsState()
+    val brand = remember(ownerProfile.modelId) { GacVehicleCatalog.byId(ownerProfile.modelId) }
+
+    val hasLivePower = vehicle.isCharging && vehicle.chargePowerKw >= 0.5
+    val useLive = planner.useLiveCarPower && hasLivePower
+    val effectiveKw = if (useLive) vehicle.chargePowerKw else planner.chargerKw
+    val (startH, startM) = resolveChargingStartClock(planner)
+    val plan = computeChargingPlan(
+        currentSocPct = vehicle.socPct,
+        targetSocPct = planner.targetSocPct,
+        batteryCapacityKwh = brand.batteryCapacityKwh,
+        chargerKw = effectiveKw,
+        useLiveCarPower = useLive,
+        includeObcLoss = planner.includeObcLoss,
+        startHour = startH,
+        startMinute = startM,
+        tariffRateBahtPerKwh = tariff.rateBahtPerKwh
+    )
+
+    val currentScheduleLabel = when (vehicle.chargingMode) {
+        "free" -> "ชาร์จทันที (Free Mode)"
+        "once" -> if (vehicle.chargeWindowStart.isNotBlank() && vehicle.chargeWindowStop.isNotBlank()) {
+            "ตั้งเวลาครั้งเดียว (${vehicle.chargeWindowStart}–${vehicle.chargeWindowStop} น.)"
+        } else {
+            "โหมดตั้งเวลาครั้งเดียว (ยังไม่ได้ระบุช่วงเวลา)"
+        }
+        "loop" -> if (vehicle.chargeWindowStart.isNotBlank() && vehicle.chargeWindowStop.isNotBlank()) {
+            "ตั้งซ้ำ (${vehicle.chargeWindowStart}–${vehicle.chargeWindowStop} น.)"
+        } else {
+            "โหมดตั้งซ้ำตามตาราง"
+        }
+        else -> if (vehicle.isCloudConnected) "รอข้อมูลตารางจากรถ" else "โหมดจำลอง (Demo)"
+    }
+
+    val tabStyle = TextStyle(fontFeatureSettings = "tnum")
+
+    CockpitDialogShell(
+        title = "⚡ คำนวณเวลาชาร์จจริง & ตั้งเวลาลงรถ",
+        subtitle = "คำนวณเวลาหยุดชาร์จ (HH:mm) จากแบตล่าสุด • ส่งตาราง AC ผ่าน GAC Cloud ได้โดยไม่ต้องใช้ PIN",
+        widthFraction = 0.86f,
+        maxHeightDp = 660,
+        onDismiss = controller::closeDialogs
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // LEFT COLUMN: Controls (52%)
+            Column(
+                modifier = Modifier
+                    .weight(0.52f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Current Battery Strip
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = p.surfaceHigh,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, p.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                "แบตปัจจุบัน ${String.format(Locale.US, "%.1f", vehicle.socPct)}% (${vehicle.rangeKm} กม.)",
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = p.textPrimary,
+                                style = tabStyle
+                            )
+                            Text(
+                                "${brand.displayName} • ความจุ ${String.format(Locale.US, "%.1f", brand.batteryCapacityKwh)} kWh" +
+                                    if (vehicle.isCharging) " • ⚡ กำลังชาร์จ ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)} kW" else "",
+                                fontSize = 10.5.sp,
+                                color = if (vehicle.isCharging) p.success else p.textSecondary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        if (vehicle.isCloudConnected) {
+                            IconButton(
+                                onClick = { controller.fetchGacVehicleStatusNow() },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(Icons.Rounded.Refresh, contentDescription = "ซิงค์แบตล่าสุด", tint = p.primary, modifier = Modifier.size(19.dp))
+                            }
+                        }
+                    }
+                }
+
+                // Target SoC Selector
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(p.surfaceHigh)
+                        .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("1. เป้าหมาย % แบตเตอรี่", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                        Text(
+                            "${planner.targetSocPct}%",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Black,
+                            color = p.primary,
+                            style = tabStyle
+                        )
+                    }
+                    Slider(
+                        value = planner.targetSocPct.toFloat(),
+                        onValueChange = { controller.updateChargingTargetSoc(it.roundToInt()) },
+                        valueRange = 50f..100f,
+                        steps = 49
+                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(80, 85, 90, 95, 100).forEach { pct ->
+                            FilterChip(
+                                selected = planner.targetSocPct == pct,
+                                onClick = { controller.updateChargingTargetSoc(pct) },
+                                label = { Text("$pct%", style = tabStyle, maxLines = 1, softWrap = false, fontSize = 11.5.sp) }
+                            )
+                        }
+                    }
+                }
+
+                // Charger Power Selector
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(p.surfaceHigh)
+                        .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("2. กำลังไฟตู้ชาร์จ (kW)", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            OutlinedButton(
+                                onClick = { controller.updateChargingPowerKw((effectiveKw - 0.5).coerceAtLeast(1.0), useLive = false) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.height(30.dp)
+                            ) { Text("-0.5", fontSize = 11.sp, style = tabStyle) }
+                            Text(
+                                "${String.format(Locale.US, "%.1f", effectiveKw)} kW",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                color = p.primary,
+                                style = tabStyle
+                            )
+                            OutlinedButton(
+                                onClick = { controller.updateChargingPowerKw((effectiveKw + 0.5).coerceAtMost(250.0), useLive = false) },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                                modifier = Modifier.height(30.dp)
+                            ) { Text("+0.5", fontSize = 11.sp, style = tabStyle) }
+                        }
+                    }
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        listOf(2.2, 3.5, 7.0, 11.0).forEach { kw ->
+                            FilterChip(
+                                selected = !useLive && (planner.chargerKw - kw).absoluteValue < 0.05,
+                                onClick = { controller.updateChargingPowerKw(kw, useLive = false) },
+                                label = { Text("${String.format(Locale.US, "%.1f", kw)} kW", style = tabStyle, fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                            )
+                        }
+                        if (hasLivePower) {
+                            FilterChip(
+                                selected = useLive,
+                                onClick = { controller.updateChargingPowerKw(vehicle.chargePowerKw, useLive = true) },
+                                label = { Text("⚡ สด ${String.format(Locale.US, "%.1f", vehicle.chargePowerKw)} kW", style = tabStyle, fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                            )
+                        }
+                        FilterChip(
+                            selected = planner.includeObcLoss && !useLive,
+                            enabled = !useLive,
+                            onClick = { controller.setChargingIncludeObcLoss(!planner.includeObcLoss) },
+                            label = { Text("คิดสูญเสีย AC 8%", fontSize = 10.5.sp, maxLines = 1, softWrap = false) }
+                        )
+                    }
+                }
+
+                // Start Time Selector
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(p.surfaceHigh)
+                        .border(1.dp, p.outline, RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 9.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Text("3. เวลาเริ่มชาร์จ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        FilterChip(
+                            selected = planner.startMode == "now",
+                            onClick = { controller.setChargingStartMode("now") },
+                            label = { Text("เริ่มทันที", fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
+                        )
+                        FilterChip(
+                            selected = planner.startMode == "tou_22",
+                            onClick = { controller.setChargingStartMode("tou_22") },
+                            label = { Text("🌙 TOU 22:00", fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
+                        )
+                        FilterChip(
+                            selected = planner.startMode == "custom",
+                            onClick = { controller.setChargingStartMode("custom") },
+                            label = { Text("กำหนดเอง", fontSize = 11.5.sp, maxLines = 1, softWrap = false) }
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = { controller.adjustChargingCustomStart(-15) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(34.dp)
+                        ) { Text("-15น.", fontSize = 11.sp, style = tabStyle) }
+                        OutlinedButton(
+                            onClick = { controller.adjustChargingCustomStart(-5) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(34.dp)
+                        ) { Text("-5น.", fontSize = 11.sp, style = tabStyle) }
+                        Text(
+                            "${plan.startHHmm} น.",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.Black,
+                            color = p.textPrimary,
+                            style = tabStyle,
+                            modifier = Modifier.weight(1f),
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                        )
+                        OutlinedButton(
+                            onClick = { controller.adjustChargingCustomStart(5) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(34.dp)
+                        ) { Text("+5น.", fontSize = 11.sp, style = tabStyle) }
+                        OutlinedButton(
+                            onClick = { controller.adjustChargingCustomStart(15) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                            modifier = Modifier.height(34.dp)
+                        ) { Text("+15น.", fontSize = 11.sp, style = tabStyle) }
+                    }
+                }
+            }
+
+            // RIGHT COLUMN: Hero Stop Time Result & Direct GAC Cloud Schedule (48%)
+            Column(
+                modifier = Modifier
+                    .weight(0.48f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                // Hero Result Card
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = p.primaryContainer.copy(alpha = if (p.isDark) 0.42f else 0.72f),
+                    border = androidx.compose.foundation.BorderStroke(1.4.dp, p.primary.copy(alpha = 0.8f)),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            if (plan.totalMinutes > 0) "เวลาหยุดชาร์จที่แนะนำ" else "สถานะเป้าหมาย",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = p.primary
+                        )
+                        if (plan.totalMinutes > 0) {
+                            Row(
+                                verticalAlignment = Alignment.Bottom,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    "${plan.stopHHmm} น.",
+                                    fontSize = 36.sp,
+                                    lineHeight = 38.sp,
+                                    fontWeight = FontWeight.Black,
+                                    color = p.textPrimary,
+                                    style = tabStyle
+                                )
+                                if (plan.crossesMidnight) {
+                                    Surface(
+                                        shape = RoundedCornerShape(99.dp),
+                                        color = p.warningContainer,
+                                        modifier = Modifier.padding(bottom = 5.dp)
+                                    ) {
+                                        Text(
+                                            "พรุ่งนี้",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = p.warning,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            Text(
+                                "ช่วงเวลา ${plan.startHHmm} → ${plan.stopHHmm} น. • ใช้เวลา ${plan.durationLabel}",
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = p.textPrimary,
+                                style = tabStyle
+                            )
+                        } else {
+                            Text(
+                                "แบตถึงเป้าหมายแล้ว ✅",
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.Black,
+                                color = p.success
+                            )
+                        }
+
+                        HorizontalDivider(color = p.primary.copy(alpha = 0.25f))
+
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("พลังงานที่เติม", fontSize = 10.sp, color = p.textSecondary)
+                                Text(
+                                    "+${String.format(Locale.US, "%.1f", plan.deltaSocPct)}% (+${String.format(Locale.US, "%.1f", plan.energyToBatteryKwh)} kWh)",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = p.textPrimary,
+                                    style = tabStyle
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("ค่าไฟโดยประมาณ (${tariff.modeLabel})", fontSize = 10.sp, color = p.textSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(
+                                    "💰 ${String.format(Locale.US, "%.2f", plan.estimatedCostBaht)} บาท",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = p.success,
+                                    style = tabStyle
+                                )
+                            }
+                        }
+
+                        Text(
+                            buildString {
+                                append("ใช้ไฟจากตู้ ~${String.format(Locale.US, "%.1f", plan.gridEnergyKwh)} kWh ")
+                                append("(กำลังสุทธิ ${String.format(Locale.US, "%.2f", plan.effectiveBatteryKw)} kW)")
+                                if (plan.taperMinutes > 0) append(" • รวมชะลอท้าย ${plan.taperMinutes} นาที")
+                                if (vehicle.isCharging && vehicle.chargeRemainMin > 0) {
+                                    append("\nรถแจ้งเหลือชาร์จอีก ~${vehicle.chargeRemainMin} นาที (ถึงขีดจำกัดรถ)")
+                                }
+                            },
+                            fontSize = 10.5.sp,
+                            color = p.textSecondary,
+                            style = tabStyle
+                        )
+                    }
+                }
+
+                // Direct GAC Cloud Scheduling Card
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = p.surfaceHigh,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, p.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            "ตั้งเวลาชาร์จตรงไปยังรถ (GAC Cloud)",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = p.textPrimary
+                        )
+                        Text(
+                            "สถานะตารางบนรถ: $currentScheduleLabel",
+                            fontSize = 11.sp,
+                            color = p.textSecondary,
+                            style = tabStyle
+                        )
+                        Text(
+                            "หมายเหตุ: API ของ GAC ตั้งเป็นช่วงเวลา AC (เริ่ม–หยุด) ไม่ต้องใช้ PIN และจะหยุดอัตโนมัติตามเวลาที่คำนวณ (DC Fast จะชาร์จทันทีไม่สนตาราง)",
+                            fontSize = 10.sp,
+                            color = p.textMuted
+                        )
+
+                        if (vehicle.isCloudConnected) {
+                            Button(
+                                onClick = { controller.applyCalculatedChargeSchedule(loopDaily = false) },
+                                enabled = !planner.sending && plan.totalMinutes > 0,
+                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text(
+                                    if (planner.sending) "กำลังส่งคำสั่ง..." else "📅 ตั้งเวลาชาร์จนี้ลงรถ (ครั้งเดียว)",
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                FilledTonalButton(
+                                    onClick = { controller.applyCalculatedChargeSchedule(loopDaily = true) },
+                                    enabled = !planner.sending && plan.totalMinutes > 0,
+                                    modifier = Modifier.weight(1f).height(40.dp),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text("🔁 ตั้งซ้ำทุกวัน", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                                }
+                                OutlinedButton(
+                                    onClick = { controller.setChargeNowOnVehicle() },
+                                    enabled = !planner.sending,
+                                    modifier = Modifier.weight(1f).height(40.dp),
+                                    shape = RoundedCornerShape(12.dp)
+                                ) {
+                                    Text("⚡ ชาร์จทันที", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                                }
+                            }
+                        } else {
+                            Button(
+                                onClick = { controller.openDialog(ActiveDialog.GAC_LOGIN) },
+                                modifier = Modifier.fillMaxWidth().height(44.dp),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Text("🔑 ล็อกอิน GAC Cloud เพื่อสั่งลงรถ", maxLines = 1, softWrap = false)
+                            }
+                        }
+
+                        if (planner.statusMessage.isNotBlank()) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (planner.isError) p.errorContainer else p.successContainer,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    planner.statusMessage,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = if (planner.isError) p.error else p.success,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
