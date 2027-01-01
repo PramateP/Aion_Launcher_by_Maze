@@ -1,7 +1,7 @@
 {
-  "versionName": "2.18.6",
-  "versionCode": 42,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.18.6.apk",
-  "publishedAt": "2026-12-31",
-  "releaseNotes": "- **ภาพพื้นหลังสื่อความหมายในการ์ดข้อมูลรถ (6 ภาพ 129.1 KB):** เพิ่ม `bg_card_odometer.jpg`, `bg_card_energy.jpg`, `bg_card_cabin_temp.jpg` (กลับด้าน RHD สำหรับไทย), `bg_card_outside_temp.jpg`, `bg_card_trip_route.jpg` และ `bg_card_speedometer.jpg` ปรับความคมชัดชัดเจนทั้งโหมดมืด/สว่าง\n- **ลายน้ำยาง TPMS & Frosted Readability Pills:** เพิ่มลายน้ำหน้ายาง (`TpmsTireWatermark`) ในการ์ด TPMS ทั้ง 4 ล้อ และแคปซูลกระจกฝ้า (`RoundedCornerShape(10.dp)`) รองหลังตัวเลขสถิติและค่าไฟทริปให้อ่านชัดไม่กลืนพื้นหลัง\n- **ลดข้อความฟุ่มเฟือย:** ถอดป้ายคำอธิบายซ้ำซ้อน (`ไมล์สะสม`, `กินไฟ`, `ในรถ`, `ภายนอก`, `วิ่งรวมทั้งหมด`, `เย็นสบาย`, `อบอุ่น`, `ล้อ`) ให้ภาพพื้นหลังสื่อสารได้เองและลดสถานะยางปกติเป็น `● 33°C`"
+  "versionName": "2.18.7",
+  "versionCode": 43,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.18.7.apk",
+  "publishedAt": "2027-01-01",
+  "releaseNotes": "- **แก้ไขปัญหา Login GAC International ไม่ได้:** อัปเดตเวอร์ชันแอปเริ่มต้น `fnc-fnc-os-version-type` เป็น **`2.0.36`** (พร้อมระบบ Auto-Upgrade แบบ Semver จากเวอร์ชันเก่าที่บันทึกไว้ เช่น `2.0.25` / `2.0.33` / `2.0.35`) ป้องกัน error `1004002015` / `(1001)` ตอนขอ SMS OTP\n- **เสริมความปลอดภัย Android Keystore บนกล่อง AI Box:** เพิ่ม self-test และการตรวจสอบ round-trip ก่อนบันทึก token เข้ารหัส พร้อม in-memory cache และ fallback สู่ `MODE_PRIVATE` อัตโนมัติหาก Keymaster ของกล่องมีปัญหา\n- **ปรับ UX หน้า Login GAC:** โหลดจิ๊กซอว์ชุดใหม่อัตโนมัติเมื่อเจอ `1004002015`, แสดงข้อความ error เต็มไม่ถูกเขียนทับ และย้ายแบนเนอร์สถานะขึ้นมาเหนือภาพจิ๊กซอว์พร้อมแสดงชื่อเซิร์ฟเวอร์และเวอร์ชันแอปที่ส่ง"
 }

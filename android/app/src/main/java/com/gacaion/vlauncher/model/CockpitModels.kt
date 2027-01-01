@@ -250,7 +250,7 @@ data class GacAuthUiState(
     val region: String = "TH",
     val telCode: String = "+66",
     val mainHost: String = "sg-app-api.gac-international.com",
-    val clientAppVersion: String = "2.0.33",
+    val clientAppVersion: String = "2.0.36",
     val phone: String = "",
     val otpCode: String = "",
     val activeVin: String = "",
@@ -267,7 +267,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.18.6",
+    val currentVersion: String = "2.18.7",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",

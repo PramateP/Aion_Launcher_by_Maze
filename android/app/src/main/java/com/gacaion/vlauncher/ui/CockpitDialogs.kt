@@ -1374,7 +1374,7 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                     value = st.clientAppVersion,
                     onValueChange = controller::updateGacClientAppVersion,
                     label = { Text("เวอร์ชันแอป") },
-                    placeholder = { Text("2.0.33") },
+                    placeholder = { Text("2.0.36") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.width(106.dp)
@@ -1386,6 +1386,33 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                     modifier = Modifier.height(52.dp).align(Alignment.CenterVertically)
                 ) {
                     Text(if (st.captchaLoading) "กำลังโหลด..." else "🧩 โหลด Captcha", maxLines = 1, softWrap = false)
+                }
+            }
+
+            // Diagnostic caption + prominent status banner above Captcha/OTP so errors stay visible without scrolling
+            Text(
+                "เซิร์ฟเวอร์: ${st.mainHost} • แอป v${st.clientAppVersion.ifBlank { "2.0.36" }}",
+                fontSize = 10.5.sp,
+                color = p.textMuted
+            )
+
+            if (st.statusMessage.isNotBlank()) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (st.isError) p.errorContainer else p.primaryContainer.copy(alpha = 0.55f),
+                    border = androidx.compose.foundation.BorderStroke(
+                        1.dp,
+                        if (st.isError) p.error.copy(alpha = 0.7f) else p.primary.copy(alpha = 0.6f)
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        st.statusMessage,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = if (st.isError) p.error else p.textPrimary,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)
+                    )
                 }
             }
 
@@ -1516,14 +1543,6 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.height(52.dp)
                 ) { Text("✅ ยืนยัน OTP") }
-            }
-
-            if (st.statusMessage.isNotBlank()) {
-                Text(
-                    st.statusMessage,
-                    fontSize = 12.sp,
-                    color = if (st.isError) p.error else p.primary
-                )
             }
         }
     }

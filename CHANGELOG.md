@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.18.7] - 2027-01-01
+
+### Fixed (GAC International Login, Version Gate `2.0.36`, Keystore AI Box Safety & Login UX)
+- **`GacConnectNativeClient.kt` & `CockpitModels.kt`:**
+  - อัปเดต `DEFAULT_APP_VERSION` (`fnc-fnc-os-version-type`) จาก `2.0.33` → **`2.0.36`** ตามแอป GAC International ล่าสุดบน Google Play (แก้ปัญหา `1004002015` / `(1001)` ตอนส่ง SMS OTP)
+  - เพิ่ม `isVersionOlder()` ใน `getClientAppVersion()` เพื่อ Auto-Upgrade ค่าที่บันทึกค้างไว้จากเวอร์ชันเก่า (`2.0.25` / `2.0.33` / `2.0.35`) โดยคงค่าที่ผู้ใช้ตั้งสูงกว่าไว้
+  - เพิ่ม `keystoreHealthy` self-test และ round-trip decrypt check ใน `getOrCreateStorageKey()` / `encryptForStorage()` พร้อม `memorySessionJson` cache และการล้าง blob เสียหายอัตโนมัติใน `loadSessionObj()` ป้องกัน session หายบนกล่อง Android AI Box ที่ Keymaster HAL มีปัญหา (พร้อม guard ใน `loginSms()`)
+  - ใน `requestSms()` เมื่อถูกปฏิเสธด้วย `1004002015` / `(1001)`: บันทึก log (`host`, `appVer`, `code`, `msg`), ล้าง captcha เก่า, โหลดจิ๊กซอว์ชุดใหม่อัตโนมัติ และคืน `versionRefused = true` พร้อมข้อความอธิบายชัดเจน
+- **`CockpitViewModel.kt` & `CockpitDialogs.kt`:**
+  - แก้ `submitGacCaptchaAndSendOtp()` ไม่ให้เขียนทับข้อความ error เฉพาะ (เช่น `versionRefused` / `1004002015`) ด้วยข้อความ `"ตำแหน่งจิ๊กซอว์ยังไม่ตรงช่อง"`
+  - อัปเดต placeholder ช่อง `เวอร์ชันแอป` เป็น `2.0.36`, เพิ่มบรรทัดแสดง `เซิร์ฟเวอร์: ... • แอป v...` และย้ายแบนเนอร์ `st.statusMessage` (มีกรอบสีเด่นชัด) ขึ้นมาเหนือภาพจิ๊กซอว์เพื่อให้มองเห็น error ทันทีโดยไม่ต้องเลื่อนหน้าจอ
+
+---
+
 ## [2.18.6] - 2026-12-31
 
 ### Added & Changed (Contextual Card Backgrounds, TPMS Watermarks, Frosted Readability Pills & Decluttered Labels)

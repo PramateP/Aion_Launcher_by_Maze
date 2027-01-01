@@ -55,7 +55,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.18.6).
+ * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.18.7).
  */
 class CockpitController(
     private val activity: Activity,
@@ -2348,6 +2348,8 @@ class CockpitController(
                 if (newCap != null && newCap.optBoolean("ok", false)) {
                     val bg = decodeBase64Image(newCap.optString("background", ""))
                     val piece = decodeBase64Image(newCap.optString("piece", ""))
+                    val errText = res.optString("error", "").trim()
+                    val isVersionRefused = res.optBoolean("versionRefused", false)
                     _gacAuth.update { cur ->
                         val nextAttempt = cur.captchaAttempt + 1
                         cur.copy(
@@ -2356,7 +2358,11 @@ class CockpitController(
                             captchaPiece = piece,
                             captchaSliderX = 0,
                             captchaAttempt = nextAttempt,
-                            statusMessage = "ตำแหน่งจิ๊กซอว์ยังไม่ตรงช่อง — โหลดภาพชุดใหม่แล้ว (ครั้งที่ $nextAttempt)",
+                            statusMessage = if (isVersionRefused && errText.isNotBlank()) {
+                                errText
+                            } else {
+                                errText.ifBlank { "ตำแหน่งจิ๊กซอว์ยังไม่ตรงช่อง — โหลดภาพชุดใหม่แล้ว (ครั้งที่ $nextAttempt)" }
+                            },
                             isError = true
                         )
                     }

@@ -94,7 +94,7 @@ class GacConnectNativeClient(private val context: Context) {
         private const val MATERIAL_INTL_ASSET = "gac_material.pem"
         private const val MATERIAL_UK_ASSET = "gac_material_uk.pem"
 
-        private const val DEFAULT_APP_VERSION = "2.0.33"
+        private const val DEFAULT_APP_VERSION = "2.0.36"
         private const val KEY_CLIENT_APP_VERSION = "client_app_version"
         private const val MAIN_APP_ID = "app-android"
         private const val IOV_VERSION = "v1"
@@ -248,6 +248,8 @@ class GacConnectNativeClient(private val context: Context) {
     @Volatile private var verifyCodeTicket: String? = null
     @Volatile private var lastRequestAtMs: Long = 0L
     @Volatile private var rateLimitUntilMs: Long = 0L
+    @Volatile private var keystoreHealthy: Boolean? = null
+    @Volatile private var memorySessionJson: String? = null
 
     private val sessionPrefs by lazy {
         context.getSharedPreferences(PREFS_SESSION, Context.MODE_PRIVATE)
@@ -796,25 +798,47 @@ class GacConnectNativeClient(private val context: Context) {
     }
 
     private fun getOrCreateStorageKey(): SecretKey? {
+        if (keystoreHealthy == false) return null
         return try {
             val ks = KeyStore.getInstance(KEYSTORE_PROVIDER).apply { load(null) }
             val existing = ks.getKey(KEYSTORE_ALIAS, null)
-            if (existing is SecretKey) return existing
-            val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
-            gen.init(
-                KeyGenParameterSpec.Builder(
-                    KEYSTORE_ALIAS,
-                    KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+            val key = if (existing is SecretKey) {
+                existing
+            } else {
+                val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, KEYSTORE_PROVIDER)
+                gen.init(
+                    KeyGenParameterSpec.Builder(
+                        KEYSTORE_ALIAS,
+                        KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+                    )
+                        .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                        .setKeySize(256)
+                        .setRandomizedEncryptionRequired(true)
+                        .build()
                 )
-                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
-                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
-                    .setKeySize(256)
-                    .setRandomizedEncryptionRequired(true)
-                    .build()
-            )
-            gen.generateKey()
+                gen.generateKey()
+            }
+            if (keystoreHealthy == null) {
+                val probe = "gac_ks_probe_v1"
+                val encCipher = Cipher.getInstance("AES/GCM/NoPadding")
+                encCipher.init(Cipher.ENCRYPT_MODE, key)
+                val probeIv = encCipher.iv
+                val probeCt = encCipher.doFinal(probe.toByteArray(Charsets.UTF_8))
+                val decCipher = Cipher.getInstance("AES/GCM/NoPadding")
+                decCipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, probeIv))
+                val decProbe = String(decCipher.doFinal(probeCt), Charsets.UTF_8)
+                if (decProbe != probe) {
+                    Log.w(TAG, "Android Keystore self-test mismatch; using app-private fallback")
+                    keystoreHealthy = false
+                    return null
+                }
+                keystoreHealthy = true
+            }
+            key
         } catch (t: Throwable) {
-            Log.w(TAG, "Android Keystore unavailable; using app-private fallback")
+            Log.w(TAG, "Android Keystore unavailable (${t.javaClass.simpleName}); using app-private fallback")
+            keystoreHealthy = false
             null
         }
     }
@@ -827,10 +851,20 @@ class GacConnectNativeClient(private val context: Context) {
             cipher.init(Cipher.ENCRYPT_MODE, key)
             val iv = cipher.iv
             val ct = cipher.doFinal(plain.toByteArray(Charsets.UTF_8))
+            // Round-trip verification prevents saving unreadable ciphertext on buggy AI Box Keymaster HALs
+            val check = Cipher.getInstance("AES/GCM/NoPadding")
+            check.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(GCM_TAG_BITS, iv))
+            if (String(check.doFinal(ct), Charsets.UTF_8) != plain) {
+                Log.w(TAG, "Keystore round-trip verify failed; falling back to app-private storage")
+                keystoreHealthy = false
+                return plain
+            }
             val ivB64 = Base64.encodeToString(iv, Base64.NO_WRAP)
             val ctB64 = Base64.encodeToString(ct, Base64.NO_WRAP)
             "$ENC_PREFIX$ivB64:$ctB64"
-        } catch (_: Throwable) {
+        } catch (t: Throwable) {
+            Log.w(TAG, "Keystore encrypt failed (${t.javaClass.simpleName}); falling back to app-private storage")
+            keystoreHealthy = false
             plain
         }
     }
@@ -868,7 +902,8 @@ class GacConnectNativeClient(private val context: Context) {
             if (!raw.isNullOrBlank()) {
                 try {
                     val obj = JSONObject(raw)
-                    if (needsMigration) {
+                    memorySessionJson = raw
+                    if (needsMigration && keystoreHealthy == true) {
                         val enc = encryptForStorage(raw)
                         if (enc != raw) {
                             sessionPrefs.edit().putString(KEY_SESSION_JSON, enc).commit()
@@ -876,6 +911,18 @@ class GacConnectNativeClient(private val context: Context) {
                     }
                     return obj
                 } catch (_: Exception) {}
+            }
+            if (!stored.isNullOrBlank() && stored.startsWith(ENC_PREFIX)) {
+                Log.w(TAG, "Clearing unreadable encrypted GAC session blob")
+                sessionPrefs.edit().remove(KEY_SESSION_JSON).commit()
+                val cached = memorySessionJson
+                if (!cached.isNullOrBlank()) {
+                    try {
+                        val obj = JSONObject(cached)
+                        sessionPrefs.edit().putString(KEY_SESSION_JSON, encryptForStorage(cached)).commit()
+                        return obj
+                    } catch (_: Exception) {}
+                }
             }
             return JSONObject().apply {
                 put("region", "TH")
@@ -886,7 +933,9 @@ class GacConnectNativeClient(private val context: Context) {
 
     private fun saveSessionObj(obj: JSONObject) {
         synchronized(sessionStoreLock) {
-            sessionPrefs.edit().putString(KEY_SESSION_JSON, encryptForStorage(obj.toString())).commit()
+            val raw = obj.toString()
+            memorySessionJson = raw
+            sessionPrefs.edit().putString(KEY_SESSION_JSON, encryptForStorage(raw)).commit()
         }
     }
 
@@ -908,7 +957,9 @@ class GacConnectNativeClient(private val context: Context) {
                     return cur
                 }
             }
-            sessionPrefs.edit().putString(KEY_SESSION_JSON, encryptForStorage(updated.toString())).commit()
+            val raw = updated.toString()
+            memorySessionJson = raw
+            sessionPrefs.edit().putString(KEY_SESSION_JSON, encryptForStorage(raw)).commit()
             return updated
         }
     }
@@ -917,6 +968,7 @@ class GacConnectNativeClient(private val context: Context) {
         pendingCaptcha = null
         verifyCodeTicket = null
         synchronized(sessionStoreLock) {
+            memorySessionJson = null
             sessionPrefs.edit()
                 .remove(KEY_SESSION_JSON)
                 .remove("pending_verify_ticket")
@@ -945,9 +997,26 @@ class GacConnectNativeClient(private val context: Context) {
         return hasIov || hasMain
     }
 
+    private fun isVersionOlder(candidate: String, baseline: String): Boolean {
+        val cParts = candidate.trim().removePrefix("v").removePrefix("V").split('.')
+            .map { Regex("""^\d+""").find(it)?.value?.toIntOrNull() ?: 0 }
+        val bParts = baseline.trim().removePrefix("v").removePrefix("V").split('.')
+            .map { Regex("""^\d+""").find(it)?.value?.toIntOrNull() ?: 0 }
+        val maxLen = maxOf(cParts.size, bParts.size)
+        for (i in 0 until maxLen) {
+            val c = cParts.getOrElse(i) { 0 }
+            val b = bParts.getOrElse(i) { 0 }
+            if (c != b) return c < b
+        }
+        return false
+    }
+
     fun getClientAppVersion(): String {
         val saved = sessionPrefs.getString(KEY_CLIENT_APP_VERSION, null)?.trim().orEmpty()
-        if (saved.isBlank() || saved == "2.0.25") return DEFAULT_APP_VERSION
+        if (saved.isBlank() || isVersionOlder(saved, DEFAULT_APP_VERSION)) {
+            sessionPrefs.edit().putString(KEY_CLIENT_APP_VERSION, DEFAULT_APP_VERSION).apply()
+            return DEFAULT_APP_VERSION
+        }
         return saved
     }
 
@@ -1146,12 +1215,25 @@ class GacConnectNativeClient(private val context: Context) {
                 }
                 // Otherwise it is a LoginError (e.g. phone not registered or stale client version 1004002015)
                 val rawMsg = extractMsg(smsResp)
+                val usedVer = getClientAppVersion()
+                Log.w(TAG, "requestSms refused: host=${cfg.mainHost} appVer=$usedVer code=$smsCode msg=$rawMsg")
                 val isVersionGate = smsCode == "1004002015" || rawMsg.contains("(1001)")
-                val extraHint = if (isVersionGate) {
-                    " (รหัส ${smsCode ?: "1004002015"}: ตรวจสอบช่องเวอร์ชันแอป GAC ด้านบนให้ตรงกับแอปทางการล่าสุด เช่น 2.0.33 หรือสูงกว่า)"
-                } else if (!smsCode.isNullOrBlank()) {
-                    " (รหัส $smsCode)"
-                } else ""
+                if (isVersionGate) {
+                    pendingCaptcha = null
+                    val fresh = tryFetchFreshCaptchaForRetry(cfg)
+                    val verHint = "ส่งรหัส SMS OTP ไม่สำเร็จ (รหัส ${smsCode ?: "1004002015"}): " +
+                        "เซิร์ฟเวอร์ GAC ปฏิเสธเวอร์ชันแอป v$usedVer — โหลดจิ๊กซอว์ชุดใหม่ให้แล้ว " +
+                        "(หากยังไม่ได้ กรุณาปรับช่อง \"เวอร์ชันแอป\" เป็นเวอร์ชันล่าสุด เช่น 2.0.37)"
+                    return JSONObject().apply {
+                        put("ok", false)
+                        put("retryPuzzle", fresh != null)
+                        put("versionRefused", true)
+                        put("loginRefused", true)
+                        if (fresh != null) put("newCaptcha", fresh)
+                        put("error", verHint)
+                    }
+                }
+                val extraHint = if (!smsCode.isNullOrBlank()) " (รหัส $smsCode)" else ""
                 return JSONObject().apply {
                     put("ok", false)
                     put("retryPuzzle", false)
@@ -1263,7 +1345,9 @@ class GacConnectNativeClient(private val context: Context) {
             }
 
             // 5. Fetch bound vehicles automatically using accountCall
-            val latestSession = loadSessionObj()
+            val latestSession = loadSessionObj().let {
+                if (it.optString("mainToken", "").isNotBlank()) it else session
+            }
             var vehicles = JSONArray()
             try {
                 vehicles = listVehiclesInternal(cfg.code, latestSession)
