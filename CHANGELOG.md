@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.19.1] - 2027-01-01
+
+### Changed (Studio-Grade Realistic Vector Top-Down Car Renderer — All 8 Models)
+- **`RightVehicleColumn.kt` (`StructuralChassisCanvas`), `GacVehicleSplitScreen.kt`, `CockpitDialogs.kt`:**
+  - เปลี่ยนผังสี่เหลี่ยมมุมโค้งเดิมเป็นเวกเตอร์ **Compose `Canvas` Bezier + ไล่แสงเมทัลลิกสตูดิโอ 5 จุด** คมชัดสูงสุดบนจอ 14.6 นิ้ว (`2560×1600`) ไม่เบลอและไม่ใช้ AI Gen
+  - แยกสัดส่วนตัวถังเฉพาะรุ่นครบทั้ง 8 รุ่น (`SUV_BOXY` สำหรับ `AION V` / `AION i60`, `COUPE_SUV` สำหรับ `HYPTEC HT`, `CROSSOVER_MPV` สำหรับ `AION Y Plus`, `HATCHBACK` สำหรับ `AION UT`, `SEDAN` สำหรับ `AION ES`, `HYPERCAR` สำหรับ `HYPTEC SSR` + สปอยเลอร์หลังคาร์บอน, `LUXURY_MPV` สำหรับ `M8 PHEV` + รางประตูสไลด์)
+  - เพิ่มรายละเอียดสมจริง 8 ชั้น: เงาซ้อนใต้ท้องรถ, แสงไฟหน้าแบบไล่ระดับ, ยางมีดอกยางและแถบ TPMS, กระจกมองข้างทรงหยดน้ำพร้อมไฟเลี้ยว, สันฝากระโปรง 3D, มือจับประตูเรียบ, กระจกบังลมหน้าเผยคอนโซลและ **พวงมาลัยขวา RHD**, หลังคาพาโนรามิกมีแสงสะท้อนเฉียง, ราวหลังคาโลหะ/ครีบฉลาม, แกนแบต Magazine Pack มีเส้นแบ่งเซลล์, ไฟหน้า LED DRL & ไฟท้ายแกนขาว + ไฟเบรก CHMSL และวงแหวนช่องชาร์จที่แก้มหน้าขวา
+
+---
+
 ## [2.19.0] - 2027-01-01
 
 ### Added (Real-World EV Charging Time Calculator & Direct GAC Cloud AC Schedule)

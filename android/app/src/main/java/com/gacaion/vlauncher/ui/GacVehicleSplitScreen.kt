@@ -569,7 +569,8 @@ private fun SplitBlueprintTpmsCard(
                     StructuralChassisCanvas(
                         modifier = Modifier.fillMaxSize(),
                         vehicle = vehicle,
-                        p = p
+                        p = p,
+                        modelId = brandProfile.modelId
                     )
                     CarCenterBatteryBadge(
                         socPct = vehicle.socPct,

@@ -1858,7 +1858,8 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
                                     StructuralChassisCanvas(
                                         modifier = Modifier.fillMaxSize(),
                                         vehicle = vehicle,
-                                        p = prevP
+                                        p = prevP,
+                                        modelId = draft.modelId
                                     )
                                     CarCenterBatteryBadge(
                                         socPct = vehicle.socPct,

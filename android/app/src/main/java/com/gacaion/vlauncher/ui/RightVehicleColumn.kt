@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asAndroidPath
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
@@ -484,7 +485,8 @@ private fun ChassisTpmsBlueprintCard(
                     StructuralChassisCanvas(
                         modifier = Modifier.fillMaxSize(),
                         vehicle = vehicle,
-                        p = p
+                        p = p,
+                        modelId = brandProfile.modelId
                     )
                     CarCenterBatteryBadge(
                         socPct = vehicle.socPct,
@@ -933,192 +935,656 @@ private fun TpmsWheelPod(
     }
 }
 
+private enum class TopDownBodyStyle {
+    SUV_BOXY,
+    COUPE_SUV,
+    CROSSOVER_MPV,
+    HATCHBACK,
+    SEDAN,
+    HYPERCAR,
+    LUXURY_MPV
+}
+
+private fun resolveTopDownBodyStyle(modelId: String): TopDownBodyStyle = when (modelId.uppercase(Locale.US)) {
+    "AION_V", "AION_I60" -> TopDownBodyStyle.SUV_BOXY
+    "HYPTEC_HT" -> TopDownBodyStyle.COUPE_SUV
+    "AION_Y_PLUS" -> TopDownBodyStyle.CROSSOVER_MPV
+    "AION_UT" -> TopDownBodyStyle.HATCHBACK
+    "AION_ES" -> TopDownBodyStyle.SEDAN
+    "HYPTEC_SSR" -> TopDownBodyStyle.HYPERCAR
+    "GAC_M8" -> TopDownBodyStyle.LUXURY_MPV
+    else -> TopDownBodyStyle.SUV_BOXY
+}
+
+/**
+ * Studio-grade, ultra-sharp OEM vector top-down car renderer (Compose Canvas Bezier + multi-stop metallic shading).
+ * Infinitely crisp at 14.6" (2560x1600) with zero bitmap blur or AI artifacts, tailored per Thai GAC model.
+ */
 @Composable
 internal fun StructuralChassisCanvas(
     modifier: Modifier,
     vehicle: VehicleState,
-    p: CockpitPalette
+    p: CockpitPalette,
+    modelId: String = "AION_V"
 ) {
+    val style = remember(modelId) { resolveTopDownBodyStyle(modelId) }
+
     Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
-        val padX = w * 0.13f
-        val bodyW = w - padX * 2f
-        val bodyTop = h * 0.085f
-        val bodyH = h * 0.855f
-        val bodyLeft = padX
-        val bodyRight = padX + bodyW
+        val cx = w * 0.5f
 
-        // Front DRL light cones
+        val padX = when (style) {
+            TopDownBodyStyle.HYPERCAR -> w * 0.115f
+            TopDownBodyStyle.LUXURY_MPV -> w * 0.125f
+            else -> w * 0.132f
+        }
+        val bodyW = w - padX * 2f
+        val bodyTop = when (style) {
+            TopDownBodyStyle.HATCHBACK -> h * 0.115f
+            TopDownBodyStyle.HYPERCAR -> h * 0.088f
+            else -> h * 0.082f
+        }
+        val bodyH = when (style) {
+            TopDownBodyStyle.HATCHBACK -> h * 0.795f
+            TopDownBodyStyle.HYPERCAR -> h * 0.845f
+            else -> h * 0.858f
+        }
+        val bl = padX
+        val br = padX + bodyW
+        val bb = bodyTop + bodyH
+
+        // Helper: symmetric top-down vehicle silhouette Path using sculpted Bezier curves
+        fun buildBodyPath(inflateX: Float = 0f, inflateY: Float = 0f): Path {
+            val l = bl - inflateX
+            val r = br + inflateX
+            val t = bodyTop - inflateY
+            val b = bb + inflateY
+            val bw = r - l
+            val bh = b - t
+            val noseTuck = when (style) {
+                TopDownBodyStyle.SUV_BOXY -> bw * 0.085f
+                TopDownBodyStyle.LUXURY_MPV -> bw * 0.068f
+                TopDownBodyStyle.CROSSOVER_MPV -> bw * 0.095f
+                TopDownBodyStyle.HATCHBACK -> bw * 0.12f
+                TopDownBodyStyle.COUPE_SUV -> bw * 0.13f
+                TopDownBodyStyle.SEDAN -> bw * 0.145f
+                TopDownBodyStyle.HYPERCAR -> bw * 0.155f
+            }
+            val tailTuck = when (style) {
+                TopDownBodyStyle.SUV_BOXY, TopDownBodyStyle.LUXURY_MPV -> bw * 0.055f
+                TopDownBodyStyle.CROSSOVER_MPV -> bw * 0.07f
+                TopDownBodyStyle.HATCHBACK -> bw * 0.09f
+                TopDownBodyStyle.COUPE_SUV -> bw * 0.085f
+                TopDownBodyStyle.SEDAN -> bw * 0.105f
+                TopDownBodyStyle.HYPERCAR -> bw * 0.08f
+            }
+            val fenderFlare = when (style) {
+                TopDownBodyStyle.HYPERCAR -> bw * 0.048f
+                TopDownBodyStyle.COUPE_SUV -> bw * 0.028f
+                TopDownBodyStyle.SUV_BOXY -> bw * 0.018f
+                TopDownBodyStyle.LUXURY_MPV -> bw * 0.008f
+                else -> bw * 0.016f
+            }
+            val waistPinch = when (style) {
+                TopDownBodyStyle.HYPERCAR -> bw * 0.042f
+                TopDownBodyStyle.COUPE_SUV, TopDownBodyStyle.SEDAN -> bw * 0.018f
+                TopDownBodyStyle.LUXURY_MPV -> 0f
+                else -> bw * 0.010f
+            }
+            val noseCurveY = t + bh * if (style == TopDownBodyStyle.LUXURY_MPV) 0.032f else 0.048f
+            val tailCurveY = b - bh * if (style == TopDownBodyStyle.LUXURY_MPV) 0.020f else 0.034f
+
+            return Path().apply {
+                moveTo(cx, t)
+                // Front-right nose to front-right fender shoulder
+                cubicTo(r - noseTuck * 1.15f, t, r - noseTuck * 0.25f, t + bh * 0.015f, r, noseCurveY + bh * 0.045f)
+                // Right front fender flare -> door waist -> rear haunch flare
+                cubicTo(r + fenderFlare, t + bh * 0.17f, r + fenderFlare * 0.5f, t + bh * 0.26f, r - waistPinch, t + bh * 0.38f)
+                lineTo(r - waistPinch, t + bh * 0.62f)
+                cubicTo(r + fenderFlare * 0.5f, t + bh * 0.72f, r + fenderFlare, t + bh * 0.80f, r - tailTuck * 0.15f, tailCurveY - bh * 0.025f)
+                // Rear-right corner to rear bumper center
+                cubicTo(r - tailTuck * 0.2f, b - bh * 0.006f, r - tailTuck * 1.1f, b, cx, b)
+                // Mirror left side
+                cubicTo(l + tailTuck * 1.1f, b, l + tailTuck * 0.2f, b - bh * 0.006f, l + tailTuck * 0.15f, tailCurveY - bh * 0.025f)
+                cubicTo(l - fenderFlare, t + bh * 0.80f, l - fenderFlare * 0.5f, t + bh * 0.72f, l + waistPinch, t + bh * 0.62f)
+                lineTo(l + waistPinch, t + bh * 0.38f)
+                cubicTo(l - fenderFlare * 0.5f, t + bh * 0.26f, l - fenderFlare, t + bh * 0.17f, l, noseCurveY + bh * 0.045f)
+                cubicTo(l + noseTuck * 0.25f, t + bh * 0.015f, l + noseTuck * 1.15f, t, cx, t)
+                close()
+            }
+        }
+
+        // Theme-tuned metallic body paint palette (zero neon wash on minimal/gold/light)
+        val bodyFlankDark: Color
+        val bodyShoulderLit: Color
+        val bodyCenterMid: Color
+        val bodyEdgeStroke: Color
+        when {
+            p.visualKind == CockpitVisualKind.LUXURY_EXECUTIVE -> {
+                bodyFlankDark = Color(0xFF171410)
+                bodyShoulderLit = Color(0xFF473E31)
+                bodyCenterMid = Color(0xFF28231C)
+                bodyEdgeStroke = Color(0xFFD4AF37).copy(alpha = 0.88f)
+            }
+            p.visualKind == CockpitVisualKind.SPORT_TRACK -> {
+                bodyFlankDark = Color(0xFF141820)
+                bodyShoulderLit = Color(0xFF454E5E)
+                bodyCenterMid = Color(0xFF252B36)
+                bodyEdgeStroke = Color(0xFFE5EAF2).copy(alpha = 0.78f)
+            }
+            p.visualKind == CockpitVisualKind.CYBER_NEON -> {
+                bodyFlankDark = Color(0xFF0A1422)
+                bodyShoulderLit = Color(0xFF22425B)
+                bodyCenterMid = Color(0xFF132638)
+                bodyEdgeStroke = p.primary.copy(alpha = 0.96f)
+            }
+            p.isDark -> {
+                bodyFlankDark = Color(0xFF182230)
+                bodyShoulderLit = Color(0xFF4E6278)
+                bodyCenterMid = Color(0xFF2B3848)
+                bodyEdgeStroke = Color(0xFFB8D4EA).copy(alpha = 0.82f)
+            }
+            else -> {
+                bodyFlankDark = Color(0xFF8C97A6)
+                bodyShoulderLit = Color(0xFFF5F8FC)
+                bodyCenterMid = Color(0xFFCBD4E0)
+                bodyEdgeStroke = Color(0xFF475569).copy(alpha = 0.72f)
+            }
+        }
+
+        // ==================== LAYER 1: Grounded Multi-Layer Soft Shadow ====================
+        val outerShadowAlpha = if (p.isDark) 0.45f else 0.20f
+        val innerShadowAlpha = if (p.isDark) 0.62f else 0.30f
+        drawPath(
+            path = buildBodyPath(inflateX = w * 0.052f, inflateY = h * 0.022f),
+            color = Color.Black.copy(alpha = outerShadowAlpha)
+        )
+        drawPath(
+            path = buildBodyPath(inflateX = w * 0.026f, inflateY = h * 0.011f),
+            color = Color.Black.copy(alpha = innerShadowAlpha)
+        )
+
+        // ==================== LAYER 2: Volumetric Headlight Cones ====================
+        val beamColor = if (p.isNeon) p.primary.copy(alpha = 0.30f) else Color(0xFFE0F4FF).copy(alpha = if (p.isDark) 0.20f else 0.14f)
+        val beamBrush = Brush.verticalGradient(
+            colors = listOf(Color.Transparent, beamColor),
+            startY = 0f,
+            endY = bodyTop + bodyH * 0.06f
+        )
         val leftBeam = Path().apply {
-            moveTo(bodyLeft + bodyW * 0.14f, bodyTop + 4f)
-            lineTo(bodyLeft - w * 0.06f, 0f)
-            lineTo(bodyLeft + bodyW * 0.42f, 0f)
-            lineTo(bodyLeft + bodyW * 0.36f, bodyTop + 4f)
+            moveTo(bl + bodyW * 0.12f, bodyTop + bodyH * 0.032f)
+            lineTo(bl - w * 0.09f, 0f)
+            lineTo(bl + bodyW * 0.41f, 0f)
+            lineTo(bl + bodyW * 0.34f, bodyTop + bodyH * 0.028f)
             close()
         }
         val rightBeam = Path().apply {
-            moveTo(bodyRight - bodyW * 0.14f, bodyTop + 4f)
-            lineTo(bodyRight + w * 0.06f, 0f)
-            lineTo(bodyRight - bodyW * 0.42f, 0f)
-            lineTo(bodyRight - bodyW * 0.36f, bodyTop + 4f)
+            moveTo(br - bodyW * 0.12f, bodyTop + bodyH * 0.032f)
+            lineTo(br + w * 0.09f, 0f)
+            lineTo(br - bodyW * 0.41f, 0f)
+            lineTo(br - bodyW * 0.34f, bodyTop + bodyH * 0.028f)
             close()
         }
-        val beamAlpha = if (p.isNeon) 0.28f else 0.16f
-        drawPath(leftBeam, color = p.primary.copy(alpha = beamAlpha))
-        drawPath(rightBeam, color = p.primary.copy(alpha = beamAlpha))
+        drawPath(leftBeam, brush = beamBrush)
+        drawPath(rightBeam, brush = beamBrush)
 
-        // Wheels (FL, FR, RL, RR) with TPMS alert coloring
-        val wh = bodyH * 0.155f
-        val ww = w * 0.125f
-        val fWheelY = bodyTop + bodyH * 0.14f
-        val rWheelY = bodyTop + bodyH * 0.695f
-        fun wheelColor(t: TireData) = if (t.psi < 31.0 || t.tempC >= 60) p.warning else p.success
+        // ==================== LAYER 3: Sculpted Rubber Tires & TPMS Leader Lines ====================
+        val wh = bodyH * if (style == TopDownBodyStyle.HYPERCAR) 0.165f else 0.148f
+        val ww = w * if (style == TopDownBodyStyle.HYPERCAR) 0.115f else 0.105f
+        val fWheelY = bodyTop + bodyH * 0.135f
+        val rWheelY = bodyTop + bodyH * 0.705f
+        fun isTireAlert(t: TireData) = t.psi < 31.0 || t.psi > 42.0 || t.tempC >= 60
+        fun wheelAccent(t: TireData) = if (isTireAlert(t)) p.warning else p.success
 
-        drawRoundRect(wheelColor(vehicle.fl), Offset(bodyLeft - ww * 0.72f, fWheelY), Size(ww, wh), CornerRadius(ww * 0.42f, ww * 0.42f))
-        drawRoundRect(wheelColor(vehicle.fr), Offset(bodyRight - ww * 0.28f, fWheelY), Size(ww, wh), CornerRadius(ww * 0.42f, ww * 0.42f))
-        drawRoundRect(wheelColor(vehicle.rl), Offset(bodyLeft - ww * 0.72f, rWheelY), Size(ww, wh), CornerRadius(ww * 0.42f, ww * 0.42f))
-        drawRoundRect(wheelColor(vehicle.rr), Offset(bodyRight - ww * 0.28f, rWheelY), Size(ww, wh), CornerRadius(ww * 0.42f, ww * 0.42f))
+        fun drawTire(x: Float, y: Float, isLeft: Boolean, tire: TireData) {
+            val tireColor = Color(0xFF12171F)
+            val archColor = Color.Black.copy(alpha = if (p.isDark) 0.55f else 0.25f)
+            val accent = wheelAccent(tire)
+            drawRoundRect(archColor, Offset(x - 2f, y - 3f), Size(ww + 4f, wh + 6f), CornerRadius(ww * 0.46f, ww * 0.46f))
+            drawRoundRect(tireColor, Offset(x, y), Size(ww, wh), CornerRadius(ww * 0.38f, ww * 0.38f))
+            // Crisp tire shoulder highlight + subtle horizontal treads
+            for (i in 1..4) {
+                val ty = y + (wh * i / 5f)
+                drawLine(Color.White.copy(alpha = 0.12f), Offset(x + 2f, ty), Offset(x + ww - 2f, ty), strokeWidth = 1.1f)
+            }
+            // Outer-sidewall TPMS status indicator strip
+            val stripX = if (isLeft) x + 2.2f else x + ww - 2.2f
+            drawLine(accent.copy(alpha = 0.35f), Offset(stripX, y + 6f), Offset(stripX, y + wh - 6f), strokeWidth = 4.6f, cap = StrokeCap.Round)
+            drawLine(accent, Offset(stripX, y + 7f), Offset(stripX, y + wh - 7f), strokeWidth = 2.2f, cap = StrokeCap.Round)
+        }
 
-        // Leader ticks toward 4 TPMS pods
-        drawLine(p.primary.copy(alpha = 0.45f), Offset(0f, fWheelY + wh / 2f), Offset(bodyLeft - ww * 0.78f, fWheelY + wh / 2f), strokeWidth = 2.5f)
-        drawLine(p.primary.copy(alpha = 0.45f), Offset(bodyRight + ww * 0.78f, fWheelY + wh / 2f), Offset(w, fWheelY + wh / 2f), strokeWidth = 2.5f)
-        drawLine(p.primary.copy(alpha = 0.45f), Offset(0f, rWheelY + wh / 2f), Offset(bodyLeft - ww * 0.78f, rWheelY + wh / 2f), strokeWidth = 2.5f)
-        drawLine(p.primary.copy(alpha = 0.45f), Offset(bodyRight + ww * 0.78f, rWheelY + wh / 2f), Offset(w, rWheelY + wh / 2f), strokeWidth = 2.5f)
+        val flX = bl - ww * 0.42f
+        val frX = br - ww * 0.58f
+        drawTire(flX, fWheelY, true, vehicle.fl)
+        drawTire(frX, fWheelY, false, vehicle.fr)
+        drawTire(flX, rWheelY, true, vehicle.rl)
+        drawTire(frX, rWheelY, false, vehicle.rr)
 
-        // Side mirrors (AION V SUV silhouette)
-        val mirrorY = bodyTop + bodyH * 0.255f
-        val mirrorW = bodyW * 0.14f
-        val mirrorH = bodyH * 0.042f
-        drawRoundRect(p.surfaceHigh, Offset(bodyLeft - mirrorW * 0.85f, mirrorY), Size(mirrorW, mirrorH), CornerRadius(8f, 8f))
-        drawRoundRect(p.primary.copy(alpha = 0.75f), Offset(bodyLeft - mirrorW * 0.85f, mirrorY), Size(mirrorW, mirrorH), CornerRadius(8f, 8f), style = Stroke(width = 2f))
-        drawRoundRect(p.surfaceHigh, Offset(bodyRight - mirrorW * 0.15f, mirrorY), Size(mirrorW, mirrorH), CornerRadius(8f, 8f))
-        drawRoundRect(p.primary.copy(alpha = 0.75f), Offset(bodyRight - mirrorW * 0.15f, mirrorY), Size(mirrorW, mirrorH), CornerRadius(8f, 8f), style = Stroke(width = 2f))
+        // Subtle TPMS leader ticks connecting outer sidewalls to pods
+        val tickColor = p.primary.copy(alpha = if (p.isDark) 0.42f else 0.36f)
+        drawLine(tickColor, Offset(0f, fWheelY + wh * 0.5f), Offset(flX - 3f, fWheelY + wh * 0.5f), strokeWidth = 1.8f, cap = StrokeCap.Round)
+        drawLine(tickColor, Offset(frX + ww + 3f, fWheelY + wh * 0.5f), Offset(w, fWheelY + wh * 0.5f), strokeWidth = 1.8f, cap = StrokeCap.Round)
+        drawLine(tickColor, Offset(0f, rWheelY + wh * 0.5f), Offset(flX - 3f, rWheelY + wh * 0.5f), strokeWidth = 1.8f, cap = StrokeCap.Round)
+        drawLine(tickColor, Offset(frX + ww + 3f, rWheelY + wh * 0.5f), Offset(w, rWheelY + wh * 0.5f), strokeWidth = 1.8f, cap = StrokeCap.Round)
 
-        // Main SUV body silhouette
-        val cornerR = bodyW * 0.30f
-        drawRoundRect(
-            color = p.surfaceHigh,
-            topLeft = Offset(bodyLeft, bodyTop),
-            size = Size(bodyW, bodyH),
-            cornerRadius = CornerRadius(cornerR, cornerR)
-        )
-        if (p.isNeon) {
-            drawRoundRect(
-                color = p.primary.copy(alpha = 0.26f),
-                topLeft = Offset(bodyLeft, bodyTop),
-                size = Size(bodyW, bodyH),
-                cornerRadius = CornerRadius(cornerR, cornerR),
-                style = Stroke(width = 9f)
+        // ==================== LAYER 4: Sculpted Teardrop Side Mirrors ====================
+        val mirrorY = bodyTop + bodyH * when (style) {
+            TopDownBodyStyle.HYPERCAR -> 0.32f
+            TopDownBodyStyle.HATCHBACK -> 0.28f
+            TopDownBodyStyle.LUXURY_MPV -> 0.23f
+            else -> 0.262f
+        }
+        val mLen = bodyW * 0.165f
+        val mThick = bodyH * 0.044f
+        fun drawWingMirror(isLeft: Boolean) {
+            val dir = if (isLeft) -1f else 1f
+            val baseX = if (isLeft) bl + 2f else br - 2f
+            val mPath = Path().apply {
+                moveTo(baseX, mirrorY)
+                cubicTo(
+                    baseX + dir * mLen * 0.48f, mirrorY - mThick * 0.45f,
+                    baseX + dir * mLen * 0.96f, mirrorY - mThick * 0.05f,
+                    baseX + dir * mLen * 0.92f, mirrorY + mThick * 0.48f
+                )
+                cubicTo(
+                    baseX + dir * mLen * 0.72f, mirrorY + mThick * 0.96f,
+                    baseX + dir * mLen * 0.22f, mirrorY + mThick * 0.72f,
+                    baseX, mirrorY + mThick * 0.55f
+                )
+                close()
+            }
+            drawPath(mPath, color = bodyShoulderLit)
+            drawPath(mPath, color = bodyEdgeStroke, style = Stroke(width = 1.5f, join = StrokeJoin.Round))
+            // Thin amber/white leading-edge mirror signal strip
+            drawLine(
+                Color.White.copy(alpha = 0.72f),
+                Offset(baseX + dir * mLen * 0.28f, mirrorY - mThick * 0.08f),
+                Offset(baseX + dir * mLen * 0.78f, mirrorY + mThick * 0.08f),
+                strokeWidth = 1.4f,
+                cap = StrokeCap.Round
             )
         }
-        drawRoundRect(
-            color = p.primary.copy(alpha = if (p.isNeon) 0.96f else 0.78f),
-            topLeft = Offset(bodyLeft, bodyTop),
-            size = Size(bodyW, bodyH),
-            cornerRadius = CornerRadius(cornerR, cornerR),
-            style = Stroke(width = 3f)
+        drawWingMirror(true)
+        drawWingMirror(false)
+
+        // ==================== LAYER 5: Model-Specific Body Silhouette & Studio Metallic Paint ====================
+        val bodyPath = buildBodyPath()
+        if (p.isNeon) {
+            drawPath(
+                path = bodyPath,
+                color = p.primary.copy(alpha = 0.28f),
+                style = Stroke(width = 8.5f, join = StrokeJoin.Round)
+            )
+        }
+        drawPath(
+            path = bodyPath,
+            brush = Brush.horizontalGradient(
+                0.00f to bodyFlankDark,
+                0.18f to bodyShoulderLit,
+                0.42f to bodyCenterMid,
+                0.50f to bodyShoulderLit.copy(alpha = if (p.isDark) 0.72f else 0.92f),
+                0.58f to bodyCenterMid,
+                0.82f to bodyShoulderLit,
+                1.00f to bodyFlankDark,
+                startX = bl,
+                endX = br
+            )
+        )
+        // Subtle overhead longitudinal studio key-light reflection
+        drawPath(
+            path = bodyPath,
+            brush = Brush.verticalGradient(
+                0.00f to Color.White.copy(alpha = if (p.isDark) 0.16f else 0.34f),
+                0.35f to Color.Transparent,
+                0.78f to Color.Transparent,
+                1.00f to Color.Black.copy(alpha = if (p.isDark) 0.28f else 0.14f),
+                startY = bodyTop,
+                endY = bb
+            )
         )
 
-        // Subtle hood crease lines
-        drawLine(
-            p.outline.copy(alpha = 0.55f),
-            Offset(bodyLeft + bodyW * 0.20f, bodyTop + bodyH * 0.045f),
-            Offset(bodyLeft + bodyW * 0.24f, bodyTop + bodyH * 0.17f),
-            strokeWidth = 1.8f,
-            cap = StrokeCap.Round
-        )
-        drawLine(
-            p.outline.copy(alpha = 0.55f),
-            Offset(bodyRight - bodyW * 0.20f, bodyTop + bodyH * 0.045f),
-            Offset(bodyRight - bodyW * 0.24f, bodyTop + bodyH * 0.17f),
-            strokeWidth = 1.8f,
-            cap = StrokeCap.Round
+        // ==================== LAYER 6: Clipped Panel Creases, Shutlines, Handles & Roof Details ====================
+        clipPath(bodyPath) {
+            val creaseDark = Color.Black.copy(alpha = if (p.isDark) 0.45f else 0.22f)
+            val creaseLight = Color.White.copy(alpha = if (p.isDark) 0.22f else 0.65f)
+
+            // Front & rear bumper shutlines
+            val frontBumperY = bodyTop + bodyH * 0.055f
+            drawLine(creaseDark, Offset(bl + bodyW * 0.06f, frontBumperY), Offset(br - bodyW * 0.06f, frontBumperY), strokeWidth = 1.4f)
+            val rearBumperY = bb - bodyH * 0.042f
+            drawLine(creaseDark, Offset(bl + bodyW * 0.08f, rearBumperY), Offset(br - bodyW * 0.08f, rearBumperY), strokeWidth = 1.2f)
+
+            // Sculpted twin hood power creases (shadow + bright highlight bevel)
+            val hTopY = bodyTop + bodyH * 0.048f
+            val hBotY = bodyTop + bodyH * when (style) {
+                TopDownBodyStyle.HYPERCAR -> 0.27f
+                TopDownBodyStyle.SEDAN -> 0.22f
+                TopDownBodyStyle.LUXURY_MPV -> 0.16f
+                else -> 0.195f
+            }
+            val leftCrease = Path().apply {
+                moveTo(bl + bodyW * 0.22f, hTopY)
+                quadraticBezierTo(bl + bodyW * 0.20f, (hTopY + hBotY) * 0.5f, bl + bodyW * 0.24f, hBotY)
+            }
+            val rightCrease = Path().apply {
+                moveTo(br - bodyW * 0.22f, hTopY)
+                quadraticBezierTo(br - bodyW * 0.20f, (hTopY + hBotY) * 0.5f, br - bodyW * 0.24f, hBotY)
+            }
+            drawPath(leftCrease, color = creaseDark, style = Stroke(width = 2.0f, cap = StrokeCap.Round))
+            drawPath(rightCrease, color = creaseDark, style = Stroke(width = 2.0f, cap = StrokeCap.Round))
+            drawPath(
+                Path().apply {
+                    moveTo(bl + bodyW * 0.23f, hTopY)
+                    quadraticBezierTo(bl + bodyW * 0.21f, (hTopY + hBotY) * 0.5f, bl + bodyW * 0.25f, hBotY)
+                },
+                color = creaseLight,
+                style = Stroke(width = 1.1f, cap = StrokeCap.Round)
+            )
+            drawPath(
+                Path().apply {
+                    moveTo(br - bodyW * 0.23f, hTopY)
+                    quadraticBezierTo(br - bodyW * 0.21f, (hTopY + hBotY) * 0.5f, br - bodyW * 0.25f, hBotY)
+                },
+                color = creaseLight,
+                style = Stroke(width = 1.1f, cap = StrokeCap.Round)
+            )
+
+            // Flush EV Door Handles (2 per side, subtle dark slot + highlight)
+            val handleY1 = bodyTop + bodyH * 0.42f
+            val handleY2 = bodyTop + bodyH * 0.63f
+            val handleLen = bodyH * 0.042f
+            for (hy in listOf(handleY1, handleY2)) {
+                drawLine(creaseDark, Offset(bl + bodyW * 0.055f, hy), Offset(bl + bodyW * 0.055f, hy + handleLen), strokeWidth = 2.4f, cap = StrokeCap.Round)
+                drawLine(creaseLight, Offset(bl + bodyW * 0.068f, hy), Offset(bl + bodyW * 0.068f, hy + handleLen), strokeWidth = 1.0f, cap = StrokeCap.Round)
+                drawLine(creaseDark, Offset(br - bodyW * 0.055f, hy), Offset(br - bodyW * 0.055f, hy + handleLen), strokeWidth = 2.4f, cap = StrokeCap.Round)
+                drawLine(creaseLight, Offset(br - bodyW * 0.068f, hy), Offset(br - bodyW * 0.068f, hy + handleLen), strokeWidth = 1.0f, cap = StrokeCap.Round)
+            }
+
+            // Sliding door track hint for M8 PHEV luxury MPV
+            if (style == TopDownBodyStyle.LUXURY_MPV) {
+                drawLine(creaseDark, Offset(bl + bodyW * 0.04f, bodyTop + bodyH * 0.56f), Offset(bl + bodyW * 0.04f, bodyTop + bodyH * 0.80f), strokeWidth = 2.0f)
+                drawLine(creaseDark, Offset(br - bodyW * 0.04f, bodyTop + bodyH * 0.56f), Offset(br - bodyW * 0.04f, bodyTop + bodyH * 0.80f), strokeWidth = 2.0f)
+            }
+
+            // Crisp perimeter metallic rim highlight
+            drawPath(
+                path = bodyPath,
+                brush = Brush.verticalGradient(
+                    0.0f to bodyEdgeStroke,
+                    0.5f to bodyEdgeStroke.copy(alpha = bodyEdgeStroke.alpha * 0.65f),
+                    1.0f to bodyEdgeStroke.copy(alpha = bodyEdgeStroke.alpha * 0.85f),
+                    startY = bodyTop,
+                    endY = bb
+                ),
+                style = Stroke(width = 3.2f, join = StrokeJoin.Round)
+            )
+        }
+
+        // Crisp thin outer contour stroke outside clip for anti-aliased edge
+        drawPath(
+            path = bodyPath,
+            color = bodyEdgeStroke.copy(alpha = if (p.isNeon) 0.96f else 0.72f),
+            style = Stroke(width = if (p.isNeon) 2.4f else 1.6f, join = StrokeJoin.Round)
         )
 
-        // Tapered Windshield & Panoramic Roof & Rear Glass
+        // ==================== LAYER 7: Deep Tinted Glass Greenhouse, RHD Interior & Reflections ====================
+        val wsTopY = bodyTop + bodyH * when (style) {
+            TopDownBodyStyle.LUXURY_MPV -> 0.165f
+            TopDownBodyStyle.HYPERCAR -> 0.275f
+            TopDownBodyStyle.SEDAN -> 0.23f
+            TopDownBodyStyle.HATCHBACK -> 0.22f
+            else -> 0.205f
+        }
+        val wsBotY = wsTopY + bodyH * when (style) {
+            TopDownBodyStyle.HYPERCAR -> 0.135f
+            TopDownBodyStyle.LUXURY_MPV -> 0.125f
+            else -> 0.13f
+        }
+        val roofTopY = wsBotY + bodyH * 0.016f
+        val rearGlassTopY = bb - bodyH * when (style) {
+            TopDownBodyStyle.LUXURY_MPV -> 0.125f
+            TopDownBodyStyle.SUV_BOXY -> 0.168f
+            TopDownBodyStyle.COUPE_SUV -> 0.215f
+            TopDownBodyStyle.SEDAN -> 0.225f
+            TopDownBodyStyle.HYPERCAR -> 0.23f
+            else -> 0.175f
+        }
+        val rearGlassBotY = bb - bodyH * 0.062f
+        val roofBotY = rearGlassTopY - bodyH * 0.014f
+
+        val glassBrush = Brush.verticalGradient(
+            colors = listOf(Color(0xFF0A1422), Color(0xFF1A2E46), Color(0xFF070D17)),
+            startY = wsTopY,
+            endY = rearGlassBotY
+        )
+
+        // Front curved windshield
         val windshield = Path().apply {
-            moveTo(bodyLeft + bodyW * 0.13f, bodyTop + bodyH * 0.20f)
-            lineTo(bodyRight - bodyW * 0.13f, bodyTop + bodyH * 0.20f)
-            lineTo(bodyRight - bodyW * 0.18f, bodyTop + bodyH * 0.32f)
-            lineTo(bodyLeft + bodyW * 0.18f, bodyTop + bodyH * 0.32f)
+            moveTo(cx, wsTopY - bodyH * 0.012f)
+            quadraticBezierTo(br - bodyW * 0.17f, wsTopY - bodyH * 0.008f, br - bodyW * 0.10f, wsTopY + bodyH * 0.015f)
+            lineTo(br - bodyW * 0.155f, wsBotY)
+            quadraticBezierTo(cx, wsBotY - bodyH * 0.018f, bl + bodyW * 0.155f, wsBotY)
+            lineTo(bl + bodyW * 0.10f, wsTopY + bodyH * 0.015f)
+            quadraticBezierTo(bl + bodyW * 0.17f, wsTopY - bodyH * 0.008f, cx, wsTopY - bodyH * 0.012f)
             close()
         }
-        drawPath(windshield, color = p.surfaceLowest)
+        drawPath(windshield, brush = glassBrush)
 
-        drawRoundRect(
-            color = p.surfaceLowest,
-            topLeft = Offset(bodyLeft + bodyW * 0.16f, bodyTop + bodyH * 0.335f),
-            size = Size(bodyW * 0.68f, bodyH * 0.40f),
-            cornerRadius = CornerRadius(12f, 12f)
+        // Subtle RHD interior details visible beneath the front windshield!
+        clipPath(windshield) {
+            // Curved dashboard cowl
+            drawLine(
+                Color(0xFF3E5673).copy(alpha = 0.55f),
+                Offset(bl + bodyW * 0.14f, wsTopY + bodyH * 0.042f),
+                Offset(br - bodyW * 0.14f, wsTopY + bodyH * 0.042f),
+                strokeWidth = 3.2f,
+                cap = StrokeCap.Round
+            )
+            // Right-Hand Drive (RHD Thailand) steering wheel ring on RIGHT side
+            val swCx = br - bodyW * 0.30f
+            val swCy = wsTopY + bodyH * 0.068f
+            val swR = bodyW * 0.075f
+            drawCircle(
+                color = Color(0xFF8CA9C7).copy(alpha = 0.45f),
+                radius = swR,
+                center = Offset(swCx, swCy),
+                style = Stroke(width = 2.0f)
+            )
+            drawCircle(
+                color = Color(0xFF8CA9C7).copy(alpha = 0.35f),
+                radius = swR * 0.25f,
+                center = Offset(swCx, swCy)
+            )
+            // Front seat headrest silhouettes
+            val hrY = wsBotY - bodyH * 0.014f
+            drawRoundRect(Color(0xFF475F7A).copy(alpha = 0.35f), Offset(bl + bodyW * 0.22f, hrY), Size(bodyW * 0.13f, bodyH * 0.025f), CornerRadius(4f, 4f))
+            drawRoundRect(Color(0xFF475F7A).copy(alpha = 0.35f), Offset(br - bodyW * 0.35f, hrY), Size(bodyW * 0.13f, bodyH * 0.025f), CornerRadius(4f, 4f))
+            // Diagonal white studio glass specular sheen
+            val sheen = Path().apply {
+                moveTo(bl + bodyW * 0.18f, wsTopY - 4f)
+                lineTo(bl + bodyW * 0.34f, wsTopY - 4f)
+                lineTo(bl + bodyW * 0.20f, wsBotY + 4f)
+                lineTo(bl + bodyW * 0.06f, wsBotY + 4f)
+                close()
+            }
+            drawPath(
+                sheen,
+                brush = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.24f), Color.White.copy(alpha = 0.04f)))
+            )
+        }
+        drawPath(windshield, color = Color.White.copy(alpha = 0.22f), style = Stroke(width = 1.2f, join = StrokeJoin.Round))
+
+        // Panoramic glass roof panel
+        val roofInset = when (style) {
+            TopDownBodyStyle.HYPERCAR -> bodyW * 0.22f
+            TopDownBodyStyle.LUXURY_MPV -> bodyW * 0.13f
+            else -> bodyW * 0.175f
+        }
+        val roofPath = Path().apply {
+            val rCorner = bodyW * 0.075f
+            addRoundRect(
+                androidx.compose.ui.geometry.RoundRect(
+                    left = bl + roofInset,
+                    top = roofTopY,
+                    right = br - roofInset,
+                    bottom = roofBotY,
+                    cornerRadius = CornerRadius(rCorner, rCorner)
+                )
+            )
+        }
+        drawPath(
+            roofPath,
+            brush = Brush.verticalGradient(
+                listOf(Color(0xFF0A121E), Color(0xFF132235), Color(0xFF080F19)),
+                startY = roofTopY,
+                endY = roofBotY
+            )
         )
+        clipPath(roofPath) {
+            // Subtle glossy diagonal studio reflection across panoramic glass
+            val roofSheen = Path().apply {
+                moveTo(bl + roofInset, roofTopY + (roofBotY - roofTopY) * 0.18f)
+                lineTo(br - roofInset, roofTopY - 8f)
+                lineTo(br - roofInset, roofTopY + (roofBotY - roofTopY) * 0.20f)
+                lineTo(bl + roofInset, roofTopY + (roofBotY - roofTopY) * 0.44f)
+                close()
+            }
+            drawPath(roofSheen, color = Color.White.copy(alpha = 0.075f))
+        }
+        drawPath(roofPath, color = Color.White.copy(alpha = 0.16f), style = Stroke(width = 1.1f))
 
+        // Brushed-metallic Roof Rails for SUV / Crossover models
+        if (style == TopDownBodyStyle.SUV_BOXY || style == TopDownBodyStyle.CROSSOVER_MPV) {
+            val railColor = if (p.isDark) Color(0xFF9FB2C6).copy(alpha = 0.72f) else Color(0xFF64748B).copy(alpha = 0.72f)
+            val railL = bl + roofInset - bodyW * 0.036f
+            val railR = br - roofInset + bodyW * 0.036f
+            drawLine(railColor, Offset(railL, roofTopY + 6f), Offset(railL, roofBotY - 4f), strokeWidth = 3.2f, cap = StrokeCap.Round)
+            drawLine(railColor, Offset(railR, roofTopY + 6f), Offset(railR, roofBotY - 4f), strokeWidth = 3.2f, cap = StrokeCap.Round)
+        }
+
+        // Curved rear window
         val rearGlass = Path().apply {
-            moveTo(bodyLeft + bodyW * 0.18f, bodyTop + bodyH * 0.755f)
-            lineTo(bodyRight - bodyW * 0.18f, bodyTop + bodyH * 0.755f)
-            lineTo(bodyRight - bodyW * 0.14f, bodyTop + bodyH * 0.875f)
-            lineTo(bodyLeft + bodyW * 0.14f, bodyTop + bodyH * 0.875f)
+            moveTo(bl + bodyW * 0.175f, rearGlassTopY)
+            quadraticBezierTo(cx, rearGlassTopY + bodyH * 0.012f, br - bodyW * 0.175f, rearGlassTopY)
+            lineTo(br - bodyW * 0.135f, rearGlassBotY - bodyH * 0.010f)
+            quadraticBezierTo(cx, rearGlassBotY + bodyH * 0.008f, bl + bodyW * 0.135f, rearGlassBotY - bodyH * 0.010f)
             close()
         }
-        drawPath(rearGlass, color = p.surfaceLowest)
+        drawPath(rearGlass, brush = glassBrush)
+        drawPath(rearGlass, color = Color.White.copy(alpha = 0.16f), style = Stroke(width = 1.0f, join = StrokeJoin.Round))
 
-        // Magazine Battery Pack live floor visual (75.3 kWh)
-        val batPadX = bodyW * 0.22f
-        val batLeft = bodyLeft + batPadX
-        val batW = bodyW - batPadX * 2f
-        val batTop = bodyTop + bodyH * 0.365f
-        val batH = bodyH * 0.34f
-        val socFrac = (vehicle.socPct / 100.0).coerceIn(0.05, 1.0).toFloat()
+        // Shark-fin antenna (all except low-slung HYPERCAR)
+        if (style != TopDownBodyStyle.HYPERCAR) {
+            val finY = roofBotY - bodyH * 0.045f
+            val finPath = Path().apply {
+                moveTo(cx, finY - 7f)
+                lineTo(cx + 3.6f, finY + 6f)
+                lineTo(cx - 3.6f, finY + 6f)
+                close()
+            }
+            drawPath(finPath, color = bodyShoulderLit)
+            drawPath(finPath, color = bodyEdgeStroke.copy(alpha = 0.65f), style = Stroke(width = 0.9f))
+        }
+
+        // Active Carbon Rear Wing on HYPTEC SSR hypercar
+        if (style == TopDownBodyStyle.HYPERCAR) {
+            val wingY = bb - bodyH * 0.055f
+            drawRoundRect(
+                color = Color(0xFF151921),
+                topLeft = Offset(bl + bodyW * 0.04f, wingY),
+                size = Size(bodyW * 0.92f, bodyH * 0.036f),
+                cornerRadius = CornerRadius(4f, 4f)
+            )
+            drawRoundRect(
+                color = p.error.copy(alpha = 0.65f),
+                topLeft = Offset(bl + bodyW * 0.04f, wingY),
+                size = Size(bodyW * 0.92f, bodyH * 0.036f),
+                cornerRadius = CornerRadius(4f, 4f),
+                style = Stroke(width = 1.2f)
+            )
+        }
+
+        // ==================== LAYER 8: Refined Battery Energy Core & Optical LED Lights ====================
+        val batInsetX = bodyW * 0.24f
+        val batLeft = bl + batInsetX
+        val batW = bodyW - batInsetX * 2f
+        val batTop = roofTopY + (roofBotY - roofTopY) * 0.08f
+        val batH = (roofBotY - roofTopY) * 0.80f
+        val socFrac = (vehicle.socPct / 100.0).coerceIn(0.06, 1.0).toFloat()
         val batColor = when {
             vehicle.socPct < 20.0 -> p.error
             vehicle.socPct < 35.0 -> p.warning
             else -> p.success
         }
-        drawRoundRect(
-            color = batColor.copy(alpha = 0.20f),
-            topLeft = Offset(batLeft, batTop),
-            size = Size(batW, batH),
-            cornerRadius = CornerRadius(10f, 10f)
-        )
+        val batRound = CornerRadius(9f, 9f)
+        drawRoundRect(batColor.copy(alpha = 0.14f), Offset(batLeft, batTop), Size(batW, batH), batRound)
         val fillH = batH * socFrac
         drawRoundRect(
-            color = batColor.copy(alpha = 0.62f),
+            brush = Brush.verticalGradient(
+                colors = listOf(batColor.copy(alpha = 0.68f), batColor.copy(alpha = 0.34f)),
+                startY = batTop + (batH - fillH),
+                endY = batTop + batH
+            ),
             topLeft = Offset(batLeft, batTop + (batH - fillH)),
             size = Size(batW, fillH),
-            cornerRadius = CornerRadius(10f, 10f)
+            cornerRadius = batRound
         )
-        drawRoundRect(
-            color = batColor.copy(alpha = 0.90f),
-            topLeft = Offset(batLeft, batTop),
-            size = Size(batW, batH),
-            cornerRadius = CornerRadius(10f, 10f),
-            style = Stroke(width = 2.5f)
-        )
-
-        // Door lock accent bars
-        val doorColor = if (vehicle.anyDoorOpen) p.warning else if (vehicle.isLocked) p.primary else p.textMuted
-        drawLine(doorColor, Offset(bodyLeft + 3f, bodyTop + bodyH * 0.30f), Offset(bodyLeft + 3f, bodyTop + bodyH * 0.68f), strokeWidth = 4f, cap = StrokeCap.Round)
-        drawLine(doorColor, Offset(bodyRight - 3f, bodyTop + bodyH * 0.30f), Offset(bodyRight - 3f, bodyTop + bodyH * 0.68f), strokeWidth = 4f, cap = StrokeCap.Round)
-
-        // Charge port dot (front-right fender)
-        if (vehicle.isCharging || vehicle.pluggedIn) {
-            drawCircle(
-                color = if (vehicle.isCharging) p.success else p.warning,
-                radius = 6f,
-                center = Offset(bodyRight - 2f, bodyTop + bodyH * 0.145f)
+        // Subtle horizontal Magazine Battery cell dividers
+        for (i in 1..4) {
+            val cyCell = batTop + (batH * i / 5f)
+            drawLine(
+                Color.Black.copy(alpha = 0.26f),
+                Offset(batLeft + 4f, cyCell),
+                Offset(batLeft + batW - 4f, cyCell),
+                strokeWidth = 1.0f
             )
         }
+        drawRoundRect(batColor.copy(alpha = 0.82f), Offset(batLeft, batTop), Size(batW, batH), batRound, style = Stroke(width = 1.7f))
 
-        // Front DRL light bar accents
-        drawLine(p.primary, Offset(bodyLeft + bodyW * 0.14f, bodyTop + 5f), Offset(bodyLeft + bodyW * 0.36f, bodyTop + 5f), strokeWidth = 4f, cap = StrokeCap.Round)
-        drawLine(p.primary, Offset(bodyRight - bodyW * 0.14f, bodyTop + 5f), Offset(bodyRight - bodyW * 0.36f, bodyTop + 5f), strokeWidth = 4f, cap = StrokeCap.Round)
-
-        // Rear trunk & tail-light bar
-        val tailColor = if (vehicle.trunkOpen) p.warning else p.error
-        if (p.isNeon) {
-            drawLine(tailColor.copy(alpha = 0.30f), Offset(bodyLeft + bodyW * 0.14f, bodyTop + bodyH - 5f), Offset(bodyRight - bodyW * 0.14f, bodyTop + bodyH - 5f), strokeWidth = 9f, cap = StrokeCap.Round)
+        // Flush Door Lock / Open status accent bars
+        val doorColor = when {
+            vehicle.anyDoorOpen -> p.warning
+            vehicle.isLocked -> p.primary.copy(alpha = 0.72f)
+            else -> p.textMuted.copy(alpha = 0.45f)
         }
-        drawLine(tailColor, Offset(bodyLeft + bodyW * 0.16f, bodyTop + bodyH - 5f), Offset(bodyRight - bodyW * 0.16f, bodyTop + bodyH - 5f), strokeWidth = 4.5f, cap = StrokeCap.Round)
+        drawLine(doorColor, Offset(bl + 1.8f, bodyTop + bodyH * 0.34f), Offset(bl + 1.8f, bodyTop + bodyH * 0.68f), strokeWidth = 2.6f, cap = StrokeCap.Round)
+        drawLine(doorColor, Offset(br - 1.8f, bodyTop + bodyH * 0.34f), Offset(br - 1.8f, bodyTop + bodyH * 0.68f), strokeWidth = 2.6f, cap = StrokeCap.Round)
+
+        // Glowing Charge Port Ring (front-right fender)
+        if (vehicle.isCharging || vehicle.pluggedIn) {
+            val cpColor = if (vehicle.isCharging) p.success else p.warning
+            val cpCenter = Offset(br - 1.5f, bodyTop + bodyH * 0.145f)
+            drawCircle(cpColor.copy(alpha = 0.35f), radius = 9.5f, center = cpCenter)
+            drawCircle(cpColor, radius = 4.8f, center = cpCenter)
+            drawCircle(Color.White, radius = 2.0f, center = cpCenter)
+        }
+
+        // Crisp Optical LED Headlight DRLs (outer halo + white-hot core)
+        val drlColor = if (p.isNeon) p.primary else Color(0xFF8EEAFF)
+        val hlY = bodyTop + bodyH * 0.022f
+        val leftDrl = Path().apply {
+            moveTo(bl + bodyW * 0.105f, hlY + 7f)
+            quadraticBezierTo(bl + bodyW * 0.17f, hlY - 1f, bl + bodyW * 0.36f, hlY + 1f)
+        }
+        val rightDrl = Path().apply {
+            moveTo(br - bodyW * 0.105f, hlY + 7f)
+            quadraticBezierTo(br - bodyW * 0.17f, hlY - 1f, br - bodyW * 0.36f, hlY + 1f)
+        }
+        drawPath(leftDrl, color = drlColor.copy(alpha = 0.45f), style = Stroke(width = 6.0f, cap = StrokeCap.Round))
+        drawPath(rightDrl, color = drlColor.copy(alpha = 0.45f), style = Stroke(width = 6.0f, cap = StrokeCap.Round))
+        drawPath(leftDrl, color = Color.White, style = Stroke(width = 2.2f, cap = StrokeCap.Round))
+        drawPath(rightDrl, color = Color.White, style = Stroke(width = 2.2f, cap = StrokeCap.Round))
+
+        // Crisp Optical LED Taillight Bar + Center CHMSL Brake Strip
+        val tailOuter = if (vehicle.trunkOpen) p.warning else Color(0xFFFF2A3C)
+        val tailCore = if (vehicle.trunkOpen) Color(0xFFFFF3C4) else Color(0xFFFFCCD2)
+        val tlY = bb - bodyH * 0.018f
+        drawLine(tailOuter.copy(alpha = if (p.isNeon) 0.50f else 0.38f), Offset(bl + bodyW * 0.11f, tlY), Offset(br - bodyW * 0.11f, tlY), strokeWidth = 7.2f, cap = StrokeCap.Round)
+        drawLine(tailOuter, Offset(bl + bodyW * 0.125f, tlY), Offset(br - bodyW * 0.125f, tlY), strokeWidth = 3.2f, cap = StrokeCap.Round)
+        drawLine(tailCore, Offset(bl + bodyW * 0.16f, tlY), Offset(br - bodyW * 0.16f, tlY), strokeWidth = 1.2f, cap = StrokeCap.Round)
+        // High-mount stop lamp strip on rear spoiler lip
+        drawLine(tailOuter, Offset(cx - bodyW * 0.12f, rearGlassTopY - 2f), Offset(cx + bodyW * 0.12f, rearGlassTopY - 2f), strokeWidth = 2.0f, cap = StrokeCap.Round)
     }
 }
 
