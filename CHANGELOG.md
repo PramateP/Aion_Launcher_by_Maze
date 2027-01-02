@@ -1,6 +1,23 @@
-# Changelog — AION V Cockpit Launcher
+# Changelog — GAC Cockpit Launcher
 
 All notable changes to this project will be documented in this file.
+
+---
+
+## [2.21.0] - 2027-01-02
+
+### Changed (Rebrand to **GAC Cockpit Launcher** / Icon Label: **GAC Cockpit**)
+- **เปลี่ยนชื่อแอปและบริการทั้งหมดให้ครอบคลุมรถในเครือ GAC ทุกรุ่น (`strings.xml`, `AndroidManifest.xml`, `CockpitModels.kt`, `CockpitViewModel.kt`, `SplitScreenAccessibilityService.kt`):**
+  - ชื่อแอปเต็ม: `AION V Launcher` → **`GAC Cockpit Launcher`** (`@string/app_name`)
+  - ป้ายชื่อใต้ไอคอนหน้าโฮม (`MainActivity`): **`GAC Cockpit`** (`@string/app_short_name`)
+  - ชื่อหน้าจอ Split: `AION V ข้อมูลรถ` → **`ข้อมูลรถ GAC`**
+  - ชื่อบริการ Accessibility / Media Bridge: **`GAC Cockpit Quick Assist & Split`** และ **`GAC Cockpit Media Bridge`**
+  - ชื่อ Split Preset เริ่มต้น: `นำทาง + ข้อมูลรถ AION V` → **`นำทาง + ข้อมูลรถ`** (คง `id` เดิม)
+  - ป้ายกลับหน้าโฮมใน Overlay และ Toast: **`⌂ กลับหน้าโฮม`** / **`กลับหน้าหลัก GAC Cockpit แล้ว`**
+- **ไฟล์สำรองข้อมูล & ระบบ Build/OTA (`CockpitViewModel.kt`, `GitAppUpdater.kt`, `Build_APK.bat`, `.github/workflows/build-apk.yml`, `version.json`):**
+  - ชื่อไฟล์สำรองข้อมูลใหม่: **`GAC_Cockpit_Launcher_Backup.json`** (ยังคงค้นหาและกู้คืนไฟล์ชื่อเดิม `AION_V_Launcher_Backup.json` ได้อัตโนมัติ)
+  - ชื่อไฟล์ APK ใหม่: **`GAC-Cockpit-Launcher-v2.21.0.apk`**
+  - **คง Package ID (`com.gacaion.vlauncher`) และลายเซ็น Release Keystore เดิม** เพื่อให้ผู้ใช้เวอร์ชันก่อนหน้าสามารถอัปเดตทับได้ทันทีโดยข้อมูลไม่สูญหาย
 
 ---
 

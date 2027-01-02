@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Native GitHub OTA App Updater for AION V Cockpit Launcher on Android AI Box.
+ * Native GitHub OTA App Updater for GAC Cockpit Launcher on Android AI Box.
  *
  * Dual-source check strategy:
  *  A) GitHub Releases API (`/repos/{owner}/{repo}/releases/latest`, fallback `/releases?per_page=3`)
@@ -82,9 +82,9 @@ class GitAppUpdater(
     fun getCurrentVersionName(): String {
         return try {
             val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
-            info.versionName?.takeIf { it.isNotBlank() } ?: "2.20.0"
+            info.versionName?.takeIf { it.isNotBlank() } ?: "2.21.0"
         } catch (_: Exception) {
-            "2.20.0"
+            "2.21.0"
         }
     }
 
@@ -337,7 +337,7 @@ class GitAppUpdater(
             else -> "up_to_date"
         }
 
-        val apkFile = obj.optString("apkFile", "AION-V-Cockpit-Launcher-v$latestVersion.apk").trim()
+        val apkFile = obj.optString("apkFile", "GAC-Cockpit-Launcher-v$latestVersion.apk").trim()
         val explicitUrl = obj.optString("apkUrl", "").trim()
         val encodedBranch = URLEncoder.encode(cfg.branch, "UTF-8")
         val apkBrowserUrl = explicitUrl.ifEmpty {
@@ -413,7 +413,7 @@ class GitAppUpdater(
             else -> "up_to_date"
         }
 
-        val apkFile = "AION-V-Cockpit-Launcher-v$latestVersion.apk"
+        val apkFile = "GAC-Cockpit-Launcher-v$latestVersion.apk"
         val encodedBranch = URLEncoder.encode(cfg.branch, "UTF-8")
         val apkBrowserUrl = "https://raw.githubusercontent.com/${cfg.owner}/${cfg.repo}/${cfg.branch}/$apkFile"
         val apkApiUrl = if (cfg.token.isNotBlank()) {
@@ -959,7 +959,7 @@ class GitAppUpdater(
 
     private fun sanitizeApkFileName(raw: String): String {
         val cleaned = raw.trim().replace(Regex("""[^A-Za-z0-9._\-]"""), "_")
-        val base = cleaned.ifEmpty { "aion-v-update.apk" }
+        val base = cleaned.ifEmpty { "gac-cockpit-update.apk" }
         return if (base.lowercase().endsWith(".apk")) base else "$base.apk"
     }
 

@@ -6,7 +6,7 @@ import java.util.Locale
 import kotlin.math.ceil
 
 const val SELF_LAUNCHER_PKG = "com.gacaion.vlauncher"
-const val SELF_LAUNCHER_LABEL = "AION V ข้อมูลรถ"
+const val SELF_LAUNCHER_LABEL = "ข้อมูลรถ GAC"
 const val AION_V_BATTERY_CAPACITY_KWH = 75.3
 
 const val TARIFF_TOU_OFF_PEAK = "tou_offpeak" // ~3.00 THB/kWh (2.6369 + Ft 0.1623 + VAT 7%)
@@ -404,7 +404,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.20.0",
+    val currentVersion: String = "2.21.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",

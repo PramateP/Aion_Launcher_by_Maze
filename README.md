@@ -1,4 +1,4 @@
-# AION V Cockpit Launcher v2.20.0 (Universal GAC Multi-Model • Native Kotlin + Jetpack Compose)
+# GAC Cockpit Launcher v2.21.0 (Universal GAC Multi-Model • Native Kotlin + Jetpack Compose)
 
 Custom **Android AI Box Home Launcher** (`android.intent.category.HOME`) ออกแบบเฉพาะสำหรับหน้าจอกลางแนวนอน **14.6 นิ้ว** ของรถยนต์ไฟฟ้า **GAC** ในประเทศไทย (**RHD Locked — Zero-Scroll Single Page**, Sticky Immersive Fullscreen, `tabular-nums` ทุกตัวเลข): ซ้าย **Media Control (`1:1` Album + Shuffle)** • กลาง–ขวา **ผังโครงสร้างรถ + TPMS 4 ล้อ + แบตเตอรี่ + มาตรวัด 7-Segment Digital + Trip A/B คำนวณค่าไฟ 2569** • ด้านล่าง **แถบ 2 โซนซ่อน/แสดงได้ (`แอปด่วนเดี่ยว 8 ช่อง` | `คู่แอปแบ่ง 2 จอ`)** เชื่อมต่อตรงกับ **GAC International** แบบ **Standalone 100%** ตามโปรโตคอล [`wattferry/gac-connect`](https://github.com/wattferry/gac-connect)
 
@@ -6,7 +6,7 @@ Custom **Android AI Box Home Launcher** (`android.intent.category.HOME`) ออ�
 
 ---
 
-## ความสามารถหลักในเวอร์ชันปัจจุบัน (`v2.20.0`)
+## ความสามารถหลักในเวอร์ชันปัจจุบัน (`v2.21.0`)
 
 - **หน้าจอหลัก & ธีม 5 สถาปัตยกรรม (`Visual Theme Studio Gallery` ใน `⚙️ ตั้งค่า`):**
   - **`M3 Minimal`**: ใช้ Material Design 3 แท้เฉพาะโหมดนี้ (เรียบคลีน ไร้แสงเรือง รองรับ Dark / Light / Auto ตามเวลาจริง `06:30–18:29 น.`)
@@ -23,13 +23,14 @@ Custom **Android AI Box Home Launcher** (`android.intent.category.HOME`) ออ�
   - ผังโครงสร้าง **Studio Vector Top-Down แยกทรงครบ 8 รุ่น** (Bezier + ไล่แสงเมทัลลิก 5 จุด คมชัดทุกความละเอียด ไม่ใช้ AI Gen พร้อมพวงมาลัย RHD, หลังคาพาโนรามิกมีแสงสะท้อน, ดอกยาง & ไฟ LED DRL/ไฟท้าย) รวม **`% SoC`** กลางตัวรถ + แถบแบตเตอรี่ (ระยะทางวิ่งได้ / อุณหภูมิแบต / HV / 12V) + ลมยาง **TPMS 4 ล้อ** (แรงดัน & อุณหภูมิ) บน **ภาพฉากหลังสถาปัตยกรรม 6 ภาพตามธีม** (`960×720` JPEG, ไม่มีวงแสง Aura)
   - แถบสถิติ 4 ช่องพร้อม **ภาพพื้นหลังสื่อความหมาย (`bg_card_*.jpg`, 129.1 KB รวม 6 ภาพ รวมถึง `bg_card_cabin_temp.jpg` กลับด้าน RHD) + แคปซูล Frosted Readability Pills** (ลดข้อความฟุ่มเฟือย), ลายน้ำยาง **TPMS 4 ล้อ** (`● 33°C`), **มาตรวัดความเร็ว 7-Segment Digital (`888` Ghost Matrix + แถบ LED `0–180`)**, **`ทริป A / ทริป B`** เต็มบรรทัดไร้ `...` (`%`, `kWh`, `กม./kWh`, ป้าย `🌿 ประหยัด / 👍 ปกติ / 🔥 กินไฟสูง`) พร้อมคำนวณค่าไฟปี 2569 (`🌙 TOU Off-Peak 3.00 ฿`, `☀️ TOU On-Peak 6.38 ฿`, `⚡ DC Fast 8.00 ฿`, `✏️ กำหนดเอง Custom`) และ **ระบบคำนวณเวลาชาร์จจริง + ตั้งเวลาลงรถผ่าน GAC Cloud** (แตะแถบแบตเตอรี่/`% SoC` กลางรถ หรือผ่าน `⚙️ ตั้งค่า` — รองรับ `Mode 1 Once`, `Mode 2 Loop Daily` และ `Mode 0 Charge Now` โดยไม่เพิ่มปุ่มบนหน้าจอหลัก)
 - **Self Split-Screen, แถบ 2 โซน & เครื่องมือ AI Box (`VehicleSplitActivity.kt`, `BottomAppsSplitDock.kt`):**
-  - ปุ่ม **`◫ แบ่งจอข้อมูลรถ`** เปิดแผงเลือกแอปคู่คลิกเดียว (แอปคู่ล่าสุด, แนะนำ `Google Maps / Spotify / YT Music / YouTube`, ค้นหาแอปทั้งหมดบนกล่อง, เลือกฝั่ง RHD & สัดส่วน `60/40 · 50/50 · 40/60`) และเพิ่ม `AION V ข้อมูลรถ` ใน Split Presets โดยเมื่ออยู่ใน Split Mode จะซ่อน Media/Dock ทั้งหมดเหลือเฉพาะข้อมูลรถ GAC
+  - ปุ่ม **`◫ แบ่งจอข้อมูลรถ`** เปิดแผงเลือกแอปคู่คลิกเดียว (แอปคู่ล่าสุด, แนะนำ `Google Maps / Spotify / YT Music / YouTube`, ค้นหาแอปทั้งหมดบนกล่อง, เลือกฝั่ง RHD & สัดส่วน `60/40 · 50/50 · 40/60`) และเพิ่ม `ข้อมูลรถ GAC` ใน Split Presets โดยเมื่ออยู่ใน Split Mode จะซ่อน Media/Dock ทั้งหมดเหลือเฉพาะข้อมูลรถ GAC
   - แถบด้านล่างซ่อน/แสดงได้ (`▾ ซ่อนทางลัด / ▴ ทางลัด`) แยก 2 โซนชัดเจน: ซ้าย **`📱 แอปด่วนเดี่ยว` (8 ช่อง, กดค้างลบ/แตะ `+` เพิ่ม)** | ขวา **`◫ คู่แอปแบ่ง 2 จอ (Split)`** พร้อม **App Drawer** (กดค้างเพิ่มในแอปด่วนหรือถอนการติดตั้ง)
-  - ทางลัดระบบ **Android Accessibility Shortcut** (`AION V Quick Assist & Split` กด `Home / Back / Split` จากทุกแอป), **Network Switcher & Auto-Refresh** หลังต่อเน็ต/ฟื้นจากพักเครื่อง + โหมดประหยัดดาต้า Cellular (`30s / 90s / 3m / manual`), หน้าต่าง **`🛠 เครื่องมือ`** (กู้คืนหน้าโฮม / รีสตาร์ท / เปิด Force Stop แอปค้าง + **Backup & Restore JSON**)
+  - ทางลัดระบบ **Android Accessibility Shortcut** (`GAC Cockpit Quick Assist & Split` กด `Home / Back / Split` จากทุกแอป), **Network Switcher & Auto-Refresh** หลังต่อเน็ต/ฟื้นจากพักเครื่อง + โหมดประหยัดดาต้า Cellular (`30s / 90s / 3m / manual`), หน้าต่าง **`🛠 เครื่องมือ`** (กู้คืนหน้าโฮม / รีสตาร์ท / เปิด Force Stop แอปค้าง + **Backup & Restore JSON**)
   - **Standalone GAC International (`GacConnectNativeClient.kt` + `ModernTlsHelper.kt`)**: รองรับ 24 ภูมิภาค (รวมไทย `TH +66`, `sg-app-api.gac-international.com`, UK `GB` profile พร้อม `gac_material_uk.pem`, เวอร์ชันแอป **`2.0.36`** พร้อม Auto-Upgrade แบบ Semver), ฝัง Root CA สาธารณะ **`GlobalSign Root E46 / R46 / ECC R5`** และ `ISRG Root X1/X2` (`network_security_config.xml`) แก้ปัญหา TLS บนกล่อง Android AI Box, Keystore self-test + fallback, Offline-Safe Token Rotation + Compare-and-Swap, Rate Limiter, RSA+AES & HMAC-SHA256
   - **App Updater (`GitAppUpdater.kt`)**: เช็กและติดตั้งอัปเดตอัตโนมัติผ่าน **`⚙️ ตั้งค่า` → `อัปเดตแอป`** (ล็อกช่องทางอัปเดตทางการ ซ่อนการตั้งค่า Repo/Token จากผู้ใช้ทั่วไป) พร้อมติดตั้งผ่าน **`FileProvider` + `REQUEST_INSTALL_PACKAGES`**
 
 ### สรุปประวัติการอัปเดตหลัก (`v2.x`)
+- **`v2.21.0`**: เปลี่ยนชื่อแอปจาก `AION V Launcher` เป็น **`GAC Cockpit Launcher`** (ป้ายไอคอน **`GAC Cockpit`**) ให้ครอบคลุมรถในเครือ GAC ทุกรุ่น (AION / HYPTEC / M8 PHEV) พร้อมปรับชื่อบริการ/ไฟล์ APK/ไฟล์สำรองข้อมูล (รองรับกู้คืนไฟล์สำรองชื่อเดิม และคง Package ID เดิมเพื่ออัปเดตทับได้ทันที)
 - **`v2.20.0`**: ปรับ UI พร้อมปล่อยใช้งานจริง (Consumer-Ready) ซ่อนข้อมูลเทคนิค/ช่องตั้งค่าสำหรับนักพัฒนาทั้งหมด (ช่อง `Owner/Repo/Branch/Token` และปุ่มเปิด Git ในหน้าอัปเดต, ช่อง `เวอร์ชันแอป`, แถบ `เซิร์ฟเวอร์`, ตัวนับ `X = px` ในหน้าเข้าสู่ระบบ GAC, ชื่อ Android package, `VIN _LOCAL`, รหัส `WI-01..09`) และปรับข้อความ error/คำอธิบายเป็นภาษาไทยที่เข้าใจง่าย
 - **`v2.17.0`–`v2.19.2`**: รื้อ Theme Engine เป็น 5 สถาปัตยกรรมแยกชัดเจน (M3 เฉพาะ `M3 Minimal`), ปรับ `Cyber Neon` เป็น Electric Cyan ล้วนไร้เส้นขาวกลางเลข Digital พร้อมมุมโค้งร่วมจุดศูนย์กลาง 90° และสีตัวอักษรปุ่มทึบ `#001822` อ่านชัด, นำเข้าโลโก้ทางการแท้ครบ 8 รุ่น (ไม่มีคำนำหน้า `GAC`) พร้อมเพิ่ม `AION i60` และใช้ `M8 PHEV`, ยกระดับตัวรถ Top-Down เป็นเวกเตอร์ 3D Studio แยกทรงครบ 8 รุ่น, เพิ่มภาพฉากหลังสถาปัตยกรรม 6 ภาพแทนวงแสง Aura, เพิ่มภาพพื้นหลังสื่อความหมายในการ์ดข้อมูลรถ 6 ภาพ (`bg_card_*.jpg`, กลับด้าน RHD สำหรับห้องโดยสาร) คู่ลายน้ำยาง TPMS และ Frosted Readability Pills พร้อมตัดป้ายข้อความซ้ำซ้อน, แก้ข้อความ `Trip A/B` เต็มบรรทัด, ล็อกกรอบปกอัลบั้ม `1:1`, เพิ่มความคมชัด `Aero Glass HUD` และ RHD readability, เข้ารหัส Token ด้วย Android Keystore AES-256-GCM พร้อม self-test/fallback สำหรับ AI Box, อัปเดตเวอร์ชันแอป GAC International เป็น `2.0.36` (Auto-Upgrade แบบ Semver), ฝัง Root CA `GlobalSign Root E46/R46/R5` + `ISRG Root X1/X2` แก้ปัญหา TLS Login บนกล่อง AI Box, เพิ่มระบบคำนวณเวลาชาร์จจริง & ตั้งเวลาชาร์จ AC ลงรถตรงผ่าน GAC Cloud (`charging/reservation` Mode 0/1/2) และ hardening multi-window/accessibility fallback
 - **`v2.12.0`–`v2.16.0`**: เปลี่ยนเป็นผัง **Top-Down Blueprint** ล้วน (ยกเลิกรูปถ่ายรถจริง/3/4 silhouette/เมนูเปลี่ยนสี), ย้าย `% SoC` กลางตัวรถ, ถอดปุ่มสั่งงานรีโมตที่ใช้งานไม่ได้, เพิ่ม **Shuffle 4 ชั้น** และเปลี่ยนมาตรวัดเข็มอนาล็อกเป็น **7-Segment Digital Speedometer**
@@ -45,10 +46,10 @@ Custom **Android AI Box Home Launcher** (`android.intent.category.HOME`) ออ�
 
 - `android/` — โปรเจกต์ Native Android Home Launcher (`com.gacaion.vlauncher`, `android.intent.category.HOME`, `minSdk = 26`, `targetSdk = 34`, `res/drawable-nodpi/bg_vehicle_*.jpg`)
   - ไฟล์หลัก: `MainActivity.kt`, `VehicleSplitActivity.kt`, `CockpitViewModel.kt`, `GacConnectNativeClient.kt`, `MediaPlaybackListenerService.kt`, `SplitScreenAccessibilityService.kt`, `NetworkMonitor.kt`, `GitAppUpdater.kt`
-- `Build_APK.bat` — สคริปต์ Build Signed Release `.apk` ในคลิกเดียวบน Windows (อ่าน `versionName` จาก `android/app/build.gradle.kts` อัตโนมัติ และสร้าง `AION-V-Cockpit-Launcher-v2.20.0.apk`)
-- `.github/workflows/build-apk.yml` — Workflow Build ไฟล์ `.apk` อัตโนมัติบน GitHub Actions (`Build AION V Android AI Box Launcher APK`) พร้อมขั้นตอนตรวจสอบความตรงกันของ `version.json` กับ `build.gradle.kts`
+- `Build_APK.bat` — สคริปต์ Build Signed Release `.apk` ในคลิกเดียวบน Windows (อ่าน `versionName` จาก `android/app/build.gradle.kts` อัตโนมัติ และสร้าง `GAC-Cockpit-Launcher-v2.21.0.apk`)
+- `.github/workflows/build-apk.yml` — Workflow Build ไฟล์ `.apk` อัตโนมัติบน GitHub Actions (`Build GAC Cockpit Launcher APK`) พร้อมขั้นตอนตรวจสอบความตรงกันของ `version.json` กับ `build.gradle.kts`
 - `tools/generate-brand-logo.ps1`, `tools/generate-android-icons.ps1` — สคริปต์สร้างโลโก้ทางการ (`res/drawable/`) และ Adaptive App Icon (`mipmap-*`) สำหรับ Android เท่านั้น
-- `version.json` — เมทาดาตาเวอร์ชันสำหรับระบบอัปเดตแอป (`v2.20.0`, `versionCode = 47`)
+- `version.json` — เมทาดาตาเวอร์ชันสำหรับระบบอัปเดตแอป (`v2.21.0`, `versionCode = 48`)
 
 > *หมายเหตุ:* โฟลเดอร์ `web/` และ `gac-bridge/` ที่ยังคงอยู่ใน repo เป็นไฟล์อ้างอิงรุ่นเก่าที่หยุดดูแล/หยุด mirror แล้ว
 
@@ -58,7 +59,7 @@ Custom **Android AI Box Home Launcher** (`android.intent.category.HOME`) ออ�
 
 คุณสามารถล็อกอินตรงจากหน้าจอรถได้ **โดยไม่ต้องดัก Token ผ่าน Reqable ก่อน** (ไม่จำเป็นต้องติดตั้งแอป AION บนกล่อง AI Box):
 
-1. บนหน้าจอ **AION V Launcher** เปิด **`⚙️ ตั้งค่า` → `บัญชีรถ GAC`** (หรือผ่าน **ขั้นที่ 9** ในตั้งค่าสิทธิ์การใช้งาน)
+1. บนหน้าจอ **GAC Cockpit** เปิด **`⚙️ ตั้งค่า` → `บัญชีรถ GAC`** (หรือผ่าน **ขั้นที่ 9** ในตั้งค่าสิทธิ์การใช้งาน)
 2. เลือกภูมิภาค (รองรับ 24 ภูมิภาค รวมไทย **`🇹🇭 ไทย (+66 • TH)`**) และกรอกเบอร์มือถือที่ผูกกับรถ (เช่น `0812345678`) — ระบบจัดการเวอร์ชันโปรโตคอล GAC ให้อัตโนมัติเบื้องหลัง (ไม่ต้องกรอกเอง)
 3. กด **`🧩 โหลดภาพยืนยัน`** แล้วลากสไลเดอร์ให้ชิ้นจิ๊กซอว์ลงช่องว่าง จากนั้นกด **`📨 ยืนยันและรับรหัส OTP`**
 4. กรอกรหัส OTP ที่ได้รับทาง SMS แล้วกด **`✅ ยืนยัน OTP`**
@@ -69,22 +70,22 @@ Custom **Android AI Box Home Launcher** (`android.intent.category.HOME`) ออ�
 ## 2. วิธีแปลงเป็นไฟล์ `.apk` เพื่อติดตั้งลง Android AI Box (CarlinKit / Ottocast)
 
 ### วิธีที่ A: Build `.apk` ในคลิกเดียวบนเครื่องของคุณ (ไม่ต้องลง Android Studio)
-- ดับเบิลคลิกไฟล์ **`Build_APK.bat`** ได้ทันที ระบบจะอ่าน `versionName` จาก `android/app/build.gradle.kts`, คอมไพล์ Signed Release และอัปเดตไฟล์ **`AION-V-Cockpit-Launcher-v2.20.0.apk`** ให้อัตโนมัติ
+- ดับเบิลคลิกไฟล์ **`Build_APK.bat`** ได้ทันที ระบบจะอ่าน `versionName` จาก `android/app/build.gradle.kts`, คอมไพล์ Signed Release และอัปเดตไฟล์ **`GAC-Cockpit-Launcher-v2.21.0.apk`** ให้อัตโนมัติ
 
 ### วิธีที่ B: Build `.apk` ฟรีบน GitHub Actions
 1. อัปโหลดโฟลเดอร์โปรเจกต์ `MazeLauncher` ทั้งหมดขึ้น GitHub Repository (แบบ Private ก็ได้)
-2. ไปที่แท็บ **Actions** บน GitHub -> เลือก Workflow **`Build AION V Android AI Box Launcher APK`** -> กด **Run workflow**
-3. รอประมาณ 2 นาที ดาวน์โหลดไฟล์ **`AION-V-Cockpit-Launcher-APK`** (ข้างในจะมี `app-debug.apk`)
-4. นำไฟล์ **`AION-V-Cockpit-Launcher-v2.20.0.apk`** (หรือ `app-debug.apk`) ใส่ Flash Drive หรือติดตั้งผ่าน ADB ลง **Android AI Box** บนรถ AION V แล้วเปิดแอป
+2. ไปที่แท็บ **Actions** บน GitHub -> เลือก Workflow **`Build GAC Cockpit Launcher APK`** -> กด **Run workflow**
+3. รอประมาณ 2 นาที ดาวน์โหลดไฟล์ **`GAC-Cockpit-Launcher-APK`** (ข้างในจะมี `app-debug.apk`)
+4. นำไฟล์ **`GAC-Cockpit-Launcher-v2.21.0.apk`** (หรือ `app-debug.apk`) ใส่ Flash Drive หรือติดตั้งผ่าน ADB ลง **Android AI Box** บนรถในเครือ GAC แล้วเปิดแอป
 5. เมื่อเปิดแอปครั้งแรก หน้าต่าง **ตั้งค่าสิทธิ์กล่อง AI Box 9 ขั้นตอน (`WI-01` ถึง `WI-09`)** จะแสดงขึ้นมาให้อ่าน WI ก่อนกดตั้งค่า:
    - **`WI-01` (`ACCESS_FINE_LOCATION`)**: พิกัด GPS ความแม่นยำสูง สำหรับ Trip A/B, มาตรวัดความเร็ว และสภาพอากาศ
    - **`WI-02` (Restricted Settings Unlock — Android 13+)**: ปลดล็อกเมนู **Allow restricted settings** (`App Info -> ⋮`) เพื่อให้เปิด Accessibility, Overlay และ Notification Listener ได้
    - **`WI-03` (`SYSTEM_ALERT_WINDOW`)**: แสดงผลทับแอปอื่น สำหรับการเปิดหน้าต่าง Multi-Window / Split บน AI Box
-   - **`WI-04` (`BIND_ACCESSIBILITY_SERVICE`)**: เปิด **AION V Quick Assist & Split** และสวิตช์ **Shortcut (ทางลัด Accessibility)** สำหรับแผงทางลัด **Home / Back / Split** และแบ่ง 2 จออัตโนมัติ
-   - **`WI-05` (`BIND_NOTIFICATION_LISTENER_SERVICE`)**: เปิด **AION V Media Bridge** เพื่ออ่านปกเพลง/ชื่อเพลงและควบคุม **Spotify / YouTube Music** จริง
+   - **`WI-04` (`BIND_ACCESSIBILITY_SERVICE`)**: เปิด **GAC Cockpit Quick Assist & Split** และสวิตช์ **Shortcut (ทางลัด Accessibility)** สำหรับแผงทางลัด **Home / Back / Split** และแบ่ง 2 จออัตโนมัติ
+   - **`WI-05` (`BIND_NOTIFICATION_LISTENER_SERVICE`)**: เปิด **GAC Cockpit Media Bridge** เพื่ออ่านปกเพลง/ชื่อเพลงและควบคุม **Spotify / YouTube Music** จริง
    - **`WI-06` (`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`)**: ยกเว้นการประหยัดแบตเตอรี่เบื้องหลัง ป้องกันระบบปิดตัวซิงค์ GAC Cloud
    - **`WI-07` (`POST_NOTIFICATIONS`)**: การแจ้งเตือนสถานะรถ/ชาร์จไฟเต็มบน Android 13+
-   - **`WI-08` (`ROLE_HOME`)**: ตั้ง **AION V Launcher** เป็นหน้าโฮมหลัก (Default Home App) ทันทีที่รถสตาร์ท
+   - **`WI-08` (`ROLE_HOME`)**: ตั้ง **GAC Cockpit** เป็นหน้าโฮมหลัก (Default Home App) ทันทีที่รถสตาร์ท
    - **`WI-09` (GAC AION Login)**: ล็อกอินบัญชีรถด้วย **เบอร์มือถือ + OTP** หรือ **Access Token** ผ่านหน้าตั้งค่า GAC Cloud
 
 ### วิธีที่ C: Build ด้วย Android Studio บนเครื่อง

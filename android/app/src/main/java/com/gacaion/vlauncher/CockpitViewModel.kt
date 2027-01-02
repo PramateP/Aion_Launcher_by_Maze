@@ -55,7 +55,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.20.0).
+ * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.21.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -853,7 +853,7 @@ class CockpitController(
                 } catch (_: Exception) {}
             }
         }
-        showToast("กลับหน้าโฮม AION V Launcher แล้ว")
+        showToast("กลับหน้าหลัก GAC Cockpit แล้ว")
     }
 
     fun restartApp(packageName: String) {
@@ -1201,7 +1201,7 @@ class CockpitController(
     private fun defaultSplitPresets(): List<SplitPresetItem> = listOf(
         SplitPresetItem(
             id = "maps_aion_vehicle",
-            label = "นำทาง + ข้อมูลรถ AION V",
+            label = "นำทาง + ข้อมูลรถ",
             leftPkg = "com.google.android.apps.maps",
             rightPkg = SELF_LAUNCHER_PKG,
             leftName = "Google Maps",
@@ -2297,7 +2297,7 @@ class CockpitController(
             }
         } else {
             triggerWizardStep("a11y")
-            showToast("กรุณาเปิด \"AION V Quick Assist & Split\" และสวิตช์ Shortcut ในหน้า Accessibility")
+            showToast("กรุณาเปิด \"GAC Cockpit Quick Assist & Split\" และสวิตช์ Shortcut ในหน้าการเข้าถึง")
         }
     }
 
@@ -2927,7 +2927,7 @@ class CockpitController(
 
     fun exportBackupToDevice() {
         scope.launch(Dispatchers.IO) {
-            val fileName = "AION_V_Launcher_Backup.json"
+            val fileName = "GAC_Cockpit_Launcher_Backup.json"
             val json = buildBackupJson()
             var savedLabel = ""
             try {
@@ -2956,7 +2956,7 @@ class CockpitController(
             mainHandler.post {
                 try {
                     val cb = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                    cb?.setPrimaryClip(ClipData.newPlainText("AION_V_Backup", json))
+                    cb?.setPrimaryClip(ClipData.newPlainText("GAC_Cockpit_Backup", json))
                 } catch (_: Exception) {}
                 val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
                 val msg = if (savedLabel.isNotBlank()) "สำรองการตั้งค่าสำเร็จ: $savedLabel + คลิปบอร์ด ($stamp)" else "คัดลอกข้อมูลสำรองลงคลิปบอร์ดแล้ว ($stamp)"
@@ -2968,14 +2968,15 @@ class CockpitController(
 
     fun importBackupFromDevice() {
         scope.launch(Dispatchers.IO) {
-            val fileName = "AION_V_Launcher_Backup.json"
+            val fileNames = listOf("GAC_Cockpit_Launcher_Backup.json", "AION_V_Launcher_Backup.json")
             var raw: String? = null
             var sourceLabel = ""
-            val candidates = listOfNotNull(
-                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)?.let { File(it, fileName) },
-                activity.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS)?.let { File(it, fileName) },
-                File(activity.filesDir, fileName)
+            val dirs = listOfNotNull(
+                Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                activity.getExternalFilesDir(Environment.DIRECTORY_DOCUMENTS),
+                activity.filesDir
             )
+            val candidates = dirs.flatMap { dir -> fileNames.map { File(dir, it) } }
             for (f in candidates) {
                 try {
                     if (f.exists() && f.canRead()) {

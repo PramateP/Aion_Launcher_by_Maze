@@ -1,4 +1,4 @@
-name: Build AION V Android AI Box Launcher APK
+name: Build GAC Cockpit Launcher APK
 
 on:
   push:
@@ -32,7 +32,7 @@ jobs:
           JSON_NAME=$(node -e "console.log(require('./version.json').versionName)")
           JSON_CODE=$(node -e "console.log(require('./version.json').versionCode)")
           JSON_APK=$(node -e "console.log(require('./version.json').apkFile)")
-          EXPECTED_APK="AION-V-Cockpit-Launcher-v${VER_NAME}.apk"
+          EXPECTED_APK="GAC-Cockpit-Launcher-v${VER_NAME}.apk"
           echo "Gradle: v${VER_NAME} (${VER_CODE}) | version.json: v${JSON_NAME} (${JSON_CODE}) | apkFile: ${JSON_APK}"
           test -n "$VER_NAME" && test "$VER_NAME" = "$JSON_NAME"
           test -n "$VER_CODE" && test "$VER_CODE" = "$JSON_CODE"
@@ -42,9 +42,9 @@ jobs:
         working-directory: ./android
         run: gradle assembleDebug --no-daemon
 
-      - name: Upload AION V Launcher APK Artifact
+      - name: Upload GAC Cockpit Launcher APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AION-V-Cockpit-Launcher-APK
+          name: GAC-Cockpit-Launcher-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error

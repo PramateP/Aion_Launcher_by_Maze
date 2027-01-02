@@ -319,7 +319,7 @@ class SplitScreenAccessibilityService : AccessibilityService() {
                 }
 
                 container.addView(
-                    makePillBtn("⌂ กลับโฮม AION V", "#29E3FF", "#002B38", true) {
+                    makePillBtn("⌂ กลับหน้าโฮม", "#29E3FF", "#002B38", true) {
                         hideMapsReturnPill()
                         bringLauncherToFront()
                     }

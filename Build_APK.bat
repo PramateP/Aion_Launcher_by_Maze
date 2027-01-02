@@ -40,7 +40,7 @@ if not defined APP_VERSION (
 set "PATH=%JAVA_HOME%\bin;%ANDROID_SDK_ROOT%\platform-tools;%ANDROID_SDK_ROOT%\build-tools\34.0.0;%PATH%"
 
 echo ==========================================================
-echo   Building Signed AION V Cockpit Launcher APK...
+echo   Building Signed GAC Cockpit Launcher APK...
 echo   Project : %~dp0
 echo   Version : v%APP_VERSION%
 echo ==========================================================
@@ -55,7 +55,7 @@ if errorlevel 1 (
 
 set "APK_SRC=%~dp0android\app\build\outputs\apk\release\app-release.apk"
 set "APK_UNSIGNED=%~dp0android\app\build\outputs\apk\release\app-release-unsigned.apk"
-set "APK_OUT=%~dp0AION-V-Cockpit-Launcher-v%APP_VERSION%.apk"
+set "APK_OUT=%~dp0GAC-Cockpit-Launcher-v%APP_VERSION%.apk"
 
 if not exist "%APK_SRC%" (
     if exist "%APK_UNSIGNED%" (
