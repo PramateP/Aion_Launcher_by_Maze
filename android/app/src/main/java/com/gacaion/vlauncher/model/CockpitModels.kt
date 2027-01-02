@@ -404,7 +404,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.21.0",
+    val currentVersion: String = "2.22.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
@@ -431,6 +431,21 @@ data class GitUpdaterUiState(
     val message: String = "กด \"เช็กอัปเดต\" เพื่อตรวจสอบเวอร์ชันล่าสุด"
 )
 
+data class FeedbackUiState(
+    val category: String = "feature", // "feature" | "bug" | "crash" | "review"
+    val rating: Int = 5,
+    val message: String = "",
+    val contact: String = "",
+    val includeDiagnostics: Boolean = true,
+    val hasCrashReport: Boolean = false,
+    val crashSummary: String = "",
+    val recentErrorCount: Int = 0,
+    val queuedCount: Int = 0,
+    val sending: Boolean = false,
+    val statusMessage: String = "",
+    val isError: Boolean = false
+)
+
 enum class ActiveDialog {
     NONE,
     APP_DRAWER,
@@ -446,7 +461,8 @@ enum class ActiveDialog {
     TARIFF_SETTINGS,
     VEHICLE_PERSONALIZE,
     SETTINGS_HUB,
-    CHARGING_PLANNER
+    CHARGING_PLANNER,
+    FEEDBACK_REPORT
 }
 
 // ==================== UNIVERSAL GAC MULTI-MODEL CATALOG & PERSONALIZATION ====================

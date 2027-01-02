@@ -1,18 +1,22 @@
 (() => {
   const REPO_RAW_BASE = "https://github.com/PramateP/Aion_Launcher_by_Maze/raw/main/";
   const VERSION_RAW_URL = "https://raw.githubusercontent.com/PramateP/Aion_Launcher_by_Maze/main/version.json";
+  const FEEDBACK_CONFIG_RAW_URL = "https://raw.githubusercontent.com/PramateP/Aion_Launcher_by_Maze/main/feedback-config.json";
+  const GITHUB_ISSUES_NEW_URL = "https://github.com/PramateP/Aion_Launcher_by_Maze/issues/new";
 
   const FALLBACK_META = {
-    versionName: "2.21.0",
-    versionCode: 48,
-    apkFile: "GAC-Cockpit-Launcher-v2.21.0.apk",
+    versionName: "2.22.0",
+    versionCode: 49,
+    apkFile: "GAC-Cockpit-Launcher-v2.22.0.apk",
     publishedAt: "2027-01-02",
-    sizeLabel: "12.45 MB",
+    sizeLabel: "12.48 MB",
     releaseNotes:
-      "- **เปลี่ยนชื่อแอปเป็น `GAC Cockpit Launcher` (ป้ายไอคอน: `GAC Cockpit`):** ครอบคลุมรถยนต์ในเครือ GAC ทุกรุ่น (AION, HYPTEC และ M8 PHEV)\n" +
-      "- **อัปเดตชื่อบริการและไฟล์สำรองข้อมูล:** รองรับการกู้คืนไฟล์สำรองชื่อเดิมได้อัตโนมัติ\n" +
-      "- **อัปเดตทับได้ทันที 100%:** คง Package ID (`com.gacaion.vlauncher`) และลายเซ็นเดิม ข้อมูลไม่สูญหาย"
+      "- **เพิ่มระบบส่ง Feedback & แจ้งปัญหา (ทั้งในแอปและบนหน้าเว็บ):** ส่งตรงเข้า Google Sheets / Google Form โดยไม่ต้องล็อกอิน\n" +
+      "- **ดักจับ Error/Crash อัตโนมัติแบบปลอดภัย:** ตัดเบอร์โทร Token ทะเบียนรถ และ VIN ออกก่อนส่ง พร้อมคิวส่งอัตโนมัติเมื่อต่อเน็ต"
   };
+
+  let feedbackConfig = { enabled: true, mode: "apps_script", webhookUrl: "", formResponseUrl: "", formEntries: {} };
+  let currentAppVersionLabel = `v${FALLBACK_META.versionName} (${FALLBACK_META.versionCode})`;
 
   const SHOWCASE_SLIDES = {
     executive: {
@@ -78,6 +82,7 @@
 
     setTextAll(".js-ver", `v${merged.versionName}`);
     setTextAll(".js-ver-code", `Build ${merged.versionCode}`);
+    currentAppVersionLabel = `v${merged.versionName} (${merged.versionCode})`;
     setTextAll(".js-date", merged.publishedAt || FALLBACK_META.publishedAt);
     setTextAll(".js-apk-name", cleanFile);
 
@@ -191,10 +196,166 @@
     });
   }
 
+  async function loadFeedbackConfig() {
+    try {
+      const res = await fetch(`./feedback-config.json?ts=${Date.now()}`, { cache: "no-store" });
+      if (res.ok) {
+        feedbackConfig = await res.json();
+        return;
+      }
+    } catch (_) {}
+    try {
+      const res = await fetch(`${FEEDBACK_CONFIG_RAW_URL}?ts=${Date.now()}`, { cache: "no-store" });
+      if (res.ok) {
+        feedbackConfig = await res.json();
+      }
+    } catch (_) {}
+  }
+
+  function buildIssueFallbackUrl(payload) {
+    const title = `[${String(payload.category || "feedback").toUpperCase()}] ${payload.carModel} — ${String(payload.message || "").slice(0, 60)}`;
+    const body = [
+      `**ช่องทาง:** หน้าเว็บ (Web Page)`,
+      `**คะแนน:** ${payload.rating}/5`,
+      `**รุ่นรถ:** ${payload.carModel}`,
+      `**เวอร์ชันแอป:** ${payload.appVersion}`,
+      `**อุปกรณ์ / กล่อง AI Box:** ${payload.deviceInfo || "-"}`,
+      payload.contact ? `**ติดต่อกลับ:** ${payload.contact}` : "",
+      "",
+      "### รายละเอียด",
+      payload.message || "-"
+    ].filter(Boolean).join("\n");
+    return `${GITHUB_ISSUES_NEW_URL}?title=${encodeURIComponent(title)}&body=${encodeURIComponent(body)}`;
+  }
+
+  function initFeedbackForm() {
+    const form = document.getElementById("feedbackForm");
+    if (!form) return;
+    const starBtns = document.querySelectorAll(".star-btn");
+    const statusEl = document.getElementById("fbStatus");
+    const submitBtn = document.getElementById("fbSubmitBtn");
+    const copyBtn = document.getElementById("fbCopyBtn");
+    let rating = 5;
+
+    function updateStars(val) {
+      rating = val;
+      starBtns.forEach((b) => {
+        b.classList.toggle("active", Number(b.getAttribute("data-star")) <= rating);
+      });
+    }
+
+    starBtns.forEach((btn) => {
+      btn.addEventListener("click", () => updateStars(Number(btn.getAttribute("data-star")) || 5));
+    });
+
+    function readPayload() {
+      return {
+        source: "website",
+        category: document.getElementById("fbCategory")?.value || "feature",
+        rating,
+        carModel: document.getElementById("fbCarModel")?.value || "AION V",
+        appVersion: currentAppVersionLabel,
+        deviceInfo: (document.getElementById("fbDevice")?.value || "").trim(),
+        message: (document.getElementById("fbMessage")?.value || "").trim(),
+        contact: (document.getElementById("fbContact")?.value || "").trim(),
+        diagnostics: `Web UA: ${navigator.userAgent}`,
+        crashTrace: ""
+      };
+    }
+
+    function setStatus(html, isError = false) {
+      if (!statusEl) return;
+      statusEl.classList.toggle("is-error", isError);
+      statusEl.innerHTML = html;
+    }
+
+    copyBtn?.addEventListener("click", async () => {
+      const p = readPayload();
+      const text = `[GAC Cockpit Feedback — ${p.category.toUpperCase()}] (${p.rating}/5)\nรุ่นรถ: ${p.carModel}\nแอป: ${p.appVersion}\nอุปกรณ์: ${p.deviceInfo || "-"}\nติดต่อกลับ: ${p.contact || "-"}\n\n${p.message || "-"}`;
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatus("คัดลอกข้อความเรียบร้อยแล้ว");
+      } catch (_) {
+        const tmp = document.createElement("textarea");
+        tmp.value = text;
+        document.body.appendChild(tmp);
+        tmp.select();
+        try { document.execCommand("copy"); } catch (__) {}
+        document.body.removeChild(tmp);
+        setStatus("คัดลอกข้อความเรียบร้อยแล้ว");
+      }
+    });
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const payload = readPayload();
+      if (payload.message.length < 3) {
+        setStatus("กรุณากรอกรายละเอียดข้อเสนอแนะหรือปัญหาที่พบก่อนส่ง", true);
+        return;
+      }
+
+      const webhookUrl = String(feedbackConfig?.webhookUrl || "").trim();
+      const formUrl = String(feedbackConfig?.formResponseUrl || "").trim();
+      const mode = String(feedbackConfig?.mode || "apps_script").toLowerCase();
+
+      submitBtn.disabled = true;
+      setStatus("กำลังส่งข้อความ...");
+
+      try {
+        if (feedbackConfig?.enabled !== false && mode === "apps_script" && webhookUrl.startsWith("https://")) {
+          await fetch(webhookUrl, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain;charset=utf-8" },
+            body: JSON.stringify(payload)
+          });
+          setStatus("ส่งข้อความถึงทีมพัฒนาเรียบร้อยแล้ว ขอบคุณสำหรับความคิดเห็นครับ!");
+          form.reset();
+          updateStars(5);
+          return;
+        }
+        if (feedbackConfig?.enabled !== false && formUrl.startsWith("https://")) {
+          const entries = feedbackConfig?.formEntries || {};
+          const params = new URLSearchParams();
+          Object.entries(entries).forEach(([k, entryId]) => {
+            if (entryId) params.set(entryId, String(payload[k] ?? ""));
+          });
+          await fetch(formUrl, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "application/x-www-form-urlencoded;charset=UTF-8" },
+            body: params.toString()
+          });
+          setStatus("ส่งข้อความเข้าแบบฟอร์มเรียบร้อยแล้ว ขอบคุณครับ!");
+          form.reset();
+          updateStars(5);
+          return;
+        }
+      } catch (_) {
+        // Fall through to local save + GitHub Issue fallback
+      } finally {
+        submitBtn.disabled = false;
+      }
+
+      try {
+        const saved = JSON.parse(localStorage.getItem("gac_cockpit_web_feedback") || "[]");
+        saved.push({ ...payload, savedAt: new Date().toISOString() });
+        localStorage.setItem("gac_cockpit_web_feedback", JSON.stringify(saved.slice(-20)));
+      } catch (_) {}
+
+      const issueUrl = buildIssueFallbackUrl(payload);
+      setStatus(
+        `บันทึกร่างข้อความในเครื่องแล้ว — สามารถกด <a href="${issueUrl}" target="_blank" rel="noopener">ส่งผ่าน GitHub Issues ได้ทันที</a> หรือรอเปิดรับผ่าน Google Sheets อัตโนมัติ`
+      );
+    });
+  }
+
   document.addEventListener("DOMContentLoaded", () => {
     hydrateVersionJson();
+    loadFeedbackConfig();
     initShowcaseTabs();
     initMethodTabs();
     initCopyButton();
+    initFeedbackForm();
   });
 })();

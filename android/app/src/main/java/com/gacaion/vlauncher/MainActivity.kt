@@ -41,6 +41,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        FeedbackReporter.installCrashHandler(applicationContext)
 
         gacNativeClient = GacConnectNativeClient(this)
         gitUpdater = GitAppUpdater(this) { json ->

@@ -66,6 +66,7 @@ fun CockpitDialogsHost(controller: CockpitController) {
         ActiveDialog.VEHICLE_PERSONALIZE -> VehiclePersonalizeDialog(controller)
         ActiveDialog.SETTINGS_HUB -> SettingsHubDialog(controller)
         ActiveDialog.CHARGING_PLANNER -> ChargingPlannerDialog(controller)
+        ActiveDialog.FEEDBACK_REPORT -> FeedbackReportDialog(controller)
         ActiveDialog.NONE -> Unit
     }
 
@@ -1189,8 +1190,13 @@ private fun SystemToolsDialog(controller: CockpitController) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text("1) กู้คืนหน้าโฮม & จัดการแอปค้าง", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                    Button(onClick = { controller.returnToLauncherHome() }) {
-                        Text("🏠 กลับหน้าโฮมทันที", maxLines = 1, softWrap = false)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(onClick = { controller.openDialog(ActiveDialog.FEEDBACK_REPORT) }) {
+                            Text("💬 แจ้งปัญหา", maxLines = 1, softWrap = false)
+                        }
+                        Button(onClick = { controller.returnToLauncherHome() }) {
+                            Text("🏠 กลับหน้าโฮมทันที", maxLines = 1, softWrap = false)
+                        }
                     }
                 }
                 Text(
@@ -2205,6 +2211,46 @@ private fun SettingsHubDialog(controller: CockpitController) {
                     onClick = { controller.openDialog(ActiveDialog.SYSTEM_TOOLS) }
                 )
             }
+
+            // Section 5: User Feedback & Bug Reporting
+            val fb by controller.feedback.collectAsState()
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = if (fb.hasCrashReport) p.errorContainer.copy(alpha = 0.6f) else p.surfaceHigh,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    if (fb.hasCrashReport) p.error.copy(alpha = 0.7f) else p.outline
+                ),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            if (fb.hasCrashReport) "🚨 ตรวจพบข้อผิดพลาดครั้งก่อน" else "💬 ข้อเสนอแนะ & แจ้งปัญหาการใช้งาน",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = if (fb.hasCrashReport) p.error else p.textPrimary
+                        )
+                        Text(
+                            when {
+                                fb.hasCrashReport -> "แตะเพื่อส่งข้อมูลข้อผิดพลาดให้ทีมพัฒนาช่วยแก้ไข (ตัดข้อมูลส่วนตัวออกอัตโนมัติ)"
+                                fb.queuedCount > 0 -> "มีรายงานรอส่งอัตโนมัติ ${fb.queuedCount} รายการ • แตะเพื่อดูหรือส่งเพิ่ม"
+                                else -> "แนะนำฟีเจอร์ ติชม หรือส่งข้อมูลเมื่อพบปัญหาบนกล่อง AI Box"
+                            },
+                            fontSize = 11.sp,
+                            color = p.textSecondary
+                        )
+                    }
+                    Spacer(Modifier.width(10.dp))
+                    Button(onClick = { controller.openDialog(ActiveDialog.FEEDBACK_REPORT) }) {
+                        Text("ส่งความคิดเห็น / แจ้งปัญหา", maxLines = 1, softWrap = false)
+                    }
+                }
+            }
         }
     }
 }
@@ -2845,6 +2891,260 @@ private fun ChargingPlannerDialog(controller: CockpitController) {
                                 )
                             }
                         }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ==================== 14. USER FEEDBACK, BUG REPORT & CRASH DIAGNOSTICS ====================
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FeedbackReportDialog(controller: CockpitController) {
+    val p = LocalCockpitPalette.current
+    val fb by controller.feedback.collectAsState()
+    val ownerProfile by controller.ownerProfile.collectAsState()
+    val brand = remember(ownerProfile.modelId) { GacVehicleCatalog.byId(ownerProfile.modelId) }
+    val diagPreview = remember(fb.includeDiagnostics, fb.recentErrorCount, fb.hasCrashReport) {
+        controller.buildSanitizedDiagnosticsSummary()
+    }
+
+    CockpitDialogShell(
+        title = "💬 ข้อเสนอแนะ & แจ้งปัญหาการใช้งาน",
+        subtitle = "ส่งตรงถึงทีมพัฒนาได้ทันที ไม่ต้องล็อกอินอีเมลหรือบัญชีอื่น",
+        widthFraction = 0.86f,
+        maxHeightDp = 660,
+        onDismiss = controller::closeDialogs
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = 520.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            // LEFT COLUMN (56%): Form Controls
+            Column(
+                modifier = Modifier
+                    .weight(0.56f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text("1) เลือกประเภทเรื่อง", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    val cats = buildList {
+                        add("feature" to "💡 ข้อเสนอแนะ")
+                        add("bug" to "🐛 แจ้งปัญหา")
+                        add("review" to "⭐ รีวิว")
+                        if (fb.hasCrashReport) add("crash" to "🚨 รายงานแอปเด้ง")
+                    }
+                    cats.forEach { (id, label) ->
+                        FilterChip(
+                            selected = fb.category == id,
+                            onClick = { controller.updateFeedbackCategory(id) },
+                            label = { Text(label, maxLines = 1, softWrap = false, fontSize = 11.5.sp) }
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("2) ความพึงพอใจโดยรวม", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.primary)
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        (1..5).forEach { star ->
+                            IconButton(
+                                onClick = { controller.updateFeedbackRating(star) },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    imageVector = if (star <= fb.rating) Icons.Rounded.Star else Icons.Rounded.StarBorder,
+                                    contentDescription = "$star ดาว",
+                                    tint = if (star <= fb.rating) Color(0xFFF5C84C) else p.textMuted,
+                                    modifier = Modifier.size(26.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Text("หัวข้อยอดนิยม (แตะเพื่อเติมข้อความอัตโนมัติ):", fontSize = 11.sp, color = p.textSecondary)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("ล็อกอิน GAC", "แบ่ง 2 หน้าจอ", "เพลง Spotify/YT", "การชาร์จ/ทริป", "หน้าจอ/ธีม").forEach { tag ->
+                        AssistChip(
+                            onClick = { controller.appendFeedbackQuickTag(tag) },
+                            label = { Text("+ $tag", fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                        )
+                    }
+                }
+
+                OutlinedTextField(
+                    value = fb.message,
+                    onValueChange = controller::updateFeedbackMessage,
+                    label = { Text("รายละเอียดข้อเสนอแนะหรือปัญหาที่พบ") },
+                    placeholder = { Text("เช่น กดปุ่มไหนแล้วเกิดอะไร หรืออยากให้เพิ่มฟีเจอร์อะไร...") },
+                    minLines = 3,
+                    maxLines = 5,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = fb.contact,
+                    onValueChange = controller::updateFeedbackContact,
+                    label = { Text("ช่องทางติดต่อกลับ (ไม่บังคับ)") },
+                    placeholder = { Text("LINE ID / เบอร์โทร / อีเมล") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            // RIGHT COLUMN (44%): Crash Banner, Privacy-Safe Diagnostics & Submit
+            Column(
+                modifier = Modifier
+                    .weight(0.44f)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (fb.hasCrashReport) {
+                    Surface(
+                        shape = RoundedCornerShape(14.dp),
+                        color = p.errorContainer,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, p.error.copy(alpha = 0.65f)),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("🚨 ตรวจพบแอปปิดตัวผิดปกติ", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.error)
+                                TextButton(
+                                    onClick = { controller.clearStoredCrashReport() },
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                ) { Text("ล้างประวัติ", fontSize = 10.5.sp) }
+                            }
+                            Text(
+                                fb.crashSummary,
+                                fontSize = 10.5.sp,
+                                color = p.textPrimary,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = p.surfaceHigh,
+                    border = androidx.compose.foundation.BorderStroke(1.dp, p.outline),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("แนบข้อมูลรุ่นกล่อง & บันทึกปัญหา", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                                Text(
+                                    "${brand.displayName} • ข้อผิดพลาดล่าสุด ${fb.recentErrorCount} รายการ",
+                                    fontSize = 10.5.sp,
+                                    color = p.textSecondary
+                                )
+                            }
+                            Switch(
+                                checked = fb.includeDiagnostics,
+                                onCheckedChange = controller::setFeedbackIncludeDiagnostics
+                            )
+                        }
+                        if (fb.includeDiagnostics) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = p.surfaceLowest,
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    diagPreview,
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 13.5.sp,
+                                    color = p.textSecondary,
+                                    maxLines = 8,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.padding(9.dp)
+                                )
+                            }
+                        }
+                        Text(
+                            "🔒 ไม่ส่งเบอร์โทร รหัสผ่าน ทะเบียนรถ หรือเลขตัวถัง (VIN)",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = p.success
+                        )
+                    }
+                }
+
+                if (fb.queuedCount > 0) {
+                    Text(
+                        "มีรายงานรอส่งอัตโนมัติในเครื่อง ${fb.queuedCount} รายการ",
+                        fontSize = 11.sp,
+                        color = p.warning
+                    )
+                }
+
+                Button(
+                    onClick = { controller.submitUserFeedback() },
+                    enabled = !fb.sending,
+                    modifier = Modifier.fillMaxWidth().height(46.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(
+                        if (fb.sending) "กำลังส่งข้อความ..." else "📨 ส่งถึงทีมพัฒนา",
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
+
+                OutlinedButton(
+                    onClick = { controller.copyFeedbackReportToClipboard() },
+                    modifier = Modifier.fillMaxWidth().height(40.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("📋 คัดลอกข้อความรายงาน", fontSize = 12.sp, maxLines = 1, softWrap = false)
+                }
+
+                if (fb.statusMessage.isNotBlank()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (fb.isError) p.errorContainer else p.successContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            fb.statusMessage,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (fb.isError) p.error else p.success,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                        )
                     }
                 }
             }

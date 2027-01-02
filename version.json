@@ -1,7 +1,7 @@
 {
-  "versionName": "2.21.0",
-  "versionCode": 48,
-  "apkFile": "GAC-Cockpit-Launcher-v2.21.0.apk",
+  "versionName": "2.22.0",
+  "versionCode": 49,
+  "apkFile": "GAC-Cockpit-Launcher-v2.22.0.apk",
   "publishedAt": "2027-01-02",
-  "releaseNotes": "- **เปลี่ยนชื่อแอปเป็น `GAC Cockpit Launcher` (ป้ายไอคอน: `GAC Cockpit`):** ให้ครอบคลุมรถยนต์ในเครือ GAC ทุกรุ่น (AION, HYPTEC และ M8 PHEV) ไม่เฉพาะเจาะจงแค่ AION V\n- **อัปเดตชื่อบริการและไฟล์สำรองข้อมูล:** ปรับชื่อ `ข้อมูลรถ GAC`, `GAC Cockpit Quick Assist & Split`, `GAC Cockpit Media Bridge` และชื่อไฟล์สำรองข้อมูลเป็น `GAC_Cockpit_Launcher_Backup.json` (ยังคงกู้คืนไฟล์สำรองชื่อเดิมได้อัตโนมัติ)\n- **อัปเดตทับได้ทันที 100%:** คง Package ID (`com.gacaion.vlauncher`) และลายเซ็นแอปเดิม ข้อมูลผู้ใช้เดิมไม่สูญหาย"
+  "releaseNotes": "- **เพิ่มระบบส่ง Feedback & แจ้งปัญหา (ทั้งในแอป Android และหน้าเว็บ):** ผู้ใช้กดส่งจากจอรถได้ทันทีโดยไม่ต้องล็อกอินอีเมลหรือ GitHub รองรับส่งตรงเข้า **Google Sheets (Apps Script)** หรือ **Google Form**\n- **ดักจับ Error/Crash อัตโนมัติแบบรักษาความเป็นส่วนตัว:** แนบข้อมูลรุ่นกล่อง เวอร์ชันแอป และข้อผิดพลาดล่าสุดได้ โดยตัดเบอร์โทร, Token, ทะเบียนรถ และเลขตัวถัง (VIN) ออกอัตโนมัติ\n- **Offline Queue & Retry:** หากไม่มีสัญญาณเน็ต ระบบเก็บรายงานไว้ในเครื่องและส่งให้อัตโนมัติเมื่อต่อเน็ตสำเร็จ"
 }

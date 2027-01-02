@@ -55,7 +55,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.21.0).
+ * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.22.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -189,6 +189,9 @@ class CockpitController(
     private val _backupStatus = MutableStateFlow("")
     val backupStatus: StateFlow<String> = _backupStatus.asStateFlow()
 
+    private val _feedback = MutableStateFlow(FeedbackUiState())
+    val feedback: StateFlow<FeedbackUiState> = _feedback.asStateFlow()
+
     private var lastGpsLocation: Location? = null
     private var locationListener: LocationListener? = null
     private var toastJob: Job? = null
@@ -255,6 +258,27 @@ class CockpitController(
         fetchWeatherAsync(_gps.value.lat, _gps.value.lng)
         startGacPollingLoop()
         scheduleGitAutoCheck()
+        refreshFeedbackState()
+        if (FeedbackReporter.consumeUnpromptedCrashFlag(activity)) {
+            val crash = FeedbackReporter.getLastCrash(activity)
+            _feedback.update {
+                it.copy(
+                    category = "crash",
+                    message = "แอปปิดตัวผิดปกติในการใช้งานครั้งก่อน (แนบข้อมูลข้อผิดพลาดอัตโนมัติ)",
+                    includeDiagnostics = true,
+                    hasCrashReport = crash != null,
+                    crashSummary = crash?.summary.orEmpty(),
+                    statusMessage = "",
+                    isError = false
+                )
+            }
+            _activeDialog.value = ActiveDialog.FEEDBACK_REPORT
+        }
+        scope.launch(Dispatchers.IO) {
+            delay(5000L)
+            val remaining = FeedbackReporter.flushPendingQueue(activity)
+            _feedback.update { it.copy(queuedCount = remaining) }
+        }
     }
 
     fun onResume() {
@@ -298,6 +322,7 @@ class CockpitController(
         if (dialog == ActiveDialog.SETUP_WIZARD) refreshWizardStatus()
         if (dialog == ActiveDialog.NETWORK_SWITCHER) refreshNetworkFromJson(networkMonitor.getStatusJson())
         if (dialog == ActiveDialog.GIT_UPDATER) refreshUpdaterStatus()
+        if (dialog == ActiveDialog.SETTINGS_HUB || dialog == ActiveDialog.FEEDBACK_REPORT) refreshFeedbackState()
         if (dialog == ActiveDialog.GAC_LOGIN) syncGacSessionToUi()
         if (dialog == ActiveDialog.CHARGING_PLANNER) {
             _chargingPlanner.update { cur ->
@@ -2094,6 +2119,10 @@ class CockpitController(
         if (gacClient.isAuthenticated()) {
             fetchGacVehicleStatusNow(silent = true)
         }
+        scope.launch(Dispatchers.IO) {
+            val remaining = FeedbackReporter.flushPendingQueue(activity)
+            _feedback.update { it.copy(queuedCount = remaining) }
+        }
     }
 
     fun refreshNetworkFromJson(jsonStr: String) {
@@ -2479,10 +2508,12 @@ class CockpitController(
                     )
                 }
             } else {
+                val errMsg = res.optString("error", "โหลดภาพ Snap Captcha ไม่สำเร็จ")
+                FeedbackReporter.recordNonFatalError(activity, "GAC Captcha", errMsg)
                 _gacAuth.update {
                     it.copy(
                         captchaLoading = false,
-                        statusMessage = res.optString("error", "โหลดภาพ Snap Captcha ไม่สำเร็จ"),
+                        statusMessage = errMsg,
                         isError = true
                     )
                 }
@@ -2547,10 +2578,12 @@ class CockpitController(
                     startGacCaptcha(isRetry = true)
                 }
             } else {
+                val errMsg = res.optString("error", "ตรวจสอบ Captcha / ส่ง OTP ไม่สำเร็จ")
+                FeedbackReporter.recordNonFatalError(activity, "GAC OTP", errMsg)
                 _gacAuth.update {
                     it.copy(
                         busy = false,
-                        statusMessage = res.optString("error", "ตรวจสอบ Captcha / ส่ง OTP ไม่สำเร็จ"),
+                        statusMessage = errMsg,
                         isError = true
                     )
                 }
@@ -3254,6 +3287,9 @@ class CockpitController(
                     message = res.optString("message", "")
                 )
             }
+            if (res.optString("status") == "error") {
+                FeedbackReporter.recordNonFatalError(activity, "OTA Check", res.optString("message", "error"))
+            }
             if (!silent) {
                 showToast(res.optString("message", "เช็กอัปเดตเสร็จสิ้น"))
             } else if (hasUpd) {
@@ -3290,6 +3326,9 @@ class CockpitController(
                     },
                     message = o.optString("message", it.message)
                 )
+            }
+            if (state == "error") {
+                FeedbackReporter.recordNonFatalError(activity, "OTA Download", o.optString("message", "error"))
             }
             if (!isBusy) refreshUpdaterStatus()
         } catch (_: Exception) {}
@@ -3331,6 +3370,186 @@ class CockpitController(
                     delay(intervalMin * 60_000L)
                 }
             }
+        }
+    }
+
+    // ==================== User Feedback, Bug Report & Crash Diagnostics ====================
+
+    fun refreshFeedbackState() {
+        val crash = FeedbackReporter.getLastCrash(activity)
+        val errors = FeedbackReporter.getRecentErrors(activity)
+        val queued = FeedbackReporter.getPendingQueueSize(activity)
+        _feedback.update {
+            it.copy(
+                hasCrashReport = crash != null,
+                crashSummary = crash?.summary.orEmpty(),
+                recentErrorCount = errors.size,
+                queuedCount = queued
+            )
+        }
+    }
+
+    fun updateFeedbackCategory(cat: String) {
+        val allowed = if (cat in setOf("feature", "bug", "crash", "review")) cat else "feature"
+        _feedback.update { it.copy(category = allowed, statusMessage = "", isError = false) }
+    }
+
+    fun updateFeedbackRating(stars: Int) {
+        _feedback.update { it.copy(rating = stars.coerceIn(1, 5), statusMessage = "", isError = false) }
+    }
+
+    fun updateFeedbackMessage(msg: String) {
+        _feedback.update { it.copy(message = msg.take(1500), statusMessage = "", isError = false) }
+    }
+
+    fun appendFeedbackQuickTag(tag: String) {
+        _feedback.update { cur ->
+            val clean = cur.message.trim()
+            val next = if (clean.isBlank()) "$tag: " else if (clean.contains(tag)) clean else "$clean\n$tag: "
+            cur.copy(message = next.take(1500), statusMessage = "", isError = false)
+        }
+    }
+
+    fun updateFeedbackContact(contact: String) {
+        _feedback.update { it.copy(contact = contact.take(120), statusMessage = "", isError = false) }
+    }
+
+    fun setFeedbackIncludeDiagnostics(include: Boolean) {
+        _feedback.update { it.copy(includeDiagnostics = include) }
+    }
+
+    fun clearStoredCrashReport() {
+        FeedbackReporter.clearLastCrash(activity)
+        refreshFeedbackState()
+        _feedback.update {
+            it.copy(
+                category = if (it.category == "crash") "bug" else it.category,
+                statusMessage = "ล้างข้อมูลข้อผิดพลาดครั้งก่อนแล้ว",
+                isError = false
+            )
+        }
+    }
+
+    fun buildSanitizedDiagnosticsSummary(): String {
+        val brand = activeBrandProfile
+        val pkgInfo = try {
+            activity.packageManager.getPackageInfo(activity.packageName, 0)
+        } catch (_: Exception) {
+            null
+        }
+        val verName = pkgInfo?.versionName ?: gitUpdater.getCurrentVersionName()
+        val verCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pkgInfo?.longVersionCode ?: 0L
+        } else {
+            @Suppress("DEPRECATION")
+            (pkgInfo?.versionCode ?: 0).toLong()
+        }
+        val net = _network.value
+        val granted = _wizardSteps.value.count { it.granted }
+        val total = _wizardSteps.value.size
+        val errs = FeedbackReporter.getRecentErrors(activity)
+        return buildString {
+            appendLine("App: v$verName ($verCode)")
+            appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}, SDK ${Build.VERSION.SDK_INT})")
+            appendLine("Car: ${brand.displayName} ${_ownerProfile.value.trimBadge}".trim())
+            appendLine("Theme: ${_ownerProfile.value.themeSwatch.id} (dark=${_darkTheme.value})")
+            appendLine("Network: online=${net.online}, type=${net.transport}")
+            appendLine("GAC State: ${_vehicle.value.gacSessionState}")
+            appendLine("Permissions: $granted/$total | Split: ${_selfSplit.value.activeInMainActivity}")
+            if (errs.isNotEmpty()) {
+                appendLine("Recent Errors:")
+                errs.takeLast(5).forEach { appendLine(" - $it") }
+            }
+        }.trim()
+    }
+
+    private fun buildFeedbackPayload(): JSONObject {
+        val st = _feedback.value
+        val brand = activeBrandProfile
+        val pkgInfo = try {
+            activity.packageManager.getPackageInfo(activity.packageName, 0)
+        } catch (_: Exception) {
+            null
+        }
+        val verName = pkgInfo?.versionName ?: gitUpdater.getCurrentVersionName()
+        val verCode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            pkgInfo?.longVersionCode ?: 0L
+        } else {
+            @Suppress("DEPRECATION")
+            (pkgInfo?.versionCode ?: 0).toLong()
+        }
+        val crash = if (st.includeDiagnostics) FeedbackReporter.getLastCrash(activity) else null
+        return JSONObject().apply {
+            put("source", "android_app")
+            put("category", st.category)
+            put("rating", st.rating)
+            put("carModel", "${brand.displayName} ${_ownerProfile.value.trimBadge}".trim())
+            put("appVersion", "v$verName ($verCode)")
+            put("deviceInfo", "${Build.MANUFACTURER} ${Build.MODEL} • Android ${Build.VERSION.RELEASE} (SDK ${Build.VERSION.SDK_INT})")
+            put("message", FeedbackReporter.sanitizePii(st.message.trim()))
+            put("contact", st.contact.trim())
+            put("diagnostics", if (st.includeDiagnostics) buildSanitizedDiagnosticsSummary() else "")
+            put("crashTrace", crash?.stackTrace.orEmpty())
+        }
+    }
+
+    fun copyFeedbackReportToClipboard() {
+        val p = buildFeedbackPayload()
+        val text = buildString {
+            appendLine("[GAC Cockpit Feedback — ${p.optString("category").uppercase(Locale.US)}] (${p.optInt("rating")}/5)")
+            appendLine("รุ่นรถ: ${p.optString("carModel")}")
+            appendLine("แอป: ${p.optString("appVersion")}")
+            appendLine("อุปกรณ์: ${p.optString("deviceInfo")}")
+            if (p.optString("contact").isNotBlank()) appendLine("ติดต่อกลับ: ${p.optString("contact")}")
+            appendLine()
+            appendLine(p.optString("message").ifBlank { "(ยังไม่ได้กรอกรายละเอียด)" })
+            if (p.optString("diagnostics").isNotBlank()) {
+                appendLine()
+                appendLine("--- ข้อมูลวินิจฉัย ---")
+                appendLine(p.optString("diagnostics"))
+            }
+            if (p.optString("crashTrace").isNotBlank()) {
+                appendLine()
+                appendLine("--- Crash ---")
+                appendLine(p.optString("crashTrace"))
+            }
+        }.trim()
+        try {
+            val cb = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            cb?.setPrimaryClip(ClipData.newPlainText("GAC_Cockpit_Feedback", text))
+            showToast("คัดลอกข้อความรายงานแล้ว")
+            _feedback.update { it.copy(statusMessage = "คัดลอกข้อความรายงานลงคลิปบอร์ดแล้ว", isError = false) }
+        } catch (_: Exception) {
+            showToast("คัดลอกไม่สำเร็จ")
+        }
+    }
+
+    fun submitUserFeedback() {
+        val st = _feedback.value
+        val hasCrash = st.hasCrashReport && st.includeDiagnostics
+        if (st.message.trim().length < 3 && !hasCrash) {
+            _feedback.update {
+                it.copy(statusMessage = "กรุณากรอกรายละเอียดข้อเสนอแนะหรือปัญหาที่พบก่อนส่ง", isError = true)
+            }
+            return
+        }
+        _feedback.update { it.copy(sending = true, statusMessage = "กำลังส่งข้อความ...", isError = false) }
+        val payload = buildFeedbackPayload()
+        scope.launch(Dispatchers.IO) {
+            val res = FeedbackReporter.submitOrQueue(activity, payload, st.includeDiagnostics)
+            val crashAfter = FeedbackReporter.getLastCrash(activity)
+            _feedback.update { cur ->
+                cur.copy(
+                    sending = false,
+                    message = if (res.deliveredNow || res.queued) "" else cur.message,
+                    hasCrashReport = crashAfter != null,
+                    crashSummary = crashAfter?.summary.orEmpty(),
+                    queuedCount = res.queueSize,
+                    statusMessage = res.message,
+                    isError = false
+                )
+            }
+            showToast(res.message)
         }
     }
 }

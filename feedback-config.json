@@ -1,0 +1,18 @@
+{
+  "enabled": true,
+  "mode": "apps_script",
+  "webhookUrl": "",
+  "formResponseUrl": "",
+  "formEntries": {
+    "source": "",
+    "category": "",
+    "rating": "",
+    "carModel": "",
+    "appVersion": "",
+    "deviceInfo": "",
+    "message": "",
+    "contact": "",
+    "diagnostics": "",
+    "crashTrace": ""
+  }
+}

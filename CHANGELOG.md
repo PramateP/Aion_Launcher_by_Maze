@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.22.0] - 2027-01-02
+
+### Added (In-App & Web User Feedback, Bug Reporting & Sanitized Crash Diagnostics)
+- **ระบบรับ Feedback / แจ้งปัญหาเข้า Google Sheets & Google Form (`feedback-config.json`, `tools/google-sheets-feedback-webhook.gs`):**
+  - ตั้งค่าปลายทางแบบรีโมตผ่าน `feedback-config.json` (เปลี่ยนหรือเปิดใช้ URL ได้ทันทีโดยไม่ต้อง Rebuild APK)
+  - แนบสคริปต์ Google Apps Script (`google-sheets-feedback-webhook.gs`) ที่สร้างชีต `Feedback & Bugs`, ป้องกัน Formula Injection และไฮไลต์แถว `bug`/`crash` อัตโนมัติ
+- **Android App (`FeedbackReporter.kt`, `MainActivity.kt`, `CockpitModels.kt`, `CockpitViewModel.kt`, `CockpitDialogs.kt`):**
+  - เพิ่ม `UncaughtExceptionHandler` และ Ring Buffer เก็บ Non-Fatal Error ล่าสุด (ตัดเบอร์โทร, Token/รหัสผ่าน และ VIN 17 หลักออกอัตโนมัติ) พร้อมแจ้งให้ผู้ใช้กดรายงานได้เมื่อเปิดแอปหลังแอปเด้ง
+  - เพิ่มหน้าต่าง **`FeedbackReportDialog`** เข้าถึงจาก **`⚙️ ตั้งค่า` → `ส่งความคิดเห็น / แจ้งปัญหา`** และ **`ดูแลระบบ` → `💬 แจ้งปัญหา`** (เลือกประเภท, ให้คะแนน 1–5 ดาว, แตะหัวข้อยอดนิยม, เปิด/ปิดการแนบข้อมูลวินิจฉัย, คัดลอกข้อความ และคิวส่งอัตโนมัติเมื่อต่อเน็ต)
+- **One-Page Website (`index.html#feedback`, `site-assets/style.css`, `site-assets/main.js`):**
+  - เพิ่มฟอร์มส่งข้อเสนอแนะและแจ้งปัญหาบนหน้าเว็บที่อ่านปลายทางจาก `feedback-config.json` พร้อม Fallback บันทึกในเครื่องและลิงก์เปิด GitHub Issues อัตโนมัติ
+
+---
+
 ## [2.21.0] - 2027-01-02
 
 ### Changed (Rebrand to **GAC Cockpit Launcher** / Icon Label: **GAC Cockpit**)
