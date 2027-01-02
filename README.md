@@ -3,6 +3,8 @@
 Custom **Android AI Box Home Launcher** (`android.intent.category.HOME`) ออกแบบเฉพาะสำหรับหน้าจอกลางแนวนอน **14.6 นิ้ว** ของรถยนต์ไฟฟ้า **GAC** ในประเทศไทย (**RHD Locked — Zero-Scroll Single Page**, Sticky Immersive Fullscreen, `tabular-nums` ทุกตัวเลข): ซ้าย **Media Control (`1:1` Album + Shuffle)** • กลาง–ขวา **ผังโครงสร้างรถ + TPMS 4 ล้อ + แบตเตอรี่ + มาตรวัด 7-Segment Digital + Trip A/B คำนวณค่าไฟ 2569** • ด้านล่าง **แถบ 2 โซนซ่อน/แสดงได้ (`แอปด่วนเดี่ยว 8 ช่อง` | `คู่แอปแบ่ง 2 จอ`)** เชื่อมต่อตรงกับ **GAC International** แบบ **Standalone 100%** ตามโปรโตคอล [`wattferry/gac-connect`](https://github.com/wattferry/gac-connect)
 
 > **ขอบเขตการพัฒนา:** โปรเจกต์นี้พัฒนาและดูแลเฉพาะแอป **Native Android (Kotlin + Jetpack Compose)** ภายในโฟลเดอร์ `android/` เท่านั้น — หยุดการพัฒนาและหยุด mirror ฟีเจอร์/UI ไปยัง web companion รุ่นเก่า (`web/`, `gac-bridge/start-launcher-server.ps1`, `เปิดทดสอบ_AION_V_Launcher.bat`) แล้ว
+>
+> **หน้าเว็บดาวน์โหลด & คู่มือใช้งาน (One-Page Website):** เปิดไฟล์ [index.html](./index.html) หรือเปิด **GitHub Pages** (`Settings → Pages → Deploy from branch: main / (root)`) เพื่อเผยแพร่หน้าเว็บดาวน์โหลดพร้อมใช้งานจริงที่ซิงก์เวอร์ชันจาก `version.json` อัตโนมัติ (รวม `.nojekyll` และ `site-assets/`)
 
 ---
 

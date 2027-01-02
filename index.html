@@ -1,0 +1,579 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GAC Cockpit Launcher — หน้าจอ Cockpit สำหรับกล่อง Android AI Box รถยนต์ GAC</title>
+  <meta name="description" content="ดาวน์โหลด GAC Cockpit Launcher (Native Kotlin + Jetpack Compose) สำหรับกล่อง Android AI Box หน้าจอ 14.6 นิ้ว พวงมาลัยขวา รองรับ AION, HYPTEC และ M8 PHEV พร้อมฟีเจอร์ครบจบในหน้าเดียว" />
+  <meta property="og:title" content="GAC Cockpit Launcher — หน้าจออัจฉริยะสำหรับรถ GAC ในไทย" />
+  <meta property="og:description" content="ดูสถานะแบตเตอรี่ TPMS 4 ล้อ มาตรวัดความเร็ว ทริปคำนวณค่าไฟ 2569 ตั้งเวลาชาร์จไฟบ้าน ควบคุมเพลง Spotify/YouTube Music และแบ่ง 2 หน้าจอคลิกเดียว" />
+  <meta property="og:image" content="./site-assets/hero-executive-gold.jpg" />
+  <link rel="icon" type="image/png" href="./android/app/src/main/res/mipmap-xhdpi/ic_launcher.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./site-assets/style.css" />
+</head>
+<body>
+  <!-- ==================== STICKY HEADER ==================== -->
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <img class="brand-icon" src="./android/app/src/main/res/mipmap-xhdpi/ic_launcher.png" alt="GAC Cockpit Launcher Icon" />
+        <span class="brand-text">
+          <span class="brand-name">GAC Cockpit Launcher</span>
+          <span class="brand-sub">
+            <span class="ver-pill js-ver tnum">v2.21.0</span>
+            <span>Android AI Box • RHD</span>
+          </span>
+        </span>
+      </a>
+
+      <nav class="nav-links" aria-label="เมนูหลัก">
+        <a href="#download">ดาวน์โหลด</a>
+        <a href="#models">รุ่นรถที่รองรับ</a>
+        <a href="#features">ฟีเจอร์เด่น</a>
+        <a href="#themes">สไตล์หน้าจอ</a>
+        <a href="#install">วิธีติดตั้ง</a>
+        <a href="#usage">วิธีใช้งาน</a>
+      </nav>
+
+      <a class="nav-cta js-dl-primary" href="./GAC-Cockpit-Launcher-v2.21.0.apk" download>
+        ⬇️ ดาวน์โหลด APK
+      </a>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- ==================== HERO ==================== -->
+    <section class="hero">
+      <div class="container">
+        <div class="hero-top">
+          <div class="hero-eyebrow">
+            <span class="pulse-dot"></span>
+            ออกแบบเฉพาะสำหรับจอ 14.6" พวงมาลัยขวา (RHD) • รองรับรถ GAC 8 รุ่นในไทย
+          </div>
+          <h1>
+            ยกระดับจอ Android AI Box<br />
+            <span class="gradient-gold">ให้เป็น Cockpit รถ GAC อย่างแท้จริง</span>
+          </h1>
+          <p class="hero-lead">
+            หน้าโฮมหลักแบบ Native Android ที่รวมข้อมูลรถจริงจาก GAC, แรงดันลมยาง TPMS 4 ล้อ,
+            มาตรวัดความเร็วดิจิทัล, ทริปคำนวณค่าไฟปี 2569, คำนวณเวลาชาร์จไฟบ้าน, เครื่องเล่นเพลงพร้อมปุ่มสุ่มเพลง
+            และการแบ่ง 2 หน้าจอคู่ Google Maps จบในหน้าเดียวโดยไม่ต้องเลื่อน
+          </p>
+
+          <div class="hero-actions">
+            <a class="btn btn-primary js-dl-primary" href="./GAC-Cockpit-Launcher-v2.21.0.apk" download>
+              ⬇️ ดาวน์โหลด <span class="js-ver tnum">v2.21.0</span> (.apk)
+            </a>
+            <a class="btn btn-secondary" href="#install">
+              🛠️ ดูวิธีติดตั้งบนกล่อง AI Box
+            </a>
+            <a class="btn btn-ghost" href="#features">
+              สำรวจฟีเจอร์ทั้งหมด ↓
+            </a>
+          </div>
+
+          <div class="hero-meta-strip tnum">
+            <span>✅ Signed Release APK</span>
+            <span>📦 ขนาด <strong class="js-apk-size">12.45 MB</strong></span>
+            <span>🤖 Android 8.0 – 14+</span>
+            <span>🇹🇭 ภาษาไทย • RHD Locked</span>
+            <span>🔄 อัปเดตในแอปอัตโนมัติ (OTA)</span>
+          </div>
+        </div>
+
+        <!-- Interactive 14.6" Cockpit Showcase -->
+        <div class="showcase-wrap">
+          <div class="showcase-tabs" role="tablist" aria-label="ตัวอย่างหน้าจอแอป">
+            <button class="tab-btn active" type="button" data-slide="executive">Executive Gold</button>
+            <button class="tab-btn" type="button" data-slide="neon">Cyber Neon</button>
+            <button class="tab-btn" type="button" data-slide="m3light">M3 Minimal (สว่าง)</button>
+            <button class="tab-btn" type="button" data-slide="charging">คำนวณเวลาชาร์จ</button>
+            <button class="tab-btn" type="button" data-slide="settings">ศูนย์รวมตั้งค่า</button>
+          </div>
+
+          <div class="bezel">
+            <div class="bezel-inner">
+              <img
+                id="showcaseImg"
+                src="./site-assets/hero-executive-gold.jpg"
+                alt="หน้าจอจริงของ GAC Cockpit Launcher ในสไตล์ Executive Gold"
+              />
+            </div>
+          </div>
+          <p id="showcaseCaption" class="showcase-caption">
+            Executive Gold — ออบซิเดียนขัดเงาขอบทองแชมเปญ 24K พร้อมตัวรถ Top-Down แยกทรง, TPMS 4 ล้อ, เลขไมล์ดิจิทัล และทริป A/B คำนวณค่าไฟ 2569
+          </p>
+        </div>
+
+        <!-- Ready-to-Use Download Card -->
+        <div id="download" class="download-panel">
+          <div class="dl-left">
+            <span class="dl-kicker">พร้อมดาวน์โหลดและติดตั้งทันที</span>
+            <h2>GAC Cockpit Launcher <span class="js-ver tnum">v2.21.0</span></h2>
+            <div class="dl-file-line js-apk-name">GAC-Cockpit-Launcher-v2.21.0.apk</div>
+            <div class="dl-badges tnum">
+              <span class="badge badge-ok">Signed Release (อัปเดตทับได้)</span>
+              <span class="badge js-ver-code">Build 48</span>
+              <span class="badge js-apk-size">12.45 MB</span>
+              <span class="badge">อัปเดตเมื่อ <span class="js-date">2027-01-02</span></span>
+            </div>
+            <div class="dl-buttons">
+              <a class="btn btn-primary js-dl-primary" href="./GAC-Cockpit-Launcher-v2.21.0.apk" download>
+                ⬇️ ดาวน์โหลดไฟล์ APK
+              </a>
+              <a class="btn btn-secondary js-dl-mirror" href="https://github.com/PramateP/Aion_Launcher_by_Maze/raw/main/GAC-Cockpit-Launcher-v2.21.0.apk" target="_blank" rel="noopener">
+                🌐 ลิงก์สำรอง (GitHub)
+              </a>
+              <button id="copyLinkBtn" class="btn btn-ghost" type="button">
+                📋 คัดลอกลิงก์
+              </button>
+            </div>
+            <span id="copyToast" class="copy-toast" aria-live="polite"></span>
+          </div>
+
+          <div class="dl-notes">
+            <div class="dl-notes-head">
+              <span>มีอะไรใหม่ในเวอร์ชันล่าสุด</span>
+              <span class="ver-pill js-ver tnum">v2.21.0</span>
+            </div>
+            <ul id="releaseNotesList" class="dl-notes-list">
+              <li>เปลี่ยนชื่อแอปเป็น <strong>GAC Cockpit Launcher</strong> (ป้ายไอคอน: <strong>GAC Cockpit</strong>)</li>
+              <li>รองรับรถยนต์ในเครือ GAC 8 รุ่น พร้อมอัปเดตทับเวอร์ชันเดิมได้ทันที</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SUPPORTED MODELS ==================== -->
+    <section id="models" class="band">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Universal GAC Multi-Model</span>
+          <h2>รองรับรถยนต์ GAC ในไทยครบทั้ง 8 รุ่น</h2>
+          <p>
+            เลือกรุ่นรถและรุ่นย่อยได้หลังเข้าสู่ระบบ หรือปรับแต่งเองได้ตลอดเวลา พร้อมโลโก้ทางการของแต่ละรุ่น,
+            โครงสร้างตัวรถ Top-Down เฉพาะทรง, ชื่อเล่นรถ และป้ายทะเบียนไทยแตะซ่อนเลขได้
+          </p>
+        </div>
+
+        <div class="models-grid">
+          <article class="model-card">
+            <div class="model-logo-box">
+              <img src="./android/app/src/main/res/drawable-nodpi/logo_aion_v.png" alt="AION V" />
+            </div>
+            <div class="model-title"><span>AION V</span><span class="model-tag">SUV</span></div>
+            <div class="model-meta tnum">แบต 75.3 kWh • 602 Luxury / 500 Premium</div>
+          </article>
+
+          <article class="model-card">
+            <div class="model-logo-box">
+              <img src="./android/app/src/main/res/drawable-nodpi/logo_aion_i60.png" alt="AION i60" />
+            </div>
+            <div class="model-title"><span>AION i60</span><span class="model-tag">SUV</span></div>
+            <div class="model-meta tnum">แบต 75.3 kWh • ทรง SUV รุ่นใหม่ล่าสุด</div>
+          </article>
+
+          <article class="model-card">
+            <div class="model-logo-box">
+              <img src="./android/app/src/main/res/drawable-nodpi/logo_aion_y_plus.webp" alt="AION Y Plus" />
+            </div>
+            <div class="model-title"><span>AION Y Plus</span><span class="model-tag">MPV Crossover</span></div>
+            <div class="model-meta tnum">แบต 63.2 kWh • 490 Premium / 410 Elite</div>
+          </article>
+
+          <article class="model-card">
+            <div class="model-logo-box">
+              <img src="./android/app/src/main/res/drawable-nodpi/logo_aion_ut.png" alt="AION UT" />
+            </div>
+            <div class="model-title"><span>AION UT</span><span class="model-tag">Hatchback</span></div>
+            <div class="model-meta tnum">แบต 44.1 / 60.0 kWh • Standard / Premium</div>
+          </article>
+
+          <article class="model-card">
+            <div class="model-logo-box">
+              <img src="./android/app/src/main/res/drawable-nodpi/logo_aion_es.webp" alt="AION ES" />
+            </div>
+            <div class="model-title"><span>AION ES</span><span class="model-tag">Sedan</span></div>
+            <div class="model-meta tnum">แบต 55.2 kWh • Electric Sedan</div>
+          </article>
+
+          <article class="model-card">
+            <div class="model-logo-box">
+              <img src="./android/app/src/main/res/drawable-nodpi/logo_hyptec_ht.png" alt="HYPTEC HT" />
+            </div>
+            <div class="model-title"><span>HYPTEC HT</span><span class="model-tag">Coupe SUV</span></div>
+            <div class="model-meta tnum">แบต 83.3 kWh • 620 Premium / Gullwing</div>
+          </article>
+
+          <article class="model-card">
+            <div class="model-logo-box">
+              <img src="./android/app/src/main/res/drawable-nodpi/logo_hyptec_brand.png" alt="HYPTEC SSR" />
+            </div>
+            <div class="model-title"><span>HYPTEC SSR</span><span class="model-tag">Hypercar</span></div>
+            <div class="model-meta tnum">แบต 74.7 kWh • สปอยเลอร์หลังคาร์บอน</div>
+          </article>
+
+          <article class="model-card">
+            <div class="model-logo-box">
+              <img src="./android/app/src/main/res/drawable-nodpi/logo_m8_phev.png" alt="M8 PHEV" />
+            </div>
+            <div class="model-title"><span>M8 PHEV</span><span class="model-tag">Luxury MPV</span></div>
+            <div class="model-meta tnum">แบต 25.57 kWh • ปลั๊กอินไฮบริด 7 ที่นั่ง</div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== CORE FEATURES ==================== -->
+    <section id="features" class="band">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">ครบทุกฟังก์ชันการขับขี่จริง</span>
+          <h2>ออกแบบมาเพื่อใช้งานบนรถได้สะดวก ปลอดภัย และไม่รกตา</h2>
+          <p>ทุกปุ่มและตัวเลขจัดวางแบบ Zero-Scroll สำหรับหน้าจอกลาง 14.6 นิ้ว พวงมาลัยขวา พร้อมตัวเลขนิ่งไม่กระตุกด้วย tabular-nums</p>
+        </div>
+
+        <div class="features-grid">
+          <article class="feature-card">
+            <div class="feature-icon">🔋</div>
+            <h3>ข้อมูลรถจริงจาก GAC ในตัวแอป</h3>
+            <p>
+              เข้าสู่ระบบด้วยเบอร์มือถือ + จิ๊กซอว์ยืนยัน + SMS OTP โดยไม่ต้องลงแอป AION บนกล่อง
+              ดูเปอร์เซ็นต์แบต (SoC%), ระยะทางวิ่งได้, ลมยางและอุณหภูมิ TPMS 4 ล้อ, ไฟ 12V/HV, อุณหภูมิแบต/ในรถ/ภายนอก และเลขไมล์สะสม
+            </p>
+            <div class="feature-chips">
+              <span class="chip">ไม่ต้องลงแอปเสริม</span>
+              <span class="chip">เข้ารหัสปลอดภัย</span>
+              <span class="chip">รองรับทุก AI Box TLS</span>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">⏱️</div>
+            <h3>มาตรวัดดิจิทัล & ทริปคำนวณค่าไฟ 2569</h3>
+            <p>
+              มาตรวัดความเร็ว 7-Segment LED พร้อมแถบ 0–180 กม./ชม. และการ์ดทริป A/B ที่คำนวณ % แบต, พลังงานที่ใช้ (kWh),
+              อัตราสิ้นเปลือง และค่าไฟประมาณการ (บาท/กม.) พร้อมบันทึกประวัติลงเครื่องได้ถาวร
+            </p>
+            <div class="feature-chips">
+              <span class="chip">TOU Off-Peak 3.00฿</span>
+              <span class="chip">TOU On-Peak 6.38฿</span>
+              <span class="chip">DC Fast / Custom</span>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">⚡</div>
+            <h3>คำนวณเวลาชาร์จจริง & ตั้งเวลาลงรถ</h3>
+            <p>
+              แตะที่แถบแบตเตอรี่หรือ % SoC กลางรถ เพื่อตั้งเป้าหมาย % ที่ต้องการชาร์จและกำลังไฟตู้ชาร์จ (เช่น 7.0 kW / 11 kW)
+              ระบบคำนวณเวลาหยุดชาร์จพร้อมคิดสูญเสีย AC 8% และสั่งตั้งเวลาชาร์จไฟบ้านลงรถได้โดยตรง
+            </p>
+            <div class="feature-chips">
+              <span class="chip">TOU 22:00 น.</span>
+              <span class="chip">ครั้งเดียว / ทุกวัน</span>
+              <span class="chip">ชาร์จทันที</span>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">🎵</div>
+            <h3>Media Player ปก 1:1 & ปุ่มสุ่มเพลงจริง</h3>
+            <p>
+              เชื่อมต่อ Spotify, YouTube Music และ YouTube โดยตรง แสดงปกอัลบั้มสมมาตร 1:1,
+              สลับแอปสื่อได้ในคลิกเดียว, ควบคุมก่อนหน้า / เล่น-หยุด / ถัดไป และปุ่มสุ่มเพลง (Shuffle) ที่ทำงานจริง
+            </p>
+            <div class="feature-chips">
+              <span class="chip">Spotify</span>
+              <span class="chip">YouTube Music</span>
+              <span class="chip">Shuffle จริง 4 ชั้น</span>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">◫</div>
+            <h3>แบ่ง 2 หน้าจอคลิกเดียว (RHD Split-Screen)</h3>
+            <p>
+              กดปุ่ม <strong>แบ่งจอข้อมูลรถ</strong> เพื่อจับคู่หน้าจอข้อมูลรถ GAC กับ Google Maps หรือแอปอื่นได้ในแตะเดียว
+              เมื่อเข้าโหมดแบ่งจอ ระบบจะซ่อนส่วนเพลงและแอปด่วนให้อัตโนมัติ เหลือเฉพาะข้อมูลรถที่อ่านง่ายที่สุด
+            </p>
+            <div class="feature-chips">
+              <span class="chip">60/40 • 50/50 • 40/60</span>
+              <span class="chip">สลับฝั่งซ้าย-ขวา</span>
+              <span class="chip">จำแอปคู่ล่าสุด</span>
+            </div>
+          </article>
+
+          <article class="feature-card">
+            <div class="feature-icon">🛠️</div>
+            <h3>ดูแลง่าย อัปเดตในแอป & สำรองการตั้งค่า</h3>
+            <p>
+              แถบทางลัดด้านล่างซ่อน/แสดงได้ (แอปด่วน 8 ช่อง + คู่แอปแบ่งจอ), ปุ่มทางลัด Home/Back ผ่านระบบ Android,
+              โหมดประหยัดดาต้าเมื่อใช้ซิม, สำรอง/กู้คืนค่าตั้งค่า และเช็กอัปเดตเวอร์ชันใหม่ได้ในตัวแอป
+            </p>
+            <div class="feature-chips">
+              <span class="chip">OTA ในแอป</span>
+              <span class="chip">Backup & Restore</span>
+              <span class="chip">รีเฟรชหลังต่อเน็ต</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 5 THEME ARCHITECTURES ==================== -->
+    <section id="themes" class="band">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Visual Theme Studio</span>
+          <h2>5 สไตล์ห้องโดยสาร เลือกได้ตามบรรยากาศรถของคุณ</h2>
+          <p>สลับสไตล์ได้ทันทีจากเมนู ⚙️ ตั้งค่า หรือเลือกให้ระบบตั้งสไตล์อัตโนมัติตามรุ่นรถ</p>
+        </div>
+
+        <div class="themes-grid">
+          <article class="theme-card">
+            <div class="theme-preview" style="background-image:url('./android/app/src/main/res/drawable-nodpi/bg_vehicle_m3_light.jpg');">
+              <span class="theme-swatch-bar" style="background:#52525b;"></span>
+            </div>
+            <div class="theme-body">
+              <h3>M3 Minimal</h3>
+              <p>Material 3 แท้ เรียบคลีน รองรับทั้งโหมดมืด สว่าง และอัตโนมัติตามเวลา</p>
+            </div>
+          </article>
+
+          <article class="theme-card">
+            <div class="theme-preview" style="background-image:url('./android/app/src/main/res/drawable-nodpi/bg_vehicle_cyber_neon.jpg');">
+              <span class="theme-swatch-bar" style="background:#00f5ff;"></span>
+            </div>
+            <div class="theme-body">
+              <h3>Cyber Neon</h3>
+              <p>หลอดนีออนฟ้า Cyan คมชัด พร้อมตารางเลเซอร์และเลข Digital เรืองแสง</p>
+            </div>
+          </article>
+
+          <article class="theme-card">
+            <div class="theme-preview" style="background-image:url('./android/app/src/main/res/drawable-nodpi/bg_vehicle_luxury_gold.jpg');">
+              <span class="theme-swatch-bar" style="background:#d4af37;"></span>
+            </div>
+            <div class="theme-body">
+              <h3>Executive Gold</h3>
+              <p>ออบซิเดียนขัดเงา ขอบทองแชมเปญ 24K สองชั้น หรูหราภูมิฐาน</p>
+            </div>
+          </article>
+
+          <article class="theme-card">
+            <div class="theme-preview" style="background-image:url('./android/app/src/main/res/drawable-nodpi/bg_vehicle_sport_carbon.jpg');">
+              <span class="theme-swatch-bar" style="background:#ff3b1d;"></span>
+            </div>
+            <div class="theme-body">
+              <h3>RS Track Carbon</h3>
+              <p>ลายคาร์บอนไฟเบอร์ มุมตัด 45° แถบแดงเรซซิ่งและไฟเปลี่ยนเกียร์สไตล์ F1</p>
+            </div>
+          </article>
+
+          <article class="theme-card">
+            <div class="theme-preview" style="background-image:url('./android/app/src/main/res/drawable-nodpi/bg_vehicle_aero_glass.jpg');">
+              <span class="theme-swatch-bar" style="background:#38bdf8;"></span>
+            </div>
+            <div class="theme-body">
+              <h3>Aero Glass HUD</h3>
+              <p>กระจกฝ้าโปร่งแสงลอยบนออโรร่าโฮโลแกรม รองรับทั้งโหมดมืดและสว่าง</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== INSTALLATION GUIDE ==================== -->
+    <section id="install" class="band">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Step-by-Step Setup</span>
+          <h2>วิธีติดตั้งลงกล่อง Android AI Box</h2>
+          <p>รองรับกล่อง CarlinKit, Ottocast และกล่อง Android 8.0–14+ ทั่วไป ติดตั้งครั้งเดียวและอัปเดตเวอร์ชันใหม่ทับได้ทันที</p>
+        </div>
+
+        <div class="install-box">
+          <div class="method-tabs" role="tablist" aria-label="วิธีติดตั้ง">
+            <button class="tab-btn active" type="button" data-method="direct">วิธีที่ 1: ติดตั้งตรงบนกล่อง (USB / เบราว์เซอร์)</button>
+            <button class="tab-btn" type="button" data-method="adb">วิธีที่ 2: ติดตั้งผ่านคอมพิวเตอร์ (ADB)</button>
+          </div>
+
+          <div class="method-panel active" data-method-panel="direct">
+            <div class="steps-grid">
+              <div class="step-card">
+                <div class="step-num">1</div>
+                <h3>ดาวน์โหลดไฟล์ APK</h3>
+                <p>กดดาวน์โหลด <span class="code-inline js-apk-name">GAC-Cockpit-Launcher-v2.21.0.apk</span> จากปุ่มด้านบนผ่านเบราว์เซอร์บนกล่อง AI Box โดยตรง หรือคัดลอกใส่ Flash Drive / SD Card มาเสียบที่กล่อง</p>
+              </div>
+              <div class="step-card">
+                <div class="step-num">2</div>
+                <h3>เปิดสิทธิ์ติดตั้งแอป</h3>
+                <p>แตะเปิดไฟล์ APK หากระบบแจ้งเตือน ให้กด <strong>การตั้งค่า</strong> แล้วเปิดอนุญาต <em>ติดตั้งแอปที่ไม่รู้จัก (Install unknown apps)</em> จากนั้นกด <strong>ติดตั้ง / อัปเดต</strong></p>
+              </div>
+              <div class="step-card">
+                <div class="step-num">3</div>
+                <h3>เปิดแอป & ตั้งค่าสิทธิ์</h3>
+                <p>เปิดแอป <strong>GAC Cockpit</strong> แล้วกดเข้า <strong>⚙️ ตั้งค่า → สิทธิ์การใช้งาน</strong> เพื่อตั้งค่าทีละขั้นตามรายการ 9 ขั้นด้านล่าง</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="method-panel" data-method-panel="adb">
+            <div class="steps-grid">
+              <div class="step-card">
+                <div class="step-num">1</div>
+                <h3>เปิด USB Debugging บนกล่อง</h3>
+                <p>เชื่อมต่อกล่อง Android AI Box เข้ากับคอมพิวเตอร์ หรือเปิด ADB ผ่าน Wi-Fi จากเมนู Developer Options บนกล่อง</p>
+              </div>
+              <div class="step-card">
+                <div class="step-num">2</div>
+                <h3>ติดตั้งไฟล์ APK</h3>
+                <p>ใช้คำสั่ง <span class="code-inline">adb install -r GAC-Cockpit-Launcher-v2.21.0.apk</span> หรือดับเบิลคลิกไฟล์ <span class="code-inline">Install_To_AIBox_AutoGrant.bat</span> ในโปรเจกต์เพื่อช่วยติดตั้งและให้สิทธิ์อัตโนมัติ</p>
+              </div>
+              <div class="step-card">
+                <div class="step-num">3</div>
+                <h3>ตรวจยืนยันและล็อกอิน</h3>
+                <p>เปิด <strong>GAC Cockpit</strong> บนหน้าจอรถ กดตั้งเป็นแอปหน้าโฮมหลัก แล้วเชื่อมต่อบัญชีรถ GAC ด้วยเบอร์มือถือและ SMS OTP</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="callout">
+            <strong>สำคัญสำหรับกล่อง Android 13 / 14+ (Restricted Settings):</strong>
+            หากกดเปิดสิทธิ์ปุ่มทางลัดหรือสิทธิ์เพลงแล้วปุ่มเป็นสีเทา ให้เข้าไปที่ <strong>ตั้งค่าเครื่อง → แอป → GAC Cockpit Launcher → กดเมนู ⋮ มุมขวาบน → เลือก “Allow restricted settings” (อนุญาตการตั้งค่าที่จำกัด)</strong> ก่อน แล้วกลับมาเปิดสวิตช์ได้ตามปกติ
+          </div>
+
+          <h3 class="perms-heading">📋 รายการสิทธิ์ที่แนะนำเมื่อใช้งานครั้งแรก (ขั้นที่ 1 – ขั้นที่ 9)</h3>
+          <div class="perms-grid">
+            <div class="perm-item"><strong>ขั้นที่ 1 • ตำแหน่ง GPS</strong><span>ใช้อ่านความเร็วรถจริง, คำนวณทริป A/B และดึงสภาพอากาศตามตำแหน่งรถ</span></div>
+            <div class="perm-item"><strong>ขั้นที่ 2 • ปลดล็อกสิทธิ์ (Android 13+)</strong><span>เปิด Allow restricted settings เพื่อให้ตั้งค่าปุ่มทางลัดและควบคุมเพลงได้</span></div>
+            <div class="perm-item"><strong>ขั้นที่ 3 • ปุ่มทางลัดระบบ</strong><span>เปิด <em>GAC Cockpit Quick Assist &amp; Split</em> เพื่อใช้ปุ่ม Home/Back และแบ่ง 2 จอ</span></div>
+            <div class="perm-item"><strong>ขั้นที่ 4 • ควบคุมเพลง</strong><span>เปิด <em>GAC Cockpit Media Bridge</em> เพื่ออ่านปก/ชื่อเพลงและกดสุ่มเพลงได้จริง</span></div>
+            <div class="perm-item"><strong>ขั้นที่ 5 • แบ่งหน้าจอ</strong><span>อนุญาตแสดงผลทับแอปอื่น เพื่อให้จัดหน้าต่างคู่แอปได้ราบรื่น</span></div>
+            <div class="perm-item"><strong>ขั้นที่ 6 • ทำงานเบื้องหลัง</strong><span>ยกเว้นการจำกัดแบตเตอรี่ ป้องกันระบบปิดแอปเมื่อเปิดแผนที่ทิ้งไว้นานๆ</span></div>
+            <div class="perm-item"><strong>ขั้นที่ 7 • การแจ้งเตือน</strong><span>รับแจ้งเตือนสถานะรถและเมื่อชาร์จแบตเตอรี่ใกล้เต็ม</span></div>
+            <div class="perm-item"><strong>ขั้นที่ 8 • หน้าจอหลัก</strong><span>ตั้ง <strong>GAC Cockpit</strong> เป็นหน้าโฮมหลักอัตโนมัติทุกครั้งที่สตาร์ทรถ</span></div>
+            <div class="perm-item"><strong>ขั้นที่ 9 • บัญชีรถ GAC</strong><span>กรอกเบอร์มือถือ → เลื่อนจิ๊กซอว์ → กรอก SMS OTP เพื่อดูข้อมูลรถจริง</span></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== DAILY USAGE GUIDE ==================== -->
+    <section id="usage" class="band">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-kicker">Quick User Guide</span>
+          <h2>วิธีใช้งานฟังก์ชันหลักในชีวิตประจำวัน</h2>
+          <p>ทุกฟีเจอร์ถูกออกแบบให้กดง่ายด้วยมือข้างเดียวขณะจอดหรือใช้งานบนรถ</p>
+        </div>
+
+        <div class="usage-grid">
+          <article class="usage-card">
+            <span class="tag-step">การเชื่อมต่อบัญชีรถ</span>
+            <h3>ล็อกอิน & ปรับแต่งรถของคุณ</h3>
+            <ul>
+              <li>เปิด <strong>⚙️ ตั้งค่า → บัญชีรถ GAC</strong></li>
+              <li>เลือกประเทศ (ไทย +66) กรอกเบอร์มือถือ แล้วกด <strong>โหลดภาพยืนยัน</strong></li>
+              <li>ลากชิ้นจิ๊กซอว์ให้ตรงช่องว่าง → กด <strong>ยืนยันและรับรหัส OTP</strong> → กรอกรหัส SMS</li>
+              <li>เลือกรุ่นรถ รุ่นย่อย โลโก้ สไตล์หน้าจอ ชื่อเล่น และป้ายทะเบียน (แตะที่ป้ายเพื่อซ่อน/แสดงเลข)</li>
+            </ul>
+          </article>
+
+          <article class="usage-card">
+            <span class="tag-step">แอปด่วน & คู่แอป</span>
+            <h3>จัดการแถบทางลัดด้านล่าง</h3>
+            <ul>
+              <li><strong>แตะช่อง +</strong> เพื่อเพิ่มแอปที่ติดตั้งอยู่บนกล่องลงแถบแอปด่วน (สูงสุด 8 ช่อง)</li>
+              <li><strong>กดค้างที่ไอคอนแอปด่วน</strong> เพื่อลบออกจากช่อง</li>
+              <li>กดปุ่ม <strong>▾ ซ่อนทางลัด</strong> มุมขวาบน เพื่อขยายพื้นที่หน้าจอหลักให้โล่งขึ้น</li>
+              <li>กด <strong>แอปทั้งหมด</strong> แล้วกดค้างที่แอปใดก็ได้ เพื่อเพิ่มในแถบด่วนหรือถอนการติดตั้ง</li>
+            </ul>
+          </article>
+
+          <article class="usage-card">
+            <span class="tag-step">Split-Screen</span>
+            <h3>แบ่ง 2 จอคู่ Google Maps</h3>
+            <ul>
+              <li>กดปุ่ม <strong>◫ แบ่งจอข้อมูลรถ</strong> บนแถบด้านบน</li>
+              <li>เลือกแอปคู่ เช่น Google Maps, Spotify หรือ YouTube Music พร้อมเลือกสัดส่วน <strong>60/40, 50/50, 40/60</strong></li>
+              <li>ระบบจะสลับหน้าจอเหลือเฉพาะข้อมูลรถ GAC อัตโนมัติ (แตะปุ่มสลับฝั่งซ้าย-ขวาได้)</li>
+              <li>กดปุ่ม <strong>ออก Split</strong> เพื่อกลับสู่หน้าจอหลักเต็มรูปแบบ</li>
+            </ul>
+          </article>
+
+          <article class="usage-card">
+            <span class="tag-step">ชาร์จไฟบ้าน</span>
+            <h3>คำนวณเวลาชาร์จ & ตั้งเวลาลงรถ</h3>
+            <ul>
+              <li>แตะที่ <strong>แถบแบตเตอรี่</strong> หรือ <strong>% SoC</strong> กลางรูปตัวรถ (ไม่ต้องหาเมนูซับซ้อน)</li>
+              <li>เลือกเป้าหมาย % (เช่น 80%–100%) และกำลังไฟตู้ชาร์จ (เช่น 7.0 kW หรือ 11 kW)</li>
+              <li>เลือกเริ่มทันที หรือ <strong>🌙 TOU 22:00</strong> เพื่อดูเวลาหยุดชาร์จและค่าไฟโดยประมาณ</li>
+              <li>กด <strong>ตั้งเวลาชาร์จนี้ลงรถ</strong> (ครั้งเดียว / ซ้ำทุกวัน) หรือกด <strong>ชาร์จทันที</strong></li>
+            </ul>
+          </article>
+
+          <article class="usage-card">
+            <span class="tag-step">ทริป & ค่าไฟ 2569</span>
+            <h3>ติดตามค่าใช้จ่ายการเดินทาง</h3>
+            <ul>
+              <li>แตะปุ่มเรทค่าไฟมุมขวาบนของการ์ด <strong>ทริป A / ทริป B</strong> เพื่อสลับโหมดคำนวณ</li>
+              <li>รองรับ <strong>TOU Off-Peak (3.00฿)</strong>, <strong>TOU On-Peak (6.38฿)</strong>, <strong>DC Fast (8.00฿)</strong> และกำหนดราคาเอง</li>
+              <li>กด <strong>บันทึก</strong> เพื่อเก็บประวัติทริปพร้อมยอดค่าไฟ (บาท) และกด <strong>เริ่มใหม่</strong> เพื่อรีเซ็ต</li>
+            </ul>
+          </article>
+
+          <article class="usage-card">
+            <span class="tag-step">อัปเดต & สำรองค่า</span>
+            <h3>ดูแลระบบให้ใช้งานได้ยาวนาน</h3>
+            <ul>
+              <li>เปิด <strong>⚙️ ตั้งค่า → อัปเดตแอป</strong> แล้วกด <strong>เช็กอัปเดต</strong> เพื่อดาวน์โหลดและติดตั้งเวอร์ชันใหม่ในแอป</li>
+              <li>เปิด <strong>ดูแลระบบ &amp; สำรองค่า</strong> เพื่อรีสตาร์ทแอปที่ค้าง หรือสำรอง/กู้คืนการตั้งค่าก่อนล้างเครื่อง</li>
+              <li>ในเมนู <strong>เครือข่าย &amp; ซิงค์</strong> สามารถตั้งความถี่การดึงข้อมูลเมื่อใช้ซิมเพื่อประหยัดอินเทอร์เน็ตได้</li>
+            </ul>
+          </article>
+        </div>
+
+        <!-- Bottom CTA -->
+        <div class="cta-bottom">
+          <h2>พร้อมใช้งานบนรถ GAC ของคุณแล้วหรือยัง?</h2>
+          <p>
+            ดาวน์โหลด <strong class="js-apk-name">GAC-Cockpit-Launcher-v2.21.0.apk</strong> ฟรี ไม่มีโฆษณา
+            รองรับการอัปเดตทับเวอร์ชันเก่าโดยข้อมูลเดิมไม่สูญหาย
+          </p>
+          <div class="hero-actions" style="margin-top:0;">
+            <a class="btn btn-primary js-dl-primary" href="./GAC-Cockpit-Launcher-v2.21.0.apk" download>
+              ⬇️ ดาวน์โหลด <span class="js-ver tnum">v2.21.0</span> ตอนนี้
+            </a>
+            <a class="btn btn-secondary" href="./CHANGELOG.md" target="_blank" rel="noopener">
+              📝 ดูประวัติการอัปเดต
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <strong>GAC Cockpit Launcher</strong> <span class="js-ver tnum">v2.21.0</span> — โปรเจกต์ชุมชนสำหรับเจ้าของรถ GAC ในประเทศไทย (ไม่เกี่ยวข้องอย่างเป็นทางการกับบริษัท GAC / AION)
+      </div>
+      <div class="footer-links">
+        <a href="#download">ดาวน์โหลด</a>
+        <a href="./README.md" target="_blank" rel="noopener">README</a>
+        <a href="./CHANGELOG.md" target="_blank" rel="noopener">CHANGELOG</a>
+        <a href="https://github.com/PramateP/Aion_Launcher_by_Maze" target="_blank" rel="noopener">GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./site-assets/main.js"></script>
+</body>
+</html>
