@@ -82,9 +82,9 @@ class GitAppUpdater(
     fun getCurrentVersionName(): String {
         return try {
             val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
-            info.versionName?.takeIf { it.isNotBlank() } ?: "2.19.1"
+            info.versionName?.takeIf { it.isNotBlank() } ?: "2.19.2"
         } catch (_: Exception) {
-            "2.19.1"
+            "2.19.2"
         }
     }
 
@@ -515,6 +515,7 @@ class GitAppUpdater(
                         setRequestProperty("Authorization", "Bearer $token")
                     }
                 }
+                ModernTlsHelper.configure(conn, activity)
                 val status = conn.responseCode
                 if (status in listOf(301, 302, 303, 307, 308)) {
                     val loc = conn.getHeaderField("Location")
@@ -731,6 +732,7 @@ class GitAppUpdater(
                             setRequestProperty("Accept", "*/*")
                         }
                     }
+                    ModernTlsHelper.configure(conn, activity)
                     status = conn.responseCode
                     if (status in listOf(301, 302, 303, 307, 308)) {
                         val loc = conn.getHeaderField("Location")

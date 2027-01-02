@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.19.2] - 2027-01-02
+
+### Fixed (AI Box TLS `GlobalSign Root E46` Rotation & Cyber Neon Dialog Button Contrast)
+- **แก้ไขปัญหา `การเชื่อมต่อปลอดภัย TLS กับ sg-app-api.gac-international.com ล้มเหลว` บนกล่อง Android AI Box:**
+  - GAC International หมุนใบรับรอง `*.gac-international.com` เมื่อ **28 ธ.ค. 2026** ไปใช้ `GlobalSign GCC E46 OV TLS CA 2025` → **`GlobalSign Root E46`** ซึ่งเฟิร์มแวร์กล่อง Android AI Box ที่ไม่ได้อัปเดต Mainline Conscrypt ไม่มี Root CA ตัวนี้ (ขณะที่ Android 14 Emulator มีอยู่แล้ว)
+  - ส่งออกใบรับรอง Root CA สาธารณะ 5 ไฟล์ลง `android/app/src/main/res/raw/` (`globalsign_root_e46.pem`, `globalsign_root_r46.pem`, `globalsign_ecc_root_r5.pem`, `isrg_root_x1.pem`, `isrg_root_x2.pem`) และทดสอบ handshake แยกแบบไร้ system `cacerts` ผ่านครบทุกโฮสต์
+  - เพิ่ม `res/xml/network_security_config.xml`, ผูกใน `AndroidManifest.xml`, และสร้าง `ModernTlsHelper.kt` (Composite `X509TrustManager` + เปิด TLS 1.3/1.2 โดยคงการตรวจ X.509 chain/hostname เต็ม 100% ไม่ใช้ trust-all) ใช้งานครอบคลุม `GacConnectNativeClient.kt`, `GitAppUpdater.kt` และ weather fetch ใน `CockpitViewModel.kt`
+  - ปรับข้อความ error ใน `catch (e: SSLException)` ให้ระบุสาเหตุ (`e.javaClass.simpleName` / คำเตือนวันที่กล่องไม่ตรง) ชัดเจนขึ้น
+- **แก้ไขความคมชัดปุ่มทึบในธีม `Cyber Neon` (`CockpitTheme.kt`, `CockpitDialogs.kt`):**
+  - แยกสีตัวอักษร `darkColorScheme.onPrimary` เป็น **`#001822`** เมื่อ `isNeon = true` (คง `#E8FFFF` ไว้เฉพาะปุ่มกลวง `CockpitPrimaryButton`) ทำให้ปุ่ม `โหลด Captcha`, `ยืนยัน OTP`, `ตั้งค่าเครือข่าย` และปุ่มทึบสีฟ้าใน Dialog อ่านคมชัด
+
+---
+
 ## [2.19.1] - 2027-01-01
 
 ### Changed (Studio-Grade Realistic Vector Top-Down Car Renderer — All 8 Models)

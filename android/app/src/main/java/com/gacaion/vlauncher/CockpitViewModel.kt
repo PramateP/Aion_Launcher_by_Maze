@@ -55,7 +55,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.19.1).
+ * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.19.2).
  */
 class CockpitController(
     private val activity: Activity,
@@ -596,6 +596,7 @@ class CockpitController(
                     connectTimeout = 9000
                     readTimeout = 9000
                 }
+                ModernTlsHelper.configure(conn, activity)
                 if (conn.responseCode in 200..299) {
                     val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                     val json = JSONObject(body)

@@ -1069,12 +1069,13 @@ private fun NetworkSwitcherDialog(controller: CockpitController) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 listOf("auto" to "อัตโนมัติ", "wifi" to "Wi-Fi", "cellular" to "Cellular 4G/5G").forEach { (mode, label) ->
                     val active = net.preferredMode == mode
+                    val activeFg = if (p.isNeon) Color(0xFF001822) else p.onPrimary
                     Button(
                         onClick = { controller.requestNetworkMode(mode) },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = if (active) p.primary else p.surfaceHigh,
-                            contentColor = if (active) p.onPrimary else p.textPrimary
+                            contentColor = if (active) activeFg else p.textPrimary
                         )
                     ) { Text(label) }
                 }

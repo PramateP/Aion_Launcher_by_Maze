@@ -455,7 +455,7 @@ fun AionCockpitTheme(
     val colorScheme = if (target.isDark) {
         darkColorScheme(
             primary = animatedPalette.primary,
-            onPrimary = animatedPalette.onPrimary,
+            onPrimary = if (target.isNeon) Color(0xFF001822) else animatedPalette.onPrimary,
             primaryContainer = animatedPalette.primaryContainer,
             onPrimaryContainer = animatedPalette.onPrimaryContainer,
             background = animatedPalette.background,

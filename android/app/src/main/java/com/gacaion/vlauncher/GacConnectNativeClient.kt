@@ -647,6 +647,7 @@ class GacConnectNativeClient(private val context: Context) {
                 readTimeout = 20_000
                 doOutput = true
             }
+            ModernTlsHelper.configure(conn, context)
             for ((k, v) in headers) {
                 conn.setRequestProperty(k, v)
             }
@@ -703,7 +704,13 @@ class GacConnectNativeClient(private val context: Context) {
         } catch (e: ConnectException) {
             throw GacNetworkOrResponseException("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ GAC ($host) ได้", e)
         } catch (e: SSLException) {
-            throw GacNetworkOrResponseException("การเชื่อมต่อปลอดภัย TLS กับ $host ล้มเหลว", e)
+            val detail = if (System.currentTimeMillis() < 1767225600000L) {
+                "กรุณาตรวจสอบวันที่/เวลาของกล่อง AI Box ให้ตรงปัจจุบัน"
+            } else {
+                e.javaClass.simpleName + (e.cause?.javaClass?.simpleName?.let { " / $it" } ?: "")
+            }
+            Log.w(TAG, "TLS handshake failed with $host: ${e.message}", e)
+            throw GacNetworkOrResponseException("การเชื่อมต่อปลอดภัย TLS กับ $host ล้มเหลว ($detail)", e)
         } catch (e: IOException) {
             throw GacNetworkOrResponseException("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ GAC ($host) ได้", e)
         } catch (e: Exception) {
