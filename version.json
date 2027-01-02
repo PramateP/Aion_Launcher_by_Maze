@@ -1,7 +1,7 @@
 {
-  "versionName": "2.19.2",
-  "versionCode": 46,
-  "apkFile": "AION-V-Cockpit-Launcher-v2.19.2.apk",
+  "versionName": "2.20.0",
+  "versionCode": 47,
+  "apkFile": "AION-V-Cockpit-Launcher-v2.20.0.apk",
   "publishedAt": "2027-01-02",
-  "releaseNotes": "- **แก้ไขปัญหา TLS Login GAC บนกล่อง Android AI Box:** ฝังใบรับรอง Root CA สาธารณะ **`GlobalSign Root E46`**, `R46`, `ECC R5` และ `ISRG Root X1/X2` (`res/raw/*.pem` + `network_security_config.xml` + `ModernTlsHelper.kt` Composite `X509TrustManager` + เปิด TLS 1.3/1.2) เพื่อรองรับการหมุนใบรับรองใหม่ของ `*.gac-international.com` (28 ธ.ค. 2026) บนกล่อง AI Box ที่ระบบไม่ได้อัปเดต Root CA\n- **แก้ไขความคมชัดปุ่มในธีม Cyber Neon:** ปรับสีตัวอักษรบนปุ่มทึบสีฟ้า (`Button` ใน Dialog เช่น `โหลด Captcha`, `ยืนยัน OTP`, `ตั้งค่าเครือข่าย`) เป็นสีเข้ม `#001822` อ่านชัดเจนไม่กลืนพื้นหลัง"
+  "releaseNotes": "- **ปรับหน้าจอพร้อมปล่อยใช้งานจริง (Consumer-Ready UI):** ซ่อนช่องตั้งค่าและข้อมูลเทคนิคที่ผู้ใช้ทั่วไปไม่จำเป็นต้องเห็นหรือกรอก\n- **หน้าอัปเดตแอป (OTA):** นำช่อง `Owner`, `Repo`, `Branch`, `Token` และปุ่มเปิด Git ออก โดยล็อกช่องทางอัปเดตไปยังเวอร์ชันทางการอัตโนมัติ\n- **หน้าเข้าสู่ระบบบัญชีรถ GAC:** นำช่อง `เวอร์ชันแอป`, ข้อความ `เซิร์ฟเวอร์` และตัวนับพิกเซล `X = px` ออก พร้อมซ่อนเลขกลางของ VIN เพื่อความเป็นส่วนตัว\n- **เก็บรายละเอียดข้อความทั่วทั้งแอป:** ซ่อนชื่อ package ของระบบ, ปรับ `VIN _LOCAL` เป็น `โหมดตัวอย่าง`, แทนรหัส `WI-01..09` ด้วย `ขั้นที่ 1..9` และปรับข้อความแจ้งเตือนให้เข้าใจง่าย"
 }

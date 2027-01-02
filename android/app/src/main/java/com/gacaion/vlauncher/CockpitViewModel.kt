@@ -55,7 +55,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.*
 
 /**
- * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.19.2).
+ * Central state & platform controller for the Native Jetpack Compose GAC Multi-Model Cockpit Launcher (v2.20.0).
  */
 class CockpitController(
     private val activity: Activity,
@@ -145,7 +145,7 @@ class CockpitController(
     private val _vehicle = MutableStateFlow(
         VehicleState(
             isCloudConnected = gacClient.isAuthenticated(),
-            modeLabel = if (gacClient.isAuthenticated()) "GAC Cloud" else "Demo"
+            modeLabel = if (gacClient.isAuthenticated()) "GAC Cloud" else "ตัวอย่าง"
         )
     )
     val vehicle: StateFlow<VehicleState> = _vehicle.asStateFlow()
@@ -1102,7 +1102,7 @@ class CockpitController(
             helper != null ->
                 "แบ่งจอ $partnerLabel + $SELF_LAUNCHER_LABEL ($clampedPct/${100 - clampedPct} • $sideNote)"
             !supportsFreeform ->
-                "ส่งคำสั่งแบ่งจอกับ $partnerLabel แล้ว (แนะนำเปิด WI-04 Accessibility เพื่อช่วยจัดหน้าต่าง)"
+                "ส่งคำสั่งแบ่งจอกับ $partnerLabel แล้ว (แนะนำเปิดสิทธิ์ปุ่มทางลัด ขั้นที่ 3 เพื่อช่วยจัดหน้าต่าง)"
             else ->
                 "เปิดโหมดแบ่งจอกับ $partnerLabel ($clampedPct/${100 - clampedPct}) แล้ว"
         }
@@ -2172,57 +2172,57 @@ class CockpitController(
 
         _wizardSteps.value = listOf(
             WizardStepStatus(
-                "location", "WI-01", "สิทธิ์พิกัด GPS ความแม่นยำสูง", "GPS",
-                "ใช้อ่านความเร็วรถจริง, คำนวณระยะทาง Trip A/B และสภาพอากาศสดตามตำแหน่งรถ",
+                "location", "ขั้นที่ 1", "สิทธิ์ตำแหน่ง GPS ความแม่นยำสูง", "ตำแหน่ง GPS",
+                "ใช้อ่านความเร็วรถจริง คำนวณระยะทางทริป A/B และสภาพอากาศสดตามตำแหน่งรถ",
                 "กดเปิดหน้าต่างขอสิทธิ์ แล้วเลือก \"ขณะใช้งานแอป\"",
                 locationGranted
             ),
             WizardStepStatus(
-                "restricted", "WI-02", "ปลดล็อก Restricted Settings (Android 13+)", "Restricted",
-                "จำเป็นสำหรับแอปที่ติดตั้งด้วย APK ก่อนเปิด Accessibility และ Notification Listener",
-                "เปิดหน้า App Info -> กดเมนู ⋮ มุมขวาบน -> เลือก Allow restricted settings",
+                "restricted", "ขั้นที่ 2", "อนุญาตการตั้งค่าเพิ่มเติม (Android 13+)", "ปลดล็อกสิทธิ์",
+                "จำเป็นก่อนเปิดใช้งานปุ่มทางลัดระบบและการดึงข้อมูลเพลง",
+                "เปิดหน้าข้อมูลแอป -> กดเมนู ⋮ มุมขวาบน -> เลือก Allow restricted settings",
                 restrictedOk
             ),
             WizardStepStatus(
-                "a11y", "WI-03", "Accessibility Shortcut (Home & Back) + Split", "Accessibility",
-                "ผูกปุ่มทางลัด Home / Back / Split เข้ากับปุ่ม Accessibility ของระบบ Android แทนปุ่มลอยแยก",
-                "เปิดสวิตช์ \"AION V Quick Assist & Split\" และเปิดสวิตช์ Shortcut ด้านล่าง",
+                "a11y", "ขั้นที่ 3", "ปุ่มทางลัดระบบ & แบ่ง 2 หน้าจอ", "ปุ่มทางลัด",
+                "ใช้เรียกปุ่มทางลัด Home / Back / แบ่งหน้าจอผ่านปุ่มช่วยการเข้าถึงของระบบ",
+                "เปิดสวิตช์แอปนี้และเปิดสวิตช์ Shortcut ด้านล่าง",
                 a11yOk
             ),
             WizardStepStatus(
-                "media", "WI-04", "Notification Listener (Spotify / Maps HUD)", "Media & Maps",
-                "ดึงชื่อเพลง ปกอัลบั้ม ปุ่มควบคุม Spotify/YT Music และสถานะนำทาง/ETA จาก Google Maps จริง",
-                "เปิดสวิตช์อนุญาต \"AION V Media Bridge\"",
+                "media", "ขั้นที่ 4", "เชื่อมต่อข้อมูลเพลง (Spotify / YouTube Music)", "ควบคุมเพลง",
+                "ดึงชื่อเพลง ปกอัลบั้ม ปุ่มเล่น/หยุด ข้ามเพลง และสุ่มเพลงจากแอปสื่อที่กำลังเปิดอยู่",
+                "เปิดสวิตช์อนุญาตการเข้าถึงการแจ้งเตือนสำหรับแอปนี้",
                 mediaOk
             ),
             WizardStepStatus(
-                "overlay", "WI-05", "แสดงผลทับแอปอื่น (Multi-Window)", "Overlay",
-                "ช่วยให้เปิดคู่แอป Split-Screen และหน้าต่าง Google Maps กรอบกลางบน AI Box ได้ราบรื่น",
-                "เปิดสวิตช์ Display over other apps สำหรับ AION V Launcher",
+                "overlay", "ขั้นที่ 5", "แสดงผลร่วมกับแอปอื่น (Split-Screen)", "แบ่งหน้าจอ",
+                "ช่วยให้เปิดคู่แอปแบ่ง 2 หน้าจอบนกล่อง AI Box ได้ราบรื่น",
+                "เปิดสวิตช์อนุญาตให้แสดงทับแอปอื่นสำหรับแอปนี้",
                 overlayGranted
             ),
             WizardStepStatus(
-                "battery", "WI-06", "ยกเว้นจำกัดแบตเตอรี่เบื้องหลัง", "Battery",
-                "ป้องกันระบบ AI Box ปิด Launcher ขณะเปิดแผนที่หรือเพลงทิ้งไว้นานๆ",
-                "กดอนุญาต Unrestricted / Ignore battery optimizations",
+                "battery", "ขั้นที่ 6", "ทำงานต่อเนื่องโดยไม่ถูกประหยัดพลังงานตัด", "ทำงานเบื้องหลัง",
+                "ป้องกันระบบปิดแอปขณะเปิดเพลงหรือแบ่งหน้าจอทิ้งไว้นานๆ",
+                "กดอนุญาตให้ทำงานเบื้องหลังแบบไม่จำกัด",
                 batteryOk
             ),
             WizardStepStatus(
-                "notifications", "WI-07", "สิทธิ์แจ้งเตือนสถานะรถ (Android 13+)", "Notifications",
+                "notifications", "ขั้นที่ 7", "การแจ้งเตือนสถานะรถ", "การแจ้งเตือน",
                 "แจ้งเตือนเมื่อชาร์จแบตเตอรี่เต็มหรือมีความผิดปกติของรถ",
-                "กด Allow บนหน้าต่างขอสิทธิ์การแจ้งเตือน",
+                "กดอนุญาตบนหน้าต่างขอสิทธิ์การแจ้งเตือน",
                 notifOk
             ),
             WizardStepStatus(
-                "home", "WI-08", "ตั้งเป็นหน้าโฮมหลัก (Default Home)", "Home Role",
-                "เมื่อสตาร์ทรถหรือกดปุ่ม Home ของระบบ จะเข้าสู่ AION V Cockpit ทันที",
-                "เลือก \"AION V Launcher\" เป็นแอปหน้าโฮมเริ่มต้น",
+                "home", "ขั้นที่ 8", "ตั้งเป็นหน้าจอโฮมหลักอัตโนมัติ", "หน้าจอหลัก",
+                "เมื่อสตาร์ทรถหรือกดปุ่ม Home ของระบบ จะเข้าสู่หน้าจอนี้ทันที",
+                "เลือกแอปนี้เป็นแอปหน้าจอหลักเริ่มต้น",
                 homeOk
             ),
             WizardStepStatus(
-                "gac", "WI-09", "เข้าสู่ระบบ GAC Cloud (OTP + Snap Captcha)", "GAC Login",
-                "เชื่อมข้อมูลรถจริง (SoC, ระยะทาง, TPMS, 12V, อุณหภูมิ, เลขไมล์) ด้วยเบอร์โทร + OTP",
-                "กดเปิดหน้าล็อกอิน GAC -> กรอกเบอร์โทร -> เลื่อนจิ๊กซอว์ -> กรอก SMS OTP",
+                "gac", "ขั้นที่ 9", "เชื่อมต่อข้อมูลรถของคุณ", "บัญชีรถ GAC",
+                "ดึงข้อมูลรถจริง (แบตเตอรี่ ระยะทาง ลมยาง อุณหภูมิ เลขไมล์) ด้วยเบอร์โทรและรหัส OTP",
+                "เปิดหน้าเข้าสู่ระบบ -> กรอกเบอร์มือถือ -> เลื่อนภาพยืนยัน -> กรอกรหัส SMS OTP",
                 gacOk
             )
         )
@@ -2390,7 +2390,7 @@ class CockpitController(
                 vin = activeVin.ifBlank { it.vin },
                 modelName = displayTitle,
                 isCloudConnected = authed,
-                modeLabel = if (authed) "GAC Cloud" else "Demo",
+                modeLabel = if (authed) "GAC Cloud" else "ตัวอย่าง",
                 gacSessionState = if (authed) "connected" else "demo"
             )
         }
@@ -2453,7 +2453,7 @@ class CockpitController(
         _gacAuth.update {
             it.copy(
                 captchaLoading = true,
-                statusMessage = if (isRetry) "กำลังโหลดภาพจิ๊กซอว์ชุดใหม่..." else "กำลังโหลดภาพ Snap Captcha จาก GAC ($reg)...",
+                statusMessage = if (isRetry) "กำลังโหลดภาพยืนยันชุดใหม่..." else "กำลังโหลดภาพยืนยัน...",
                 isError = false
             )
         }
@@ -2473,7 +2473,7 @@ class CockpitController(
                         statusMessage = if (nextAttempt > 1) {
                             "ตำแหน่งยังไม่ตรง — ภาพชุดใหม่พร้อมแล้ว (ครั้งที่ $nextAttempt)"
                         } else {
-                            "เลื่อนชิ้นจิ๊กซอว์ให้ตรงช่องว่าง แล้วกด \"ยืนยัน Captcha & ส่ง OTP\""
+                            "เลื่อนชิ้นจิ๊กซอว์ให้ตรงช่องว่าง แล้วกด \"ยืนยันและรับรหัส OTP\""
                         },
                         isError = false
                     )
@@ -2493,7 +2493,7 @@ class CockpitController(
     fun submitGacCaptchaAndSendOtp() {
         val st = _gacAuth.value
         if (st.phone.trim().length < 6) {
-            _gacAuth.update { it.copy(statusMessage = "กรุณากรอกเบอร์มือถือบัญชี AION ก่อน", isError = true) }
+            _gacAuth.update { it.copy(statusMessage = "กรุณากรอกเบอร์มือถือที่ผูกกับรถก่อน", isError = true) }
             return
         }
         if (st.captchaBackground == null) {
@@ -2614,7 +2614,7 @@ class CockpitController(
                 otpRequested = false,
                 captchaBackground = null,
                 captchaPiece = null,
-                statusMessage = "ออกจากระบบ GAC Cloud แล้ว (กลับสู่โหมดจำลอง Demo)",
+                statusMessage = "ออกจากระบบบัญชีรถแล้ว (กลับสู่โหมดตัวอย่าง)",
                 isError = false
             )
         }
@@ -2628,13 +2628,13 @@ class CockpitController(
             _vehicle.update { cur ->
                 val expired = cur.gacSessionState == "auth_expired"
                 cur.copy(
-                    lastSyncText = if (expired) "กรุณายืนยันบัญชีใหม่" else "Demo • $stamp",
+                    lastSyncText = if (expired) "กรุณายืนยันบัญชีใหม่" else "ตัวอย่าง • $stamp",
                     isCloudConnected = false,
-                    modeLabel = if (expired) "หมดอายุ" else "Demo"
+                    modeLabel = if (expired) "หมดอายุ" else "ตัวอย่าง"
                 )
             }
             if (!silent) {
-                showToast("กำลังใช้งานโหมดจำลอง (Demo) — แตะ GAC เพื่อล็อกอินรถจริง")
+                showToast("กำลังใช้งานโหมดตัวอย่าง — เข้าสู่ระบบบัญชีรถเพื่อดูข้อมูลจริง")
             }
             return
         }
@@ -2819,7 +2819,7 @@ class CockpitController(
                         fetchGacVehicleStatusNow(silent = true)
                     } else if (_vehicle.value.gacSessionState != "auth_expired") {
                         val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-                        _vehicle.update { it.copy(lastSyncText = "Demo • $stamp") }
+                        _vehicle.update { it.copy(lastSyncText = "ตัวอย่าง • $stamp") }
                     }
                 }
                 val nextDelayMs = when {
@@ -2959,7 +2959,7 @@ class CockpitController(
                     cb?.setPrimaryClip(ClipData.newPlainText("AION_V_Backup", json))
                 } catch (_: Exception) {}
                 val stamp = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-                val msg = if (savedLabel.isNotBlank()) "สำรองข้อมูลสำเร็จ: $savedLabel + Clipboard ($stamp)" else "คัดลอกไฟล์สำรองลง Clipboard แล้ว ($stamp)"
+                val msg = if (savedLabel.isNotBlank()) "สำรองการตั้งค่าสำเร็จ: $savedLabel + คลิปบอร์ด ($stamp)" else "คัดลอกข้อมูลสำรองลงคลิปบอร์ดแล้ว ($stamp)"
                 _backupStatus.value = msg
                 showToast(msg)
             }
@@ -2989,8 +2989,8 @@ class CockpitController(
                 if (!raw.isNullOrBlank()) {
                     importBackupJson(raw, sourceLabel)
                 } else {
-                    _backupStatus.value = "ไม่พบไฟล์ $fileName — กรุณากดส่งออกก่อน หรือใช้ปุ่มนำเข้าจาก Clipboard"
-                    showToast("ไม่พบไฟล์สำรองในเครื่อง ลองนำเข้าจาก Clipboard แทน")
+                    _backupStatus.value = "ไม่พบไฟล์สำรองในเครื่อง — กรุณากดสำรองการตั้งค่าก่อน หรือกู้คืนจากคลิปบอร์ด"
+                    showToast("ไม่พบไฟล์สำรองในเครื่อง ลองกู้คืนจากคลิปบอร์ดแทน")
                 }
             }
         }
@@ -3001,12 +3001,12 @@ class CockpitController(
             val cb = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             val text = cb?.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()
             if (text.isNullOrBlank()) {
-                showToast("Clipboard ว่างเปล่า กรุณาคัดลอกข้อมูลสำรอง JSON ก่อน")
+                showToast("คลิปบอร์ดว่างเปล่า กรุณาคัดลอกข้อมูลสำรองก่อน")
                 return
             }
-            importBackupJson(text, "Clipboard")
+            importBackupJson(text, "คลิปบอร์ด")
         } catch (_: Exception) {
-            showToast("อ่านข้อมูลจาก Clipboard ไม่สำเร็จ")
+            showToast("อ่านข้อมูลจากคลิปบอร์ดไม่สำเร็จ")
         }
     }
 
@@ -3218,13 +3218,13 @@ class CockpitController(
             )
         }
         scheduleGitAutoCheck()
-        showToast("บันทึกตั้งค่า Git (${obj.optString("owner")}/${obj.optString("repo")}) แล้ว")
+        showToast("บันทึกการตั้งค่าอัปเดตแล้ว")
     }
 
     fun checkGitUpdate(silent: Boolean = false) {
         val u = _updater.value
         if (!silent) {
-            _updater.update { it.copy(status = "checking", message = "กำลังตรวจสอบเวอร์ชันล่าสุดบน ${u.owner}/${u.repo}...") }
+            _updater.update { it.copy(status = "checking", message = "กำลังตรวจสอบอัปเดตเวอร์ชันล่าสุด...") }
         }
         val override = JSONObject().apply {
             put("owner", u.owner)
@@ -3256,7 +3256,7 @@ class CockpitController(
             if (!silent) {
                 showToast(res.optString("message", "เช็กอัปเดตเสร็จสิ้น"))
             } else if (hasUpd) {
-                showToast("พบอัปเดตใหม่ v${res.optString("latestVersion")} — แตะ v${u.currentVersion} ด้านบน")
+                showToast("พบอัปเดตใหม่ v${res.optString("latestVersion")} — เปิดตั้งค่าเพื่ออัปเดต")
             }
         }
     }

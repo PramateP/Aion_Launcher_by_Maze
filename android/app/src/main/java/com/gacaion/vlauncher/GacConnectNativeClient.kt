@@ -659,10 +659,11 @@ class GacConnectNativeClient(private val context: Context) {
             if (status == 429) {
                 val waitSec = parseRetryAfterSec(conn.getHeaderField("Retry-After"))
                 rateLimitUntilMs = System.currentTimeMillis() + (waitSec * 1000L)
-                throw GacRateLimitedException(waitSec, "GAC API จำกัดความถี่ (HTTP 429) — กรุณารอ $waitSec วินาที")
+                throw GacRateLimitedException(waitSec, "ส่งคำขอถี่เกินไป กรุณารอ $waitSec วินาทีแล้วลองใหม่")
             }
             if (status in 300..399) {
-                throw GacNetworkOrResponseException("GAC ตอบกลับ Redirect ผิดปกติ (HTTP $status) จาก $path")
+                Log.w(TAG, "Unexpected redirect HTTP $status from $host$path")
+                throw GacNetworkOrResponseException("การตอบกลับจากเซิร์ฟเวอร์ผิดปกติ (HTTP $status)")
             }
 
             val stream = if (status in 200..299) conn.inputStream else (conn.errorStream ?: conn.inputStream)
@@ -672,49 +673,61 @@ class GacConnectNativeClient(private val context: Context) {
                 var detail = if (status in 500..599) {
                     "เซิร์ฟเวอร์ GAC ขัดข้องชั่วคราว (HTTP $status)"
                 } else {
-                    "HTTP $status"
+                    "คำขอไม่สำเร็จ (HTTP $status)"
                 }
+                var logCode = ""
                 try {
                     var errObj = JSONObject(rawText)
                     if (errObj.has("encryptData")) {
                         errObj = decryptEnvelope(errObj, decryptKey) ?: errObj
                     }
                     val code = safeResultCode(errObj.opt("code")) ?: ""
-                    if (code.isNotBlank()) detail = "$detail (result code $code)"
+                    logCode = code
+                    if (code.isNotBlank()) detail = "$detail (รหัส $code)"
                 } catch (_: Exception) {}
-                throw GacNetworkOrResponseException("$detail from $path")
+                Log.w(TAG, "HTTP $status from $host$path code=$logCode")
+                throw GacNetworkOrResponseException(detail)
             }
 
             val outer = try {
                 JSONObject(rawText)
             } catch (e: Exception) {
-                throw GacNetworkOrResponseException("คำตอบไม่ใช่ JSON จาก $path", e)
+                Log.w(TAG, "Non-JSON response from $host$path", e)
+                throw GacNetworkOrResponseException("ข้อมูลตอบกลับจากเซิร์ฟเวอร์ไม่สมบูรณ์ กรุณาลองใหม่อีกครั้ง", e)
             }
             if (outer.has("encryptData") || outer.has("encryptKey")) {
                 return decryptEnvelope(outer, decryptKey)
-                    ?: throw GacNetworkOrResponseException("ถอดรหัสคำตอบจาก GAC ไม่สำเร็จ ($path)")
+                    ?: run {
+                        Log.w(TAG, "Decrypt envelope failed from $host$path")
+                        throw GacNetworkOrResponseException("ข้อมูลตอบกลับจากเซิร์ฟเวอร์ไม่สมบูรณ์ กรุณาลองใหม่อีกครั้ง")
+                    }
             }
             return outer
         } catch (e: GacException) {
             throw e
         } catch (e: UnknownHostException) {
-            throw GacNetworkOrResponseException("ไม่พบเครือข่ายอินเทอร์เน็ต (DNS) สำหรับ $host", e)
+            Log.w(TAG, "DNS resolution failed for $host", e)
+            throw GacNetworkOrResponseException("ไม่พบสัญญาณอินเทอร์เน็ต กรุณาตรวจสอบ Wi-Fi หรือซิมการ์ด", e)
         } catch (e: SocketTimeoutException) {
-            throw GacNetworkOrResponseException("เซิร์ฟเวอร์ GAC ตอบสนองช้าเกินกำหนด (Timeout)", e)
+            Log.w(TAG, "Socket timeout for $host$path", e)
+            throw GacNetworkOrResponseException("เซิร์ฟเวอร์ตอบสนองช้าเกินกำหนด กรุณาลองใหม่อีกครั้ง", e)
         } catch (e: ConnectException) {
-            throw GacNetworkOrResponseException("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ GAC ($host) ได้", e)
+            Log.w(TAG, "Connect failed for $host$path", e)
+            throw GacNetworkOrResponseException("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบอินเทอร์เน็ต", e)
         } catch (e: SSLException) {
-            val detail = if (System.currentTimeMillis() < 1767225600000L) {
-                "กรุณาตรวจสอบวันที่/เวลาของกล่อง AI Box ให้ตรงปัจจุบัน"
+            val userMsg = if (System.currentTimeMillis() < 1767225600000L) {
+                "การเชื่อมต่อปลอดภัยขัดข้อง กรุณาตั้งวันที่และเวลาของเครื่องให้ตรงปัจจุบัน"
             } else {
-                e.javaClass.simpleName + (e.cause?.javaClass?.simpleName?.let { " / $it" } ?: "")
+                "การเชื่อมต่อปลอดภัยขัดข้อง กรุณาตรวจสอบสัญญาณอินเทอร์เน็ตแล้วลองใหม่"
             }
             Log.w(TAG, "TLS handshake failed with $host: ${e.message}", e)
-            throw GacNetworkOrResponseException("การเชื่อมต่อปลอดภัย TLS กับ $host ล้มเหลว ($detail)", e)
+            throw GacNetworkOrResponseException(userMsg, e)
         } catch (e: IOException) {
-            throw GacNetworkOrResponseException("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ GAC ($host) ได้", e)
+            Log.w(TAG, "IO failure for $host$path: ${e.message}", e)
+            throw GacNetworkOrResponseException("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ได้ กรุณาตรวจสอบอินเทอร์เน็ต", e)
         } catch (e: Exception) {
-            throw GacNetworkOrResponseException(e.message ?: "เกิดข้อผิดพลาดในการเชื่อมต่อ GAC", e)
+            Log.w(TAG, "Unexpected error for $host$path", e)
+            throw GacNetworkOrResponseException("เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง", e)
         } finally {
             conn?.disconnect()
         }
@@ -1114,9 +1127,10 @@ class GacConnectNativeClient(private val context: Context) {
             val cfg = getRegionInfo(regionCode)
             val resp = mainCall(cfg.code, "/support/api/captcha/v1/get/sec", mapOf("captchaType" to "blockPuzzle"))
             if (!isSuccess(resp)) {
+                Log.w(TAG, "startCaptcha failed on ${cfg.mainHost}: ${extractMsg(resp)}")
                 return JSONObject().apply {
                     put("ok", false)
-                    put("error", "ไม่สามารถโหลดภาพจิ๊กซอว์จาก GAC (${cfg.mainHost}): ${extractMsg(resp)}")
+                    put("error", "ไม่สามารถโหลดภาพยืนยันได้ (${extractMsg(resp)}) กรุณาลองใหม่อีกครั้ง")
                 }
             }
             val data = resp.optJSONObject("data")
@@ -1218,7 +1232,7 @@ class GacConnectNativeClient(private val context: Context) {
                         put("ok", false)
                         put("retryPuzzle", true)
                         if (fresh != null) put("newCaptcha", fresh)
-                        put("error", "ตั๋ว Captcha หมดอายุหรือไม่ถูกต้อง ($smsCode) — โหลดภาพชุดใหม่ให้แล้ว")
+                        put("error", "ภาพยืนยันหมดอายุ — โหลดภาพชุดใหม่ให้แล้ว กรุณาเลื่อนใหม่อีกครั้ง")
                     }
                 }
                 // Otherwise it is a LoginError (e.g. phone not registered or stale client version 1004002015)
@@ -1229,9 +1243,8 @@ class GacConnectNativeClient(private val context: Context) {
                 if (isVersionGate) {
                     pendingCaptcha = null
                     val fresh = tryFetchFreshCaptchaForRetry(cfg)
-                    val verHint = "ส่งรหัส SMS OTP ไม่สำเร็จ (รหัส ${smsCode ?: "1004002015"}): " +
-                        "เซิร์ฟเวอร์ GAC ปฏิเสธเวอร์ชันแอป v$usedVer — โหลดจิ๊กซอว์ชุดใหม่ให้แล้ว " +
-                        "(หากยังไม่ได้ กรุณาปรับช่อง \"เวอร์ชันแอป\" เป็นเวอร์ชันล่าสุด เช่น 2.0.37)"
+                    val verHint = "ส่งรหัส SMS OTP ไม่สำเร็จชั่วคราว — โหลดภาพยืนยันชุดใหม่ให้แล้ว " +
+                        "กรุณาลองอีกครั้ง (หรือตรวจสอบอัปเดตแอปเป็นเวอร์ชันล่าสุด)"
                     return JSONObject().apply {
                         put("ok", false)
                         put("retryPuzzle", fresh != null)

@@ -82,9 +82,9 @@ class GitAppUpdater(
     fun getCurrentVersionName(): String {
         return try {
             val info = activity.packageManager.getPackageInfo(activity.packageName, 0)
-            info.versionName?.takeIf { it.isNotBlank() } ?: "2.19.2"
+            info.versionName?.takeIf { it.isNotBlank() } ?: "2.20.0"
         } catch (_: Exception) {
-            "2.19.2"
+            "2.20.0"
         }
     }
 
@@ -95,16 +95,13 @@ class GitAppUpdater(
         } catch (_: Exception) {
             JSONObject()
         }
-        val owner = obj.optString("owner", DEFAULT_OWNER).trim().ifEmpty { DEFAULT_OWNER }
-        val repo = obj.optString("repo", DEFAULT_REPO).trim().ifEmpty { DEFAULT_REPO }
-        val branch = obj.optString("branch", DEFAULT_BRANCH).trim().ifEmpty { DEFAULT_BRANCH }
-        val token = obj.optString("token", "").trim()
         val autoMin = obj.optInt("autoCheckIntervalMin", 0)
+        // Public release channel is always locked to the official repository.
         return JSONObject().apply {
-            put("owner", owner)
-            put("repo", repo)
-            put("branch", branch)
-            put("token", token)
+            put("owner", DEFAULT_OWNER)
+            put("repo", DEFAULT_REPO)
+            put("branch", DEFAULT_BRANCH)
+            put("token", "")
             put("autoCheckIntervalMin", autoMin)
         }.toString()
     }
@@ -113,10 +110,10 @@ class GitAppUpdater(
         return try {
             val obj = JSONObject(jsonStr)
             val cleaned = JSONObject().apply {
-                put("owner", obj.optString("owner", DEFAULT_OWNER).trim().ifEmpty { DEFAULT_OWNER })
-                put("repo", obj.optString("repo", DEFAULT_REPO).trim().ifEmpty { DEFAULT_REPO })
-                put("branch", obj.optString("branch", DEFAULT_BRANCH).trim().ifEmpty { DEFAULT_BRANCH })
-                put("token", obj.optString("token", "").trim())
+                put("owner", DEFAULT_OWNER)
+                put("repo", DEFAULT_REPO)
+                put("branch", DEFAULT_BRANCH)
+                put("token", "")
                 put("autoCheckIntervalMin", obj.optInt("autoCheckIntervalMin", 0))
             }
             prefs.edit().putString(KEY_CONFIG, cleaned.toString()).commit()
@@ -131,20 +128,16 @@ class GitAppUpdater(
         if (!overrideJson.isNullOrBlank()) {
             try {
                 val ov = JSONObject(overrideJson)
-                if (ov.has("owner")) base.put("owner", ov.optString("owner", ""))
-                if (ov.has("repo")) base.put("repo", ov.optString("repo", ""))
-                if (ov.has("branch")) base.put("branch", ov.optString("branch", ""))
-                if (ov.has("token")) base.put("token", ov.optString("token", ""))
                 if (ov.has("autoCheckIntervalMin")) {
                     base.put("autoCheckIntervalMin", ov.optInt("autoCheckIntervalMin", 0))
                 }
             } catch (_: Exception) {}
         }
         return UpdaterConfig(
-            owner = base.optString("owner", DEFAULT_OWNER).trim().ifEmpty { DEFAULT_OWNER },
-            repo = base.optString("repo", DEFAULT_REPO).trim().ifEmpty { DEFAULT_REPO },
-            branch = base.optString("branch", DEFAULT_BRANCH).trim().ifEmpty { DEFAULT_BRANCH },
-            token = base.optString("token", "").trim(),
+            owner = DEFAULT_OWNER,
+            repo = DEFAULT_REPO,
+            branch = DEFAULT_BRANCH,
+            token = "",
             autoCheckIntervalMin = base.optInt("autoCheckIntervalMin", 0)
         )
     }
@@ -185,7 +178,7 @@ class GitAppUpdater(
         val canInstall = canInstallPackages()
 
         if (cfg.owner.isBlank() || cfg.repo.isBlank()) {
-            return errorResult(currentVersion, canInstall, nowMs, "กรุณาระบุ Owner และ Repo ของ GitHub ให้ครบถ้วน")
+            return errorResult(currentVersion, canInstall, nowMs, "ไม่สามารถตรวจสอบอัปเดตได้ในขณะนี้")
         }
 
         // Strategy A: GitHub Releases API (/releases/latest, fallback /releases?per_page=3)
@@ -204,7 +197,7 @@ class GitAppUpdater(
             currentVersion,
             canInstall,
             nowMs,
-            "ไม่พบข้อมูล Release หรือไฟล์ version.json บน ${cfg.owner}/${cfg.repo} (${cfg.branch}) หรือไม่สามารถเชื่อมต่อ GitHub ได้"
+            "ยังไม่มีอัปเดตใหม่ หรือไม่สามารถเชื่อมต่อเซิร์ฟเวอร์อัปเดตได้ในขณะนี้"
         )
     }
 
@@ -238,23 +231,18 @@ class GitAppUpdater(
                 } catch (_: Exception) {}
             }
         } else if (latestRes.status == 401 || latestRes.status == 403) {
-            // Return explicit auth/rate-limit error rather than masking it
             return errorResult(
                 currentVersion,
                 canInstall,
                 nowMs,
-                if (latestRes.status == 401) {
-                    "GitHub Token ไม่ถูกต้องหรือหมดอายุ (HTTP 401)"
-                } else {
-                    "ถูกจำกัดอัตราการเรียก GitHub API หรือไม่มีสิทธิ์เข้าถึง Repo (HTTP 403) — ลองใส่ Token"
-                }
+                "เซิร์ฟเวอร์อัปเดตมีผู้ใช้งานหนาแน่น กรุณาลองใหม่อีกครั้งภายหลัง"
             )
         } else if (latestRes.status == 0) {
             return errorResult(
                 currentVersion,
                 canInstall,
                 nowMs,
-                "ไม่สามารถเชื่อมต่อ GitHub ได้ (${latestRes.error.ifBlank { "ไม่มีสัญญาณอินเทอร์เน็ต" }})"
+                "ไม่สามารถเชื่อมต่ออินเทอร์เน็ตเพื่อตรวจสอบอัปเดตได้"
             )
         }
 
@@ -313,8 +301,7 @@ class GitAppUpdater(
             put(
                 "message",
                 when (status) {
-                    "update_available" -> "พบเวอร์ชันใหม่ v$latestVersion บน GitHub Releases!"
-                    "ahead" -> "เวอร์ชันในเครื่อง (v$currentVersion) ใหม่กว่า Release ล่าสุด (v$latestVersion)"
+                    "update_available" -> "พบเวอร์ชันใหม่ v$latestVersion พร้อมให้อัปเดต!"
                     else -> "คุณใช้เวอร์ชันล่าสุดแล้ว (v$currentVersion)"
                 }
             )
@@ -391,8 +378,7 @@ class GitAppUpdater(
             put(
                 "message",
                 when (status) {
-                    "update_available" -> "พบเวอร์ชันใหม่ v$latestVersion บน Branch ${cfg.branch}!"
-                    "ahead" -> "เวอร์ชันในเครื่อง (v$currentVersion) ใหม่กว่าบน Branch ${cfg.branch} (v$latestVersion)"
+                    "update_available" -> "พบเวอร์ชันใหม่ v$latestVersion พร้อมให้อัปเดต!"
                     else -> "คุณใช้เวอร์ชันล่าสุดแล้ว (v$currentVersion)"
                 }
             )
@@ -458,8 +444,7 @@ class GitAppUpdater(
             put(
                 "message",
                 when (status) {
-                    "update_available" -> "พบเวอร์ชันใหม่ v$latestVersion จาก build.gradle.kts บน Branch ${cfg.branch}"
-                    "ahead" -> "เวอร์ชันในเครื่อง (v$currentVersion) ใหม่กว่าบน Branch ${cfg.branch} (v$latestVersion)"
+                    "update_available" -> "พบเวอร์ชันใหม่ v$latestVersion พร้อมให้อัปเดต!"
                     else -> "คุณใช้เวอร์ชันล่าสุดแล้ว (v$currentVersion)"
                 }
             )
@@ -667,7 +652,7 @@ class GitAppUpdater(
         if (targetUrl.isBlank()) {
             return JSONObject().apply {
                 put("ok", false)
-                put("message", "ไม่พบลิงก์ดาวน์โหลดไฟล์ .apk สำหรับเวอร์ชันนี้")
+                put("message", "ไม่พบไฟล์อัปเดตสำหรับเวอร์ชันนี้")
             }
         }
         if (!downloading.compareAndSet(false, true)) {
@@ -693,7 +678,7 @@ class GitAppUpdater(
                     downloadedBytes = 0L,
                     totalBytes = 0L,
                     fileName = safeName,
-                    message = "กำลังเตรียมดาวน์โหลด $safeName ..."
+                    message = "กำลังเตรียมดาวน์โหลดอัปเดต..."
                 )
 
                 // Clean old cached APKs to keep AI Box storage tidy
@@ -750,9 +735,8 @@ class GitAppUpdater(
 
                 if (status !in 200..299 || conn == null) {
                     val errText = when (status) {
-                        404 -> "ไม่พบไฟล์ .apk บน Git (HTTP 404)"
-                        401, 403 -> "ไม่มีสิทธิ์ดาวน์โหลดไฟล์จาก Git (HTTP $status) — ตรวจสอบ Token"
-                        else -> "ดาวน์โหลดไม่สำเร็จ (HTTP $status)"
+                        404 -> "ไม่พบไฟล์อัปเดตของเวอร์ชันนี้ (HTTP 404)"
+                        else -> "ไม่สามารถดาวน์โหลดไฟล์อัปเดตได้ในขณะนี้ (HTTP $status)"
                     }
                     throw IllegalStateException(errText)
                 }
@@ -792,9 +776,9 @@ class GitAppUpdater(
                                     totalBytes = totalBytes,
                                     fileName = safeName,
                                     message = if (pct >= 0) {
-                                        "กำลังดาวน์โหลด $safeName ($pct%)"
+                                        "กำลังดาวน์โหลดอัปเดต ($pct%)"
                                     } else {
-                                        "กำลังดาวน์โหลด $safeName (${formatMb(downloaded)})"
+                                        "กำลังดาวน์โหลดอัปเดต (${formatMb(downloaded)})"
                                     }
                                 )
                             }
@@ -806,7 +790,7 @@ class GitAppUpdater(
                 // Verify downloaded file is actually a ZIP/APK archive (starts with 'PK' = 0x50 0x4B)
                 if (!isValidApkFile(partFile)) {
                     try { partFile.delete() } catch (_: Exception) {}
-                    throw IllegalStateException("ไฟล์ที่ดาวน์โหลดไม่ใช่ไฟล์ .apk ที่ถูกต้อง (อาจเป็นหน้า HTML หรือไฟล์เสียหาย)")
+                    throw IllegalStateException("ไฟล์อัปเดตไม่สมบูรณ์ กรุณาลองดาวน์โหลดใหม่อีกครั้ง")
                 }
 
                 if (apkFile.exists()) {
@@ -851,7 +835,7 @@ class GitAppUpdater(
                     downloadedBytes = 0L,
                     totalBytes = 0L,
                     fileName = safeName,
-                    message = e.message ?: "ดาวน์โหลดไฟล์ .apk ไม่สำเร็จ"
+                    message = e.message ?: "ดาวน์โหลดไฟล์อัปเดตไม่สำเร็จ"
                 )
             } finally {
                 conn?.disconnect()
@@ -864,7 +848,7 @@ class GitAppUpdater(
             put("ok", true)
             put("started", true)
             put("fileName", safeName)
-            put("message", "เริ่มดาวน์โหลดไฟล์ $safeName แล้ว...")
+            put("message", "เริ่มดาวน์โหลดอัปเดตแล้ว...")
         }
     }
 
@@ -874,7 +858,7 @@ class GitAppUpdater(
             return JSONObject().apply {
                 put("ok", false)
                 put("state", "missing")
-                put("message", "ยังไม่มีไฟล์ .apk ที่ดาวน์โหลดไว้ กรุณากดดาวน์โหลดก่อน")
+                put("message", "ยังไม่มีไฟล์อัปเดตที่ดาวน์โหลดไว้ กรุณากดดาวน์โหลดก่อน")
             }
         }
         val file = File(path)
@@ -882,7 +866,7 @@ class GitAppUpdater(
             return JSONObject().apply {
                 put("ok", false)
                 put("state", "missing")
-                put("message", "ไม่พบไฟล์ .apk ที่ดาวน์โหลดไว้ หรือไฟล์ไม่สมบูรณ์ กรุณาดาวน์โหลดใหม่")
+                put("message", "ไม่พบไฟล์อัปเดตที่ดาวน์โหลดไว้ หรือไฟล์ไม่สมบูรณ์ กรุณาดาวน์โหลดใหม่")
             }
         }
         return installApkFile(file)
@@ -890,7 +874,7 @@ class GitAppUpdater(
 
     private fun installApkFile(apkFile: File): JSONObject {
         if (!canInstallPackages()) {
-            val msg = "ดาวน์โหลด APK เสร็จแล้ว กรุณากดอนุญาต 'ติดตั้งแอปที่ไม่รู้จัก (Install unknown apps)' เพื่อติดตั้ง"
+            val msg = "ดาวน์โหลดเสร็จแล้ว กรุณากดอนุญาตการติดตั้งอัปเดตแอปเพื่อดำเนินการต่อ"
             emitProgress(
                 state = "needs_install_permission",
                 percent = 100,
@@ -932,7 +916,7 @@ class GitAppUpdater(
                     )
                 }
             }
-            val msg = "เปิดหน้าติดตั้ง ${apkFile.name} แล้ว — กด 'อัปเดต (Update)' เพื่อติดตั้ง"
+            val msg = "เปิดหน้าติดตั้งอัปเดตแล้ว — กด 'อัปเดต (Update)' เพื่อยืนยัน"
             emitProgress(
                 state = "installer_launched",
                 percent = 100,
@@ -949,7 +933,7 @@ class GitAppUpdater(
             }
         } catch (e: Exception) {
             Log.e(TAG, "installApkFile failed", e)
-            val msg = "สร้างลิงก์ติดตั้งไฟล์ APK ไม่สำเร็จ: ${e.message ?: "error"}"
+            val msg = "ไม่สามารถเปิดหน้าติดตั้งอัปเดตได้ กรุณาลองใหม่อีกครั้ง"
             emitProgress(
                 state = "error",
                 percent = 100,

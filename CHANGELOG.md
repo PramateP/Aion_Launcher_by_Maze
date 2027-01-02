@@ -4,6 +4,22 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [2.20.0] - 2027-01-02
+
+### Changed (Consumer-Ready Public Release UI Polish)
+- **หน้าอัปเดตแอป (`CockpitDialogs.kt`, `GitAppUpdater.kt`, `CockpitViewModel.kt`):**
+  - ลบช่องกรอก `Owner`, `Repo`, `Branch`, `GitHub Token`, ปุ่ม `บันทึกตั้งค่า` และปุ่ม `เปิด Git` ออกจาก UI ผู้ใช้ทั่วไป และล็อก `GitAppUpdater` ให้ชี้ไปยังช่องทางอัปเดตทางการเสมอ
+  - ปรับหัวข้อ/ข้อความแจ้งเตือนทั้งหมดเป็นภาษาไทยที่เข้าใจง่าย (ซ่อน `GitHub Releases`, `version.json`, `build.gradle.kts`, `FileProvider`, ชื่อผู้พัฒนา/Repository)
+- **หน้าเข้าสู่ระบบบัญชีรถ GAC (`CockpitDialogs.kt`, `GacConnectNativeClient.kt`, `CockpitViewModel.kt`):**
+  - ลบช่องแก้ไข `เวอร์ชันแอป (2.0.36)`, บรรทัดวินิจฉัย `เซิร์ฟเวอร์: ... • แอป v...` และตัวนับพิกเซล `X = ... px` บนจิ๊กซอว์ (ระบบยังคงส่ง `2.0.36` และ Auto-Upgrade อัตโนมัติเบื้องหลัง)
+  - ซ่อนเลขกลางของ VIN เป็น `•••XXXXXX` และปรับข้อความ Error จากเซิร์ฟเวอร์/เครือข่ายให้เข้าใจง่าย โดยไม่โชว์ชื่อ Hostname, Path, หรือชื่อ Java Exception บนหน้าจอผู้ใช้ (เก็บรายละเอียดเทคนิคไว้ใน Logcat)
+- **เก็บรายละเอียดทุกหน้าต่างสำหรับผู้ใช้ทั่วไป (`CockpitDialogs.kt`, `CockpitModels.kt`, `CockpitViewModel.kt`, `GacVehicleSplitScreen.kt`):**
+  - `AppDrawerDialog`, `AppActionDialog`, `SystemToolsDialog`: ซ่อนชื่อ Android package (`com.xxx.yyy`), ตัดคำศัพท์เทคนิค (`Uninstall`, `Quick Apps`, `Force Stop`, `killBackgroundProcesses`, `JSON`, `Export/Import`)
+  - `SetupWizardDialog` & `refreshWizardStatus()`: เปลี่ยนรหัส `WI-01`..`WI-09` เป็น `ขั้นที่ 1`..`ขั้นที่ 9` และตัดคำอธิบายแผนที่กลางรุ่นเก่าออก
+  - `SettingsHubDialog`, `VehiclePersonalizeDialog`, `ChargingPlannerDialog`, `NetworkSwitcherDialog`: แสดง `โหมดตัวอย่าง` แทน `VIN _LOCAL` / `Demo`, แสดงชื่อเครือข่ายอ่านง่ายแทน `NONE`, ปรับคำอธิบาย `Privacy Mask`, `API ของ GAC` และ `RHD Thailand` ให้กระชับเป็นมิตรกับผู้ใช้ทั่วไป
+
+---
+
 ## [2.19.2] - 2027-01-02
 
 ### Fixed (AI Box TLS `GlobalSign Root E46` Rotation & Cyber Neon Dialog Button Contrast)

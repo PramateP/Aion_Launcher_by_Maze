@@ -198,10 +198,10 @@ data class VehicleState(
     val fr: TireData = TireData(36.0, 33),
     val rl: TireData = TireData(36.5, 32),
     val rr: TireData = TireData(35.8, 32),
-    val lastSyncText: String = "โหมดจำลอง (Demo)",
+    val lastSyncText: String = "โหมดตัวอย่าง",
     val lastUpdatedEpochMs: Long = 0L,
     val isCloudConnected: Boolean = false,
-    val modeLabel: String = "Demo",
+    val modeLabel: String = "ตัวอย่าง",
     val gacSessionState: String = "demo", // "demo" | "connected" | "offline" | "auth_expired"
     val chargingMode: String = "",
     val chargeWindowStart: String = "",
@@ -404,7 +404,7 @@ data class GacAuthUiState(
 )
 
 data class GitUpdaterUiState(
-    val currentVersion: String = "2.19.2",
+    val currentVersion: String = "2.20.0",
     val owner: String = "PramateP",
     val repo: String = "Aion_Launcher_by_Maze",
     val branch: String = "main",
@@ -428,7 +428,7 @@ data class GitUpdaterUiState(
     val canInstallPackages: Boolean = true,
     val hasDownloadedApk: Boolean = false,
     val downloadedApkName: String = "",
-    val message: String = "กด \"เช็กอัปเดตตอนนี้\" เพื่อตรวจสอบเวอร์ชันล่าสุดบน Git"
+    val message: String = "กด \"เช็กอัปเดต\" เพื่อตรวจสอบเวอร์ชันล่าสุด"
 )
 
 enum class ActiveDialog {

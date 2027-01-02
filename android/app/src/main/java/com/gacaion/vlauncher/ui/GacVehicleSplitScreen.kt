@@ -136,7 +136,7 @@ fun GacVehicleSplitScreen(
                             "connected" -> "GAC"
                             "offline" -> "รอเน็ต"
                             "auth_expired" -> "ยืนยันใหม่!"
-                            else -> "Demo"
+                            else -> "ตัวอย่าง"
                         }
                         Row(
                             modifier = Modifier
@@ -324,7 +324,7 @@ fun GacVehicleSplitScreen(
                                     "connected" -> "Online"
                                     "auth_expired" -> "ยืนยันใหม่"
                                     "offline" -> "ออฟไลน์"
-                                    else -> "Demo"
+                                    else -> "ตัวอย่าง"
                                 }
                             Row(
                                 modifier = Modifier

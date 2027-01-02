@@ -174,14 +174,14 @@ private fun AppDrawerDialog(controller: CockpitController) {
 
     CockpitDialogShell(
         title = "แอปทั้งหมดบนกล่อง AI Box (${filtered.size})",
-        subtitle = "แตะเพื่อเปิดแอป • กดค้างที่ไอคอนเพื่อเพิ่มในแอปด่วน หรือถอนการติดตั้ง (Uninstall)",
+        subtitle = "แตะเพื่อเปิดแอป • กดค้างที่ไอคอนเพื่อเพิ่มในแอปด่วนหรือถอนการติดตั้ง",
         widthFraction = 0.86f,
         onDismiss = controller::closeDialogs
     ) {
         OutlinedTextField(
             value = search,
             onValueChange = { search = it },
-            placeholder = { Text("ค้นหาแอปหรือ package...") },
+            placeholder = { Text("ค้นหาแอป...") },
             singleLine = true,
             leadingIcon = { Icon(Icons.Rounded.Search, null) },
             modifier = Modifier.fillMaxWidth()
@@ -260,14 +260,13 @@ private fun AppActionDialog(
                     }
                     Column {
                         Text(app.label, fontSize = 16.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
-                        Text(app.packageName, fontSize = 10.5.sp, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
                 Button(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
                     Text("▶ เปิดใช้งานแอป")
                 }
                 FilledTonalButton(onClick = onAddToQuick, modifier = Modifier.fillMaxWidth()) {
-                    Text("＋ เพิ่มในแอปด่วน (Quick Apps)")
+                    Text("＋ เพิ่มในแถบแอปด่วน")
                 }
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = onRestart, modifier = Modifier.weight(1f)) {
@@ -282,7 +281,7 @@ private fun AppActionDialog(
                     modifier = Modifier.fillMaxWidth(),
                     colors = ButtonDefaults.outlinedButtonColors(contentColor = p.error)
                 ) {
-                    Text("🗑 ถอนการติดตั้ง (Uninstall)")
+                    Text("🗑 ถอนการติดตั้ง")
                 }
             }
         }
@@ -683,7 +682,7 @@ private fun SelfSplitPartnerDialog(controller: CockpitController) {
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        "แนะนำเปิดสิทธิ์ Accessibility (WI-04) เพื่อให้จัดแบ่ง 2 หน้าจออัตโนมัติได้เสถียรขึ้น",
+                        "แนะนำเปิดสิทธิ์ปุ่มทางลัดระบบ (ขั้นที่ 3) เพื่อให้แบ่ง 2 หน้าจออัตโนมัติได้เสถียรขึ้น",
                         fontSize = 11.5.sp,
                         color = p.warning,
                         modifier = Modifier.weight(1f)
@@ -1048,20 +1047,31 @@ private fun NetworkSwitcherDialog(controller: CockpitController) {
 
     CockpitDialogShell(
         title = "สถานะเครือข่าย & สลับการเชื่อมต่อ",
-        subtitle = "สลับเส้นทางข้อมูล Wi-Fi / 4G-5G และตั้งค่า Auto-Refresh + ประหยัดดาต้า Cellular",
+        subtitle = "สลับการเชื่อมต่อ Wi-Fi / ซิมมือถือ และตั้งค่ารีเฟรชข้อมูลอัตโนมัติ",
         widthFraction = 0.76f,
         maxHeightDp = 640,
         onDismiss = controller::closeDialogs
     ) {
+        val transportLabel = when (net.transport.lowercase(Locale.US)) {
+            "wifi" -> "Wi-Fi"
+            "cellular" -> net.cellularGen.ifBlank { "4G/5G" }
+            "ethernet" -> "สายแลน"
+            else -> "ออฟไลน์"
+        }
+        val routeLabel = when (net.boundTransport.lowercase(Locale.US)) {
+            "wifi" -> "Wi-Fi"
+            "cellular" -> "ซิม 4G/5G"
+            else -> "อัตโนมัติ"
+        }
         Column(
             modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                InfoBox(Modifier.weight(1f), "ชนิดการเชื่อมต่อ", net.transport.uppercase(), p)
+                InfoBox(Modifier.weight(1f), "ชนิดการเชื่อมต่อ", transportLabel, p)
                 InfoBox(Modifier.weight(1f), "ชื่อเครือข่าย / ซิม", net.networkName.ifBlank { if (net.online) "เชื่อมต่อแล้ว" else "ออฟไลน์" }, p)
                 InfoBox(Modifier.weight(1f), "สัญญาณ", if (net.signalLevel >= 0) "${net.signalLevel}/4" else "—", p)
-                InfoBox(Modifier.weight(1f), "เส้นทางข้อมูล", net.boundTransport.uppercase(), p)
+                InfoBox(Modifier.weight(1f), "เส้นทางข้อมูล", routeLabel, p)
             }
             if (net.switchMessage.isNotBlank()) {
                 Text(net.switchMessage, fontSize = 11.5.sp, color = p.primary)
@@ -1154,8 +1164,8 @@ private fun SystemToolsDialog(controller: CockpitController) {
     }
 
     CockpitDialogShell(
-        title = "เครื่องมือ: กู้คืนหน้าโฮม • แอปค้าง • สำรองข้อมูล",
-        subtitle = "กู้คืนหน้าหลัก AION V, รีสตาร์ท/บังคับหยุดแอปที่ค้าง และ Export/Import ค่าตั้งค่า JSON",
+        title = "เครื่องมือดูแลระบบ & สำรองการตั้งค่า",
+        subtitle = "กลับหน้าหลัก แก้ปัญหาแอปค้าง และสำรองหรือกู้คืนการตั้งค่า",
         widthFraction = 0.80f,
         maxHeightDp = 640,
         onDismiss = controller::closeDialogs
@@ -1184,7 +1194,7 @@ private fun SystemToolsDialog(controller: CockpitController) {
                     }
                 }
                 Text(
-                    "หมายเหตุ Android: แอปทั่วไปไม่สามารถบังคับหยุด (Force Stop) แอปอื่นแบบเงียบได้ ปุ่ม 'รีสตาร์ท' จะเรียก killBackgroundProcesses และเปิดแอปใหม่ ส่วน 'บังคับหยุด' จะพาไปหน้า App Info ของระบบ",
+                    "หมายเหตุ: ปุ่ม 'เปิดใหม่' จะรีสตาร์ทแอปที่ค้างให้ทันที ส่วน 'บังคับหยุด' จะเปิดหน้าตั้งค่าแอปของระบบ",
                     fontSize = 10.5.sp,
                     color = p.textMuted
                 )
@@ -1209,10 +1219,15 @@ private fun SystemToolsDialog(controller: CockpitController) {
                             } else {
                                 Icon(Icons.Rounded.Apps, null, tint = p.primary, modifier = Modifier.size(28.dp))
                             }
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(info?.label ?: pkg.substringAfterLast('.'), fontSize = 12.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Text(pkg, fontSize = 9.5.sp, color = p.textMuted, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
+                            Text(
+                                info?.label ?: pkg.substringAfterLast('.'),
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = p.textPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
                             FilledTonalButton(
                                 onClick = { controller.restartApp(pkg) },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
@@ -1220,7 +1235,7 @@ private fun SystemToolsDialog(controller: CockpitController) {
                             OutlinedButton(
                                 onClick = { controller.openForceStopAppInfo(pkg) },
                                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                            ) { Text("⛔ Force Stop", fontSize = 11.sp, maxLines = 1, softWrap = false) }
+                            ) { Text("⛔ บังคับหยุด", fontSize = 11.sp, maxLines = 1, softWrap = false) }
                         }
                     }
                 }
@@ -1235,9 +1250,9 @@ private fun SystemToolsDialog(controller: CockpitController) {
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("2) สำรองและกู้คืนค่าตั้งค่า (Backup & Restore)", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
+                Text("2) สำรองและกู้คืนการตั้งค่า", fontSize = 13.5.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
                 Text(
-                    "รวม Quick Apps, Split-Screen Presets, Trip A/B, ประวัติทริป, การตั้งค่าซิงค์ และธีม (ไม่รวม Token รหัสผ่าน GAC เพื่อความปลอดภัย)",
+                    "รวมแอปด่วน คู่แอปแบ่งจอ ทริป A/B ประวัติทริป และสไตล์หน้าจอ (ไม่รวมข้อมูลบัญชีรถเพื่อความปลอดภัย)",
                     fontSize = 10.5.sp,
                     color = p.textSecondary
                 )
@@ -1245,15 +1260,15 @@ private fun SystemToolsDialog(controller: CockpitController) {
                     Button(
                         onClick = { controller.exportBackupToDevice() },
                         modifier = Modifier.weight(1f)
-                    ) { Text("📤 ส่งออก (Export JSON)", maxLines = 1, softWrap = false) }
+                    ) { Text("📤 สำรองการตั้งค่า", maxLines = 1, softWrap = false) }
                     FilledTonalButton(
                         onClick = { controller.importBackupFromDevice() },
                         modifier = Modifier.weight(1f)
-                    ) { Text("📥 กู้คืนจากไฟล์", maxLines = 1, softWrap = false) }
+                    ) { Text("📥 กู้คืนจากไฟล์สำรอง", maxLines = 1, softWrap = false) }
                     OutlinedButton(
                         onClick = { controller.importBackupFromClipboard() },
                         modifier = Modifier.weight(1f)
-                    ) { Text("📋 จาก Clipboard", maxLines = 1, softWrap = false) }
+                    ) { Text("📋 กู้คืนจากคลิปบอร์ด", maxLines = 1, softWrap = false) }
                 }
                 if (backupStatus.isNotBlank()) {
                     Text(backupStatus, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = p.primary)
@@ -1284,8 +1299,8 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
     val st by controller.gacAuth.collectAsState()
 
     CockpitDialogShell(
-        title = "เข้าสู่ระบบ GAC International",
-        subtitle = "เชื่อมต่อเซิร์ฟเวอร์ GAC International โดยตรง (ไม่ต้องติดตั้งแอป AION บนกล่อง) • เบอร์โทร + จิ๊กซอว์ + SMS OTP",
+        title = "เข้าสู่ระบบบัญชีรถ GAC",
+        subtitle = "เชื่อมต่อข้อมูลรถของคุณด้วยเบอร์มือถือ • เลื่อนภาพยืนยัน • รับรหัส SMS OTP",
         widthFraction = 0.74f,
         maxHeightDp = 660,
         onDismiss = controller::closeDialogs
@@ -1295,6 +1310,7 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             if (st.authenticated) {
+                val maskedVin = if (st.activeVin.length > 6) "•••${st.activeVin.takeLast(6)}" else st.activeVin.ifBlank { "—" }
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     color = p.successContainer,
@@ -1306,8 +1322,8 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("✅ เชื่อมต่อบัญชี GAC Cloud แล้ว (${st.region})", fontWeight = FontWeight.Bold, color = p.success)
-                            Text("VIN: ${st.activeVin.ifBlank { "—" }}", fontSize = 11.sp, color = p.textPrimary)
+                            Text("✅ เชื่อมต่อบัญชีรถแล้ว (${st.region})", fontWeight = FontWeight.Bold, color = p.success)
+                            Text("เลขตัวถัง: $maskedVin", fontSize = 11.sp, color = p.textPrimary)
                         }
                         OutlinedButton(onClick = { controller.logoutGac() }) {
                             Text("ออกจากระบบ")
@@ -1317,6 +1333,7 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                 if (st.vehicles.isNotEmpty()) {
                     Text("เลือกรถที่ผูกกับบัญชี:", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = p.textSecondary)
                     st.vehicles.forEach { v ->
+                        val shortVin = if (v.vin.length > 6) "•••${v.vin.takeLast(6)}" else v.vin
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1327,13 +1344,13 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
                             Text("${v.model} ${if (v.plate.isNotBlank()) "(${v.plate})" else ""}", fontWeight = FontWeight.SemiBold, color = p.textPrimary)
-                            Text(v.vin, fontSize = 11.sp, color = p.textSecondary)
+                            Text(shortVin, fontSize = 11.sp, color = p.textSecondary)
                         }
                     }
                 }
             }
 
-            // Step 1: Region + Mobile + GAC Client Version + Load Snap Captcha (responsive FlowRow on narrow screens!)
+            // Step 1: Region + Mobile + Load Verification Puzzle
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1367,20 +1384,11 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                 OutlinedTextField(
                     value = st.phone,
                     onValueChange = controller::updateGacPhone,
-                    label = { Text("เบอร์มือถือบัญชี AION") },
+                    label = { Text("เบอร์มือถือที่ผูกกับรถ") },
                     placeholder = { Text("เช่น 0812345678") },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f).widthIn(min = 170.dp)
-                )
-                OutlinedTextField(
-                    value = st.clientAppVersion,
-                    onValueChange = controller::updateGacClientAppVersion,
-                    label = { Text("เวอร์ชันแอป") },
-                    placeholder = { Text("2.0.36") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.width(106.dp)
                 )
                 Button(
                     onClick = { controller.startGacCaptcha() },
@@ -1388,16 +1396,9 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.height(52.dp).align(Alignment.CenterVertically)
                 ) {
-                    Text(if (st.captchaLoading) "กำลังโหลด..." else "🧩 โหลด Captcha", maxLines = 1, softWrap = false)
+                    Text(if (st.captchaLoading) "กำลังโหลด..." else "🧩 โหลดภาพยืนยัน", maxLines = 1, softWrap = false)
                 }
             }
-
-            // Diagnostic caption + prominent status banner above Captcha/OTP so errors stay visible without scrolling
-            Text(
-                "เซิร์ฟเวอร์: ${st.mainHost} • แอป v${st.clientAppVersion.ifBlank { "2.0.36" }}",
-                fontSize = 10.5.sp,
-                color = p.textMuted
-            )
 
             if (st.statusMessage.isNotBlank()) {
                 Surface(
@@ -1443,20 +1444,14 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                 ) {
                     Row(
                         modifier = Modifier.width(310.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            if (st.captchaAttempt > 1) "จิ๊กซอว์ยืนยัน (ครั้งที่ ${st.captchaAttempt})" else "จิ๊กซอว์ยืนยัน",
-                            fontSize = 11.sp,
+                            if (st.captchaAttempt > 1) "เลื่อนชิ้นจิ๊กซอว์ให้ตรงช่องว่าง (ครั้งที่ ${st.captchaAttempt})" else "เลื่อนชิ้นจิ๊กซอว์ให้ตรงช่องว่าง",
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = p.textSecondary
-                        )
-                        Text(
-                            "X = ${st.captchaSliderX} px",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = p.primary
                         )
                     }
 
@@ -1519,7 +1514,7 @@ private fun GacSnapCaptchaLoginDialog(controller: CockpitController) {
                         Button(
                             onClick = { controller.submitGacCaptchaAndSendOtp() },
                             enabled = !st.busy
-                        ) { Text("📨 ยืนยัน Captcha & ส่ง SMS OTP") }
+                        ) { Text("📨 ยืนยันและรับรหัส OTP") }
                         OutlinedButton(onClick = { controller.startGacCaptcha(isRetry = false) }) { Text("↻ ภาพใหม่") }
                     }
                 }
@@ -1560,8 +1555,8 @@ private fun SetupWizardDialog(controller: CockpitController) {
     val activeStep = steps.firstOrNull { it.id == selectedId } ?: steps.firstOrNull()
 
     CockpitDialogShell(
-        title = "ตั้งค่าสิทธิ์กล่อง Android AI Box (9 ขั้นตอน)",
-        subtitle = "รวมปลดล็อก Restricted Settings (Android 13+) และ Accessibility Shortcut (Home / Back)",
+        title = "ตั้งค่าสิทธิ์การใช้งานบนกล่อง AI Box",
+        subtitle = "ตั้งค่าสิทธิ์ที่จำเป็นเพื่อให้หน้าจอหลัก เพลง การแบ่งหน้าจอ และข้อมูลรถทำงานได้ครบถ้วน",
         widthFraction = 0.86f,
         onDismiss = controller::closeDialogs
     ) {
@@ -1615,23 +1610,18 @@ private fun SetupWizardDialog(controller: CockpitController) {
     }
 }
 
-// ==================== 9. GIT APP UPDATER ====================
+// ==================== 9. APP UPDATER (OTA) ====================
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GitUpdaterDialog(controller: CockpitController) {
     val p = LocalCockpitPalette.current
     val u by controller.updater.collectAsState()
-    var owner by remember(u.owner) { mutableStateOf(u.owner) }
-    var repo by remember(u.repo) { mutableStateOf(u.repo) }
-    var branch by remember(u.branch) { mutableStateOf(u.branch) }
-    var token by remember(u.token) { mutableStateOf(u.token) }
-    var interval by remember(u.autoCheckIntervalMin) { mutableStateOf(u.autoCheckIntervalMin) }
 
     CockpitDialogShell(
-        title = "Git App Updater (OTA)",
-        subtitle = "เช็กเวอร์ชันล่าสุดจาก GitHub Releases / version.json และติดตั้ง APK ผ่าน FileProvider",
-        widthFraction = 0.80f,
-        maxHeightDp = 640,
+        title = "อัปเดตแอปพลิเคชัน",
+        subtitle = "ตรวจสอบและติดตั้งอัปเดตเวอร์ชันล่าสุดแบบออนไลน์",
+        widthFraction = 0.72f,
+        maxHeightDp = 560,
         onDismiss = controller::closeDialogs
     ) {
         Column(
@@ -1642,7 +1632,7 @@ private fun GitUpdaterDialog(controller: CockpitController) {
                 InfoBox(Modifier.weight(1f), "เวอร์ชันปัจจุบันในเครื่อง", "v${u.currentVersion}", p)
                 InfoBox(
                     Modifier.weight(1f),
-                    "เวอร์ชันล่าสุดบน Git",
+                    "เวอร์ชันล่าสุด",
                     if (u.latestVersion.isNotBlank()) "v${u.latestVersion}" else "—",
                     p
                 )
@@ -1655,7 +1645,7 @@ private fun GitUpdaterDialog(controller: CockpitController) {
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("ต้องอนุญาตสิทธิ์ Install unknown apps ก่อนติดตั้ง APK", fontSize = 11.5.sp, color = p.warning, modifier = Modifier.weight(1f))
+                        Text("กรุณาเปิดอนุญาตการติดตั้งอัปเดตแอปก่อนดำเนินการ", fontSize = 11.5.sp, color = p.warning, modifier = Modifier.weight(1f))
                         TextButton(onClick = { controller.openUnknownSourcesSettings() }) { Text("เปิดตั้งค่า") }
                     }
                 }
@@ -1701,31 +1691,6 @@ private fun GitUpdaterDialog(controller: CockpitController) {
                 if (u.hasDownloadedApk) {
                     FilledTonalButton(onClick = { controller.installPendingApk() }) { Text("📦 ติดตั้งไฟล์ที่โหลด", maxLines = 1, softWrap = false) }
                 }
-                OutlinedButton(onClick = {
-                    val url = u.htmlUrl.ifBlank { "https://github.com/$owner/$repo/releases" }
-                    controller.openExternalUrl(url)
-                }) { Text("เปิด Git", maxLines = 1, softWrap = false) }
-            }
-
-            HorizontalDivider(color = p.outline)
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = owner, onValueChange = { owner = it }, label = { Text("Owner") }, singleLine = true, modifier = Modifier.weight(1f))
-                OutlinedTextField(value = repo, onValueChange = { repo = it }, label = { Text("Repo") }, singleLine = true, modifier = Modifier.weight(1.3f))
-                OutlinedTextField(value = branch, onValueChange = { branch = it }, label = { Text("Branch") }, singleLine = true, modifier = Modifier.weight(0.7f))
-            }
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(
-                    value = token,
-                    onValueChange = { token = it },
-                    label = { Text("GitHub Token (Private Repo)") },
-                    visualTransformation = PasswordVisualTransformation(),
-                    singleLine = true,
-                    modifier = Modifier.weight(1f)
-                )
-                Button(onClick = { controller.saveUpdaterConfig(owner, repo, branch, token, interval) }) {
-                    Text("💾 บันทึกตั้งค่า")
-                }
             }
         }
     }
@@ -1747,7 +1712,7 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
 
     CockpitDialogShell(
         title = if (draft.confirmed) "ปรับแต่งข้อมูลรถ โลโก้ & ทะเบียน" else "ยืนยันข้อมูลรถ GAC ของคุณ",
-        subtitle = "เลือกรุ่นรถ ป้าย Trim โลโก้ ธีมสี M3 ชื่อเล่น และป้ายทะเบียนไทย (แสดงเป็นผังโครงสร้างรถ • ผูกกับ VIN อัตโนมัติ)",
+        subtitle = "เลือกรุ่นรถ รุ่นย่อย โลโก้ สไตล์หน้าจอ ชื่อเล่น และป้ายทะเบียนรถของคุณ",
         widthFraction = 0.90f,
         maxHeightDp = 660,
         onDismiss = controller::closeDialogs
@@ -1770,7 +1735,7 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
                             },
                             label = {
                                 Text(
-                                    "${v.model}${if (v.plate.isNotBlank()) " · ${v.plate}" else ""} (${v.vin.takeLast(5)})",
+                                    "${v.model}${if (v.plate.isNotBlank()) " · ${v.plate}" else ""} (•••${v.vin.takeLast(5)})",
                                     maxLines = 1,
                                     softWrap = false
                                 )
@@ -1826,7 +1791,11 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
                                 )
                             }
                             Text(
-                                text = "VIN: ${draft.vin.takeLast(6)} • แบต ${activeBrand.batteryCapacityKwh} kWh",
+                                text = if (draft.vin == "DEMO_LOCAL" || draft.vin.isBlank()) {
+                                    "ความจุแบตเตอรี่ ${activeBrand.batteryCapacityKwh} kWh"
+                                } else {
+                                    "เลขตัวถัง •••${draft.vin.takeLast(6)} • แบต ${activeBrand.batteryCapacityKwh} kWh"
+                                },
                                 fontSize = 10.sp,
                                 color = prevP.textMuted
                             )
@@ -1886,7 +1855,7 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
                         ) {
                             if (draft.licensePlate.isNotBlank()) {
                                 Text(
-                                    "แตะที่ป้ายทะเบียนเพื่อซ่อน/แสดงเลข (Privacy Mask)",
+                                    "แตะที่ป้ายทะเบียนเพื่อซ่อนหรือแสดงเลขทะเบียน",
                                     fontSize = 9.5.sp,
                                     color = prevP.textMuted
                                 )
@@ -1945,7 +1914,7 @@ private fun VehiclePersonalizeDialog(controller: CockpitController) {
                     OutlinedTextField(
                         value = draft.trimBadge,
                         onValueChange = { draft = draft.copy(trimBadge = it) },
-                        label = { Text("กำหนดข้อความ Trim เอง") },
+                        label = { Text("กำหนดชื่อรุ่นย่อยเอง") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -2063,8 +2032,8 @@ private fun SettingsHubDialog(controller: CockpitController) {
     val grantedCount = wizardSteps.count { it.granted }
 
     CockpitDialogShell(
-        title = "⚙️ ตั้งค่าระบบ GAC Cockpit",
-        subtitle = "รวมทุกการตั้งค่าไว้ในจุดเดียวเพื่อให้หน้าจอขับขี่หลักสะอาดตาที่สุด (RHD Thailand)",
+        title = "⚙️ ตั้งค่าระบบ",
+        subtitle = "จัดการข้อมูลรถ สไตล์หน้าจอ บัญชีเชื่อมต่อ และการอัปเดตแอป",
         widthFraction = 0.86f,
         maxHeightDp = 660,
         onDismiss = controller::closeDialogs
@@ -2093,7 +2062,11 @@ private fun SettingsHubDialog(controller: CockpitController) {
                         Text(
                             buildString {
                                 if (ownerProfile.carNickname.isNotBlank()) append("“${ownerProfile.carNickname}” · ")
-                                append("VIN ${ownerProfile.vin.takeLast(6)}")
+                                if (ownerProfile.vin == "DEMO_LOCAL" || !vehicle.isCloudConnected) {
+                                    append("โหมดตัวอย่าง")
+                                } else {
+                                    append("เลขตัวถัง •••${ownerProfile.vin.takeLast(6)}")
+                                }
                                 if (ownerProfile.licensePlate.isNotBlank()) {
                                     append(" · ")
                                     append(if (ownerProfile.plateMasked) "••• ••••" else ownerProfile.licensePlate)
@@ -2134,7 +2107,7 @@ private fun SettingsHubDialog(controller: CockpitController) {
                             Text("🎨 สไตล์ห้องโดยสาร (Cockpit Theme Style)", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = p.textPrimary)
                             Text(
                                 if (p.forcesDarkAtmosphere) "โทนมืดเฉพาะสไตล์ (ล็อกพื้นหลังเข้มเพื่อให้แสงนีออน/คาร์บอน/ทองสมจริง)"
-                                else "โหมด M3 Minimal & Aero Glass รองรับปรับแสงสว่าง/มืดได้",
+                                else "สไตล์ M3 Minimal และ Aero Glass รองรับปรับโหมดสว่าง/มืดได้",
                                 fontSize = 10.5.sp,
                                 color = p.textMuted
                             )
@@ -2166,20 +2139,31 @@ private fun SettingsHubDialog(controller: CockpitController) {
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SettingsTileCard(
                     modifier = Modifier.weight(1f),
-                    title = "บัญชี GAC Cloud",
+                    title = "บัญชีรถ GAC",
                     subtitle = when (vehicle.gacSessionState) {
-                        "connected" -> "เชื่อมต่อแล้ว · ${vehicle.modeLabel}"
-                        "auth_expired" -> "เซสชันหมดอายุ (กดยืนยันใหม่)"
-                        else -> "โหมดจำลอง (Demo)"
+                        "connected" -> "เชื่อมต่อรถแล้ว"
+                        "auth_expired" -> "กรุณายืนยันบัญชีใหม่"
+                        else -> "ยังไม่ได้เชื่อมต่อบัญชี"
                     },
                     accent = if (vehicle.gacSessionState == "auth_expired") p.error else p.primary,
                     p = p,
                     onClick = { controller.openDialog(ActiveDialog.GAC_LOGIN) }
                 )
+                val friendlyNetSubtitle = if (network.online) {
+                    val kind = when (network.transport.lowercase(Locale.US)) {
+                        "wifi" -> "Wi-Fi"
+                        "cellular" -> network.cellularGen.ifBlank { "4G/5G" }
+                        "ethernet" -> "สายแลน"
+                        else -> "เชื่อมต่อแล้ว"
+                    }
+                    if (network.networkName.isNotBlank()) "$kind · ${network.networkName}" else kind
+                } else {
+                    "ไม่ได้เชื่อมต่อ"
+                }
                 SettingsTileCard(
                     modifier = Modifier.weight(1f),
                     title = "เครือข่าย & ซิงค์",
-                    subtitle = if (network.online) "${network.transport.uppercase()} · ${network.networkName.ifBlank { "Online" }}" else "Offline",
+                    subtitle = friendlyNetSubtitle,
                     accent = if (network.online) p.success else p.warning,
                     p = p,
                     onClick = { controller.openDialog(ActiveDialog.NETWORK_SWITCHER) }
@@ -2194,19 +2178,19 @@ private fun SettingsHubDialog(controller: CockpitController) {
                 )
             }
 
-            // Section 4: System, OTA Updater & Diagnostics
+            // Section 4: System, App Updater & Permissions
             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 SettingsTileCard(
                     modifier = Modifier.weight(1f),
-                    title = "อัปเดตแอป OTA",
-                    subtitle = "v${updater.currentVersion}" + if (updater.hasUpdate) " • มีเวอร์ชันใหม่!" else " (ล่าสุด)",
+                    title = "อัปเดตแอป",
+                    subtitle = "เวอร์ชัน ${updater.currentVersion}" + if (updater.hasUpdate) " • มีอัปเดตใหม่!" else " (ล่าสุด)",
                     accent = if (updater.hasUpdate) p.success else p.primary,
                     p = p,
                     onClick = { controller.openDialog(ActiveDialog.GIT_UPDATER) }
                 )
                 SettingsTileCard(
                     modifier = Modifier.weight(1f),
-                    title = "สิทธิ์กล่อง AI Box",
+                    title = "สิทธิ์การใช้งาน",
                     subtitle = "ตั้งค่าแล้ว $grantedCount/${wizardSteps.size} รายการ",
                     accent = if (grantedCount == wizardSteps.size && wizardSteps.isNotEmpty()) p.success else p.warning,
                     p = p,
@@ -2214,8 +2198,8 @@ private fun SettingsHubDialog(controller: CockpitController) {
                 )
                 SettingsTileCard(
                     modifier = Modifier.weight(1f),
-                    title = "กู้คืน & สำรองข้อมูล",
-                    subtitle = "Home / Force-Stop / JSON",
+                    title = "ดูแลระบบ & สำรองค่า",
+                    subtitle = "กลับหน้าหลัก / แก้แอปค้าง / สำรองค่า",
                     accent = p.primary,
                     p = p,
                     onClick = { controller.openDialog(ActiveDialog.SYSTEM_TOOLS) }
@@ -2409,14 +2393,14 @@ private fun ChargingPlannerDialog(controller: CockpitController) {
         } else {
             "โหมดตั้งซ้ำตามตาราง"
         }
-        else -> if (vehicle.isCloudConnected) "รอข้อมูลตารางจากรถ" else "โหมดจำลอง (Demo)"
+        else -> if (vehicle.isCloudConnected) "รอข้อมูลตารางจากรถ" else "โหมดตัวอย่าง"
     }
 
     val tabStyle = TextStyle(fontFeatureSettings = "tnum")
 
     CockpitDialogShell(
         title = "⚡ คำนวณเวลาชาร์จจริง & ตั้งเวลาลงรถ",
-        subtitle = "คำนวณเวลาหยุดชาร์จ (HH:mm) จากแบตล่าสุด • ส่งตาราง AC ผ่าน GAC Cloud ได้โดยไม่ต้องใช้ PIN",
+        subtitle = "คำนวณเวลาหยุดชาร์จจากแบตเตอรี่ล่าสุด และสั่งตั้งเวลาชาร์จไฟบ้านอัตโนมัติ",
         widthFraction = 0.86f,
         maxHeightDp = 660,
         onDismiss = controller::closeDialogs
@@ -2784,7 +2768,7 @@ private fun ChargingPlannerDialog(controller: CockpitController) {
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            "ตั้งเวลาชาร์จตรงไปยังรถ (GAC Cloud)",
+                            "ตั้งเวลาชาร์จไปยังรถโดยตรง",
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = p.textPrimary
@@ -2796,7 +2780,7 @@ private fun ChargingPlannerDialog(controller: CockpitController) {
                             style = tabStyle
                         )
                         Text(
-                            "หมายเหตุ: API ของ GAC ตั้งเป็นช่วงเวลา AC (เริ่ม–หยุด) ไม่ต้องใช้ PIN และจะหยุดอัตโนมัติตามเวลาที่คำนวณ (DC Fast จะชาร์จทันทีไม่สนตาราง)",
+                            "หมายเหตุ: ระบบจะตั้งช่วงเวลาเริ่ม–หยุดชาร์จไฟบ้าน (AC) ให้อัตโนมัติตามเวลาที่คำนวณ (สำหรับตู้ชาร์จเร็ว DC รถจะชาร์จทันที)",
                             fontSize = 10.sp,
                             color = p.textMuted
                         )
@@ -2842,7 +2826,7 @@ private fun ChargingPlannerDialog(controller: CockpitController) {
                                 modifier = Modifier.fillMaxWidth().height(44.dp),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text("🔑 ล็อกอิน GAC Cloud เพื่อสั่งลงรถ", maxLines = 1, softWrap = false)
+                                Text("🔑 เข้าสู่ระบบบัญชีรถเพื่อสั่งตั้งเวลา", maxLines = 1, softWrap = false)
                             }
                         }
 
