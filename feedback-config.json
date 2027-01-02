@@ -1,7 +1,7 @@
 {
   "enabled": true,
   "mode": "apps_script",
-  "webhookUrl": "",
+  "webhookUrl": "https://script.google.com/macros/s/AKfycbyEpM-qgm8iziNgBQf7X2ogUCfIITec4-6vpR-qGL7d_SSWeHkcKJYDWiZPJ1oSpTfm/exec",
   "formResponseUrl": "",
   "formEntries": {
     "source": "",

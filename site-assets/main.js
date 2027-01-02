@@ -15,7 +15,13 @@
       "- **ดักจับ Error/Crash อัตโนมัติแบบปลอดภัย:** ตัดเบอร์โทร Token ทะเบียนรถ และ VIN ออกก่อนส่ง พร้อมคิวส่งอัตโนมัติเมื่อต่อเน็ต"
   };
 
-  let feedbackConfig = { enabled: true, mode: "apps_script", webhookUrl: "", formResponseUrl: "", formEntries: {} };
+  let feedbackConfig = {
+    enabled: true,
+    mode: "apps_script",
+    webhookUrl: "https://script.google.com/macros/s/AKfycbyEpM-qgm8iziNgBQf7X2ogUCfIITec4-6vpR-qGL7d_SSWeHkcKJYDWiZPJ1oSpTfm/exec",
+    formResponseUrl: "",
+    formEntries: {}
+  };
   let currentAppVersionLabel = `v${FALLBACK_META.versionName} (${FALLBACK_META.versionCode})`;
 
   const SHOWCASE_SLIDES = {
